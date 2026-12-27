@@ -1,9 +1,9 @@
 import Foundation
 
-/// The temporary files made for dragging images into other apps.
+/// The temporary files made for dragging and copying images into other apps.
 @MainActor
-final class DraggedFiles {
-  /// What the user dragged a file out of. The file exists until that closes.
+final class OutgoingFiles {
+  /// What the user dragged or copied a file out of.
   enum Owner: Hashable {
     case thumbnail(Thumbnail.ID)
     case editor(Editor.ID)
@@ -29,8 +29,19 @@ final class DraggedFiles {
     return file
   }
 
-  /// Deletes the files of `owner`.
-  func remove(for owner: Owner) throws {
-    for file in files.removeValue(forKey: owner) ?? [] { try temporaryFiles.remove(file) }
+  /// Deletes every file that `isUnused`. When some cannot be deleted, deletes the others first and
+  /// then throws.
+  func remove(where isUnused: (Owner, URL) -> Bool) throws {
+    var failure: (any Error)?
+    for (owner, owned) in files {
+      let unused = owned.filter { isUnused(owner, $0) }
+      let kept = owned.subtracting(unused)
+      // Forgotten even after a failure, so the user is told once. `removeAll` tries again.
+      files[owner] = kept.isEmpty ? nil : kept
+      for file in unused {
+        do { try temporaryFiles.remove(file) } catch { failure = error }
+      }
+    }
+    if let failure { throw failure }
   }
 }
