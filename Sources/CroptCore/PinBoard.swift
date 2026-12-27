@@ -18,16 +18,18 @@ final class PinBoard {
     self.messages = messages
   }
 
-  /// Pins an image on `display`. It needs no Thumbnail.
-  func pin(_ export: Export, sizeOnScreen: CGSize, on display: Display) async {
+  /// Pins an image on `display`, and tells the user when it cannot. Returns whether it worked. It
+  /// needs no Thumbnail.
+  func pin(_ export: Export, sizeOnScreen: CGSize, on display: Display) async -> Bool {
     guard let image = await export.image(fitting: Self.imageLimit) else {
       _ = await messages.present(.pinFailed)
-      return
+      return false
     }
     let id = Pin.ID(number: nextNumber)
     nextNumber += 1
     pins.append(Pin(id: id, image: image, sizeOnScreen: sizeOnScreen, display: display))
     presenter.show(pins)
+    return true
   }
 
   func perform(_ action: PinAction, on id: Pin.ID) {
