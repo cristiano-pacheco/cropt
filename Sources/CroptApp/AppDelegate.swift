@@ -7,44 +7,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private let application: NSApplication
   private let quickAccess = QuickAccessStack()
   private let pinWindows = PinWindows()
-  private let menuBarIcon = MenuBarIcon()
+  private let menuBarIcon: MenuBarIcon
   private let settingsWindow: SettingsWindow
   private let editorWindows: EditorWindows
   private let globalShortcuts: GlobalShortcuts
   private let controller: AppController
 
-  init(application: NSApplication) {
+  init(application: NSApplication, system: SystemAccess) {
     self.application = application
+    let menuBarIcon = MenuBarIcon(menuBar: system.menuBar)
+    self.menuBarIcon = menuBarIcon
     let settingsWindow = SettingsWindow(application: application)
     self.settingsWindow = settingsWindow
     let editorWindows = EditorWindows(application: application)
     self.editorWindows = editorWindows
-    let hotKeys = HotKeys()
-    let globalShortcuts = GlobalShortcuts(hotKeys: hotKeys)
+    let globalShortcuts = GlobalShortcuts(hotKeys: system.hotKeys)
     self.globalShortcuts = globalShortcuts
     self.controller = AppController(
       application: RunningApplication(application),
-      screen: DisplayScreen(),
+      screen: system.screen,
       areaSelector: AreaSelectionOverlay(),
-      windowSelector: WindowSelectionOverlay(),
+      windowSelector: WindowSelectionOverlay(
+        windows: system.windows, pointer: system.pointer),
       scrollingControls: ScrollingControls(),
-      selfTimer: SelfTimerPanel(hotKeys: hotKeys),
-      clipboard: Clipboard(.general),
+      selfTimer: SelfTimerPanel(hotKeys: system.hotKeys),
+      clipboard: Clipboard(system.pasteboard),
       quickAccess: quickAccess,
       pins: pinWindows,
-      temporaryFiles: TemporaryFolder(),
-      saveFolders: SaveFolders(application: application),
-      settingsStore: SettingsStore(.standard),
+      temporaryFiles: system.temporaryFiles,
+      saveFolders: system.saveFolders,
+      settingsStore: system.settings,
       settingsWindow: settingsWindow,
       editorWindows: editorWindows,
-      clock: SystemClock(),
-      messages: MessageWindow(application: application),
+      clock: system.clock,
+      messages: system.messages,
       shortcutRegistrar: globalShortcuts,
       keyboard: Keyboard(),
-      namePrompt: NamePrompt(application: application),
+      namePrompt: system.namePrompt,
       menuBar: menuBarIcon,
-      sounds: Sounds(),
-      loginItem: LoginItem())
+      sounds: system.sounds,
+      loginItem: system.loginItem)
   }
 
   func applicationDidFinishLaunching(_ notification: Notification) {

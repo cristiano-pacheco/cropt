@@ -6,10 +6,10 @@ final class GlobalShortcuts: GlobalShortcutRegistering {
   /// Called when the user presses a shortcut. Set it before registering any.
   var perform: ((AppCommand) -> Void)?
 
-  private let hotKeys: HotKeys
-  private var registered: [HotKeys.ID] = []
+  private let hotKeys: any HotKeyListening
+  private var registered: [HotKeyID] = []
 
-  init(hotKeys: HotKeys) {
+  init(hotKeys: any HotKeyListening) {
     self.hotKeys = hotKeys
   }
 
