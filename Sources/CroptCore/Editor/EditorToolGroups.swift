@@ -18,5 +18,5 @@ extension EditorTool {
   private static let marking: [EditorTool] = []
 
   /// Tools that hide: Redaction.
-  private static let hiding: [EditorTool] = []
+  private static let hiding = [redaction]
 }

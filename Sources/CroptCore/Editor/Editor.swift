@@ -47,7 +47,7 @@ public final class Editor: Identifiable {
 
   init(id: ID, image: ImageLevels, info: CaptureInfo, thumbnail: Thumbnail.ID?) {
     self.id = id
-    self.renderer = EditorRenderer(image)
+    self.renderer = EditorRenderer(image, pixelsPerPoint: info.pixelsPerPoint)
     self.info = info
     self.thumbnail = thumbnail
     original = EditorContent(crop: CGRect(origin: .zero, size: image.size))
