@@ -1,0 +1,456 @@
+import AppKit
+import CroptCore
+
+@testable import CroptApp
+
+/// Uses Cropt as a person does: with the pointer, the keyboard and the menu, never by calling the
+/// app's own code.
+///
+/// Every action waits until Cropt has nothing left to do. Work away from the main thread, such as
+/// writing a file, can still go on. `wait(for:)` waits for its result.
+@MainActor
+final class User {
+  let mac: TestMac
+  let scale: CGFloat
+  /// What the user did, for the message of a failure.
+  private(set) var steps: [String] = []
+  /// Something that goes wrong today and has a ticket. See `knownFailure`.
+  private(set) var knownFailures: [String] = []
+
+  private let application: TestApplication
+  private var delegate: AppDelegate
+  private var whenIdle: [(rounds: Int, resume: CheckedContinuation<Void, Never>)] = []
+  /// The time of the last event. The user takes a second for each action.
+  private var time = ProcessInfo.processInfo.systemUptime
+  private var modifiers: NSEvent.ModifierFlags = []
+  /// The window in which the pointer went down, until it goes up.
+  private var pressed: (window: NSWindow, button: MouseButton, count: Int)?
+  private var hover = Hover()
+
+  enum MouseButton { case left, right }
+
+  /// How long to wait for something that should happen by itself.
+  private static let patience = Duration.seconds(8)
+
+  init(mac: TestMac, application: TestApplication, scale: CGFloat) {
+    self.mac = mac
+    self.application = application
+    self.scale = scale
+    delegate = AppDelegate(application: application, system: mac.systemAccess)
+    application.delegate = delegate
+    application.whenIdle = { [weak self] in self?.applicationIsIdle() }
+  }
+
+  // MARK: Waiting
+
+  /// Waits until every event was handled and the main thread went to sleep.
+  func settle() async {
+    // More than once, because SwiftUI draws just before the thread sleeps, and that can start more.
+    await withCheckedContinuation { whenIdle.append((3, $0)) }
+  }
+
+  private func applicationIsIdle() {
+    guard !whenIdle.isEmpty else { return }
+    let waiting = whenIdle.map { ($0.rounds - 1, $0.resume) }
+    whenIdle = waiting.filter { $0.0 > 0 }
+    for (rounds, resume) in waiting where rounds == 0 { resume.resume() }
+    CFRunLoopWakeUp(CFRunLoopGetMain())
+  }
+
+  /// Waits until `isTrue`, and stops the scenario when that takes too long. `what` says what the
+  /// user waits for.
+  func wait(
+    for what: String, file: String = #fileID, line: Int = #line, until isTrue: () throws -> Bool
+  ) async throws {
+    let limit = ContinuousClock.now + Self.patience
+    while true {
+      await settle()
+      if try isTrue() { return }
+      guard ContinuousClock.now < limit else {
+        throw Failure(
+          "waited \(Self.patience) for \(what).\n\(screenReport)", file: file, line: line)
+      }
+      try await Task.sleep(for: .milliseconds(2))
+    }
+  }
+
+  /// Waits for something that has to exist, such as a window.
+  func find<Found>(
+    _ what: String, file: String = #fileID, line: Int = #line, _ look: () throws -> Found?
+  ) async throws -> Found {
+    var found: Found?
+    try await wait(for: what, file: file, line: line) {
+      found = try look()
+      return found != nil
+    }
+    guard let found else { throw Failure("no \(what)", file: file, line: line) }
+    return found
+  }
+
+  /// Lets `duration` pass for Cropt, and does everything it was waiting to do, in order.
+  func letTimePass(_ duration: Duration) async {
+    step("let \(duration) pass")
+    let limit = mac.clock.now + TimeInterval(duration.components.seconds)
+    repeat { await settle() } while mac.clock.moveToNextEnd(notBeyond: limit)
+    time += TimeInterval(duration.components.seconds)
+    await settle()
+  }
+
+  // MARK: Windows
+
+  /// Every window of Cropt on screen, from front to back.
+  var windows: [NSWindow] { application.orderedWindows.filter(\.isVisible) }
+
+  /// What there is to see and to answer, for the message of a failure.
+  var screenReport: String {
+    let list = windows.map { window in
+      let marks = (window === application.keyWindow ? " (has the keyboard)" : "")
+      let controls = window.controls.map { $0.name + ($0.isEnabled ? "" : " (disabled)") }
+      return
+        "  “\(window.title)” \(Swift.type(of: window))\(marks): \(controls.joined(separator: ", "))"
+    }
+    let question = mac.questions.current.map { "Cropt asks: “\($0.title)”\n" } ?? ""
+    return question + "On screen:\n" + (list.isEmpty ? "  nothing" : list.joined(separator: "\n"))
+  }
+
+  /// Waits for the only window called `title`.
+  func window(
+    _ title: String, file: String = #fileID, line: Int = #line
+  ) async throws -> NSWindow {
+    try await find("one window called “\(title)”", file: file, line: line) {
+      let found = windows.filter { $0.title == title }
+      return found.count == 1 ? found.first : nil
+    }
+  }
+
+  /// Waits for the only Thumbnail.
+  func thumbnail(file: String = #fileID, line: Int = #line) async throws -> NSWindow {
+    try await window("Thumbnail", file: file, line: line)
+  }
+
+  /// The Thumbnails, from bottom to top.
+  var thumbnails: [NSWindow] {
+    windows.filter { $0.title == "Thumbnail" }.sorted { $0.frame.minY < $1.frame.minY }
+  }
+
+  /// Waits for the Editor that has the keyboard.
+  func editor(file: String = #fileID, line: Int = #line) async throws -> EditorPage {
+    let window = try await find("an Editor with the keyboard", file: file, line: line) {
+      application.keyWindow as? EditorWindow
+    }
+    return try EditorPage(window, user: self)
+  }
+
+  var editorWindows: [NSWindow] { windows.filter { $0 is EditorWindow } }
+
+  // MARK: Controls
+
+  /// Waits for the control called `name` in `window`, and for it to stand still.
+  func control(
+    _ name: String, in window: NSWindow, file: String = #fileID, line: Int = #line
+  ) async throws -> Control {
+    var last: CGRect?
+    return try await find("“\(name)” in “\(window.title)”", file: file, line: line) {
+      let found = window.controls.filter { $0.isCalled(name) }
+      guard let first = found.first else { return nil }
+      // SwiftUI lists some controls twice, one inside the other.
+      if let other = found.first(where: { !$0.frame.insetBy(dx: -1, dy: -1).contains(first.center) }
+      ) {
+        throw Failure(
+          "“\(window.title)” has more than one “\(name)”: at \(first.frame) and \(other.frame)",
+          file: file, line: line)
+      }
+      defer { last = first.frame }
+      return first.frame == last ? first : nil
+    }
+  }
+
+  /// Clicks the control called `name`, as VoiceOver says it. `choosing` is what to take from the
+  /// menu that opens.
+  func click(
+    _ name: String, in window: NSWindow, choosing item: String? = nil, times: Int = 1,
+    file: String = #fileID, line: Int = #line
+  ) async throws {
+    step("click “\(name)” in “\(window.title)”" + (item.map { " and choose “\($0)”" } ?? ""))
+    let control = try await control(name, in: window, file: file, line: line)
+    guard control.isEnabled else {
+      throw Failure("“\(name)” is disabled", file: file, line: line)
+    }
+    mac.menus.choice = item
+    for count in 1...times {
+      press(at: control.center, in: window, count: count)
+      release()
+    }
+    await settle()
+    if let problem = mac.menus.problem { throw Failure(problem, file: file, line: line) }
+    if mac.menus.choice != nil {
+      throw Failure("“\(name)” opened no menu", file: file, line: line)
+    }
+  }
+
+  /// Clicks the control called `name` in the window of the Editor.
+  func click(
+    _ name: String, in editor: EditorPage, file: String = #fileID, line: Int = #line
+  ) async throws {
+    try await click(name, in: editor.window, file: file, line: line)
+  }
+
+  /// Moves the pointer over the control called `name`.
+  func hover(
+    over name: String, in window: NSWindow, file: String = #fileID, line: Int = #line
+  ) async throws {
+    step("hover over “\(name)” in “\(window.title)”")
+    let control = try await control(name, in: window, file: file, line: line)
+    movePointer(to: control.center, over: window)
+    await settle()
+  }
+
+  /// Drags the control called `name` out of Cropt, into another app.
+  func dragOut(
+    _ name: String, of window: NSWindow, file: String = #fileID, line: Int = #line
+  ) async throws {
+    step("drag “\(name)” out of “\(window.title)”")
+    let control = try await control(name, in: window, file: file, line: line)
+    let count = mac.drops.count
+    await drag(
+      from: control.center, to: CGPoint(x: control.center.x + 60, y: control.center.y + 60),
+      in: window)
+    try check(mac.drops.count, is: count + 1, "the number of drags", file: file, line: line)
+  }
+
+  // MARK: The pointer
+  // Places are on the screen, measured from its bottom left corner.
+
+  func drag(from start: CGPoint, to end: CGPoint, in window: NSWindow) async {
+    press(at: start, in: window)
+    move(to: end)
+    release()
+    await settle()
+  }
+
+  func click(
+    at point: CGPoint, in window: NSWindow, button: MouseButton = .left, times: Int = 1
+  ) async {
+    for count in 1...times {
+      press(at: point, in: window, button: button, count: count)
+      release()
+    }
+    await settle()
+  }
+
+  /// Presses the button and holds it, until `release`.
+  func press(
+    at point: CGPoint, in window: NSWindow, button: MouseButton = .left, count: Int = 1
+  ) {
+    movePointer(to: point, over: window)
+    // A person takes a while between two clicks, but not within a double click.
+    time += count == 1 ? 1 : 0.1
+    pressed = (window, button, count)
+    guard !activate(window, at: point) else { return }
+    addMouse(button == .left ? .leftMouseDown : .rightMouseDown, at: point)
+  }
+
+  /// Moves the pointer in a few steps, as macOS reports a drag.
+  func move(to point: CGPoint) {
+    guard let pressed else { return }
+    let start = lastPlace
+    for step in 1...8 {
+      let part = CGFloat(step) / 8
+      addMouse(
+        pressed.button == .left ? .leftMouseDragged : .rightMouseDragged,
+        at: CGPoint(
+          x: start.x + (point.x - start.x) * part, y: start.y + (point.y - start.y) * part))
+    }
+  }
+
+  func release() {
+    guard let pressed else { return }
+    addMouse(pressed.button == .left ? .leftMouseUp : .rightMouseUp, at: lastPlace)
+    self.pressed = nil
+  }
+
+  /// Where the last event was, also when the application did not get it yet.
+  private var lastPlace = CGPoint.zero
+
+  private func movePointer(to point: CGPoint, over window: NSWindow) {
+    lastPlace = point
+    QuietMac.pointer = point
+    hover.move(to: point, over: window, among: windows, time: time)
+  }
+
+  /// Does what macOS does when the user clicks a window without the keyboard. Returns whether the
+  /// click does nothing else, because the view under it does not take a first click.
+  private func activate(_ window: NSWindow, at point: CGPoint) -> Bool {
+    guard QuietMac.isOn, QuietMac.keyWindow !== window else { return false }
+    let view = unsafe window.contentView?.superview?.hitTest(window.convertPoint(fromScreen: point))
+    let takesClick = view?.acceptsFirstMouse(for: nil) == true
+    if !window.styleMask.contains(.nonactivatingPanel) {
+      QuietMac.activate()
+      window.orderFront(nil)
+    }
+    if window.canBecomeKey { QuietMac.makeKey(window) }
+    return !takesClick && window.canBecomeKey
+  }
+
+  private func addMouse(_ type: NSEvent.EventType, at point: CGPoint) {
+    guard let pressed else { return }
+    lastPlace = point
+    let (window, _, count) = pressed
+    let (time, modifiers) = (time, modifiers)
+    application.add(
+      TestApplication.UserEvent(
+        type: type,
+        make: { [weak window] in
+          guard let window, window.isVisible else { return nil }
+          let isUp = [.leftMouseUp, .rightMouseUp].contains(type)
+          return NSEvent.mouseEvent(
+            with: type, location: window.convertPoint(fromScreen: point), modifierFlags: modifiers,
+            timestamp: time, windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+            clickCount: count, pressure: isUp ? 0 : 1)
+        }, pointer: point))
+  }
+
+  // MARK: The keyboard
+
+  /// The keys that have no letter.
+  enum Key: String {
+    case escape = "\u{1b}"
+    case enter = "\r"
+    case delete = "\u{7f}"
+    case tab = "\t"
+
+    fileprivate var code: UInt16 {
+      switch self {
+      case .escape: 53
+      case .enter: 36
+      case .delete: 51
+      case .tab: 48
+      }
+    }
+  }
+
+  func press(_ key: Key, _ modifiers: NSEvent.ModifierFlags = []) async {
+    step("press \(key)")
+    addKey(key.rawValue, code: key.code, modifiers)
+    await settle()
+  }
+
+  /// Presses a letter, usually with ⌘.
+  func press(_ letter: String, _ modifiers: NSEvent.ModifierFlags) async {
+    step("press \(letter) with \(modifiers.rawValue)")
+    addKey(letter, code: 0, modifiers)
+    await settle()
+  }
+
+  func type(_ text: String) async {
+    step("type “\(text)”")
+    for letter in text { addKey(String(letter), code: 0, []) }
+    await settle()
+  }
+
+  private func addKey(_ letter: String, code: UInt16, _ modifiers: NSEvent.ModifierFlags) {
+    time += 0.1
+    for type in [NSEvent.EventType.keyDown, .keyUp] {
+      let time = time
+      application.add(
+        TestApplication.UserEvent(type: type) { [application] in
+          guard let window = application.keyWindow else { return nil }
+          return NSEvent.keyEvent(
+            with: type, location: .zero, modifierFlags: modifiers, timestamp: time,
+            windowNumber: window.windowNumber, context: nil, characters: letter,
+            charactersIgnoringModifiers: letter, isARepeat: false, keyCode: code)
+        })
+    }
+  }
+
+  // MARK: Outside Cropt
+
+  /// Chooses `title` from the menu of the icon in the menu bar.
+  func chooseFromMenuBar(
+    _ title: String, file: String = #fileID, line: Int = #line
+  ) async throws {
+    step("choose “\(title)” from the menu bar")
+    let titles = mac.menuBar.titles
+    guard let menu = mac.menuBar.menu else {
+      throw Failure("there is no icon in the menu bar", file: file, line: line)
+    }
+    if let problem = menu.choose(title) {
+      throw Failure("\(problem) (\(titles.count) items)", file: file, line: line)
+    }
+    await settle()
+  }
+
+  /// Presses keys while any app is in front.
+  func pressShortcut(
+    _ keys: KeyCombination, file: String = #fileID, line: Int = #line
+  ) async throws {
+    step("press a global shortcut")
+    guard mac.hotKeys.press(keys) else {
+      throw Failure("Cropt does not listen for these keys", file: file, line: line)
+    }
+    await settle()
+  }
+
+  /// Clicks another app or the wallpaper, so Cropt loses the keyboard.
+  func clickAnotherApp() async {
+    step("click another app")
+    QuietMac.deactivate()
+    await settle()
+  }
+
+  /// Opens Cropt again in Finder, while it is running.
+  func openCroptAgain() async {
+    step("open Cropt again")
+    _ = delegate.applicationShouldHandleReopen(application, hasVisibleWindows: !windows.isEmpty)
+    await settle()
+  }
+
+  // MARK: Questions
+
+  /// Waits for Cropt to ask `title`, and answers. `yes` clicks the button that does something, and
+  /// `no` the one that only closes the question.
+  func answer(
+    _ title: String, _ answer: Answer, file: String = #fileID, line: Int = #line
+  ) async throws {
+    try await wait(for: "the question “\(title)”", file: file, line: line) {
+      mac.questions.current?.title == title
+    }
+    step("answer \(answer) to “\(title)”")
+    mac.questions.answer(answer == .yes)
+    await settle()
+  }
+
+  enum Answer { case yes, no }
+
+  var hasQuit: Bool { application.hasQuit }
+
+  /// Ends Cropt, as macOS does when the user logs out.
+  func quit() { application.terminate(nil) }
+
+  // MARK: Notes
+
+  func step(_ text: String) {
+    steps.append(text)
+    ScenarioProcess.note(step: text)
+  }
+
+  /// Checks something that goes wrong today. `ticket` will repair it.
+  ///
+  /// The run goes on and names it. Once the check passes, the run fails, so nobody forgets to turn
+  /// it into an ordinary check. Put only the check itself inside: anything before it still has to
+  /// work.
+  func knownFailure(
+    _ what: String, ticket: Int, file: String = #fileID, line: Int = #line,
+    _ body: () throws -> Void
+  ) throws {
+    do {
+      try body()
+    } catch {
+      knownFailures.append("\(what) (ticket \(ticket))")
+      return
+    }
+    throw Failure(
+      "“\(what)” works now. Remove `knownFailure` around it and keep the check.", file: file,
+      line: line)
+  }
+}

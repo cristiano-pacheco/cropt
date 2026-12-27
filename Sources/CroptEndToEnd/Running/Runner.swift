@@ -1,0 +1,138 @@
+import Foundation
+
+/// Runs scenarios, each in its own process and several at once, and says how it went.
+struct Runner {
+  /// How long one scenario may take, in seconds.
+  static let limit: TimeInterval = 20
+
+  struct Job: Sendable {
+    let scenario: Scenario
+    let scale: Int
+    var title: String { "\(scenario.name) (\(scale)x)" }
+  }
+
+  struct Outcome: Sendable {
+    let job: Job
+    let result: ScenarioProcess.Result
+    let output: String
+    let seconds: TimeInterval
+  }
+
+  /// How often to run everything.
+  var rounds = 1
+  var evidence = URL(filePath: ".build/e2e")
+  let jobs: [Job]
+
+  init(_ scenarios: [Scenario], scales: [Int]) {
+    jobs = scenarios.flatMap { scenario in scales.map { Job(scenario: scenario, scale: $0) } }
+  }
+
+  /// Returns whether everything went as it should.
+  func run() async -> Bool {
+    let start = ContinuousClock.now
+    try? FileManager.default.removeItem(at: evidence)
+    var failed: [Outcome] = []
+    var slowest: Outcome?
+    var known: Set<String> = []
+    for round in 1...rounds {
+      let outcomes = await runOnce()
+      for outcome in outcomes {
+        if outcome.result == .failed { failed.append(outcome) }
+        if outcome.result == .passedWithKnownFailure {
+          known.formUnion(outcome.output.split(separator: "\n").map(String.init))
+        }
+        if outcome.seconds > slowest?.seconds ?? 0 { slowest = outcome }
+      }
+      if rounds > 1 {
+        let failures = outcomes.count { $0.result == .failed }
+        print(
+          "round \(round) of \(rounds): \(outcomes.count - failures) passed, \(failures) failed")
+      }
+    }
+
+    for line in known.sorted() { print("KNOWN FAILURE  \(line)") }
+    let took = (ContinuousClock.now - start).components.seconds
+    print(
+      "\(jobs.count * rounds - failed.count) of \(jobs.count * rounds) runs passed in \(took) s")
+    if let slowest {
+      print("The slowest took \(slowest.seconds.rounded(toPlaces: 1)) s: \(slowest.job.title)")
+    }
+    for title in Set(failed.map(\.job.title)).sorted() { print("FAILED  \(title)") }
+    return failed.isEmpty && !jobs.isEmpty
+  }
+
+  private func runOnce() async -> [Outcome] {
+    // Quiet scenarios do not notice each other. Those that take the focus run alone, at the end.
+    let quiet = jobs.filter { $0.scenario.focus == .quiet }
+    var outcomes = await withTaskGroup(of: Outcome.self) { group in
+      var waiting = quiet[...]
+      var outcomes: [Outcome] = []
+      for _ in 0..<ProcessInfo.processInfo.activeProcessorCount {
+        if let job = waiting.popFirst() { group.addTask { await start(job) } }
+      }
+      while let outcome = await group.next() {
+        report(outcome)
+        outcomes.append(outcome)
+        if let job = waiting.popFirst() { group.addTask { await start(job) } }
+      }
+      return outcomes
+    }
+    for job in jobs where job.scenario.focus == .real {
+      let outcome = await start(job)
+      report(outcome)
+      outcomes.append(outcome)
+    }
+    return outcomes
+  }
+
+  private func report(_ outcome: Outcome) {
+    guard rounds == 1 || outcome.result == .failed else { return }
+    let word = outcome.result == .failed ? "FAILED" : "ok    "
+    print("\(word)  \(outcome.job.title)  \(outcome.seconds.rounded(toPlaces: 1)) s")
+    if outcome.result == .failed {
+      print(outcome.output.split(separator: "\n").map { "        \($0)" }.joined(separator: "\n"))
+    }
+  }
+
+  // MARK: Processes
+
+  private func start(_ job: Job) async -> Outcome {
+    let start = ContinuousClock.now
+    var result = ScenarioProcess.Result.failed
+    var output = ""
+    do {
+      let folder = try makeTemporaryFolder()
+      defer { try? FileManager.default.removeItem(at: folder) }
+      let run = try await ScenarioCommand(
+        job: job, temporaryFolder: folder,
+        evidence: evidence(of: job)
+      ).run()
+      output = run.output
+      if run.result != .failed { try FileManager.default.removeItem(at: evidence(of: job)) }
+      result = run.result
+    } catch {
+      output = "could not start the scenario: \(error)"
+    }
+    let time = (ContinuousClock.now - start).components
+    return Outcome(
+      job: job, result: result, output: output,
+      seconds: TimeInterval(time.seconds) + TimeInterval(time.attoseconds) / 1e18)
+  }
+
+  private func evidence(of job: Job) -> URL {
+    evidence.appending(component: "\(job.scenario.folderName)-\(job.scale)x")
+  }
+
+  private func makeTemporaryFolder() throws -> URL {
+    let folder = FileManager.default.temporaryDirectory
+      .appending(component: "cropt-e2e-\(UUID().uuidString)", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+    return folder
+  }
+}
+
+extension TimeInterval {
+  fileprivate func rounded(toPlaces places: Int) -> String {
+    formatted(.number.precision(.fractionLength(places)).locale(Locale(identifier: "en_US")))
+  }
+}

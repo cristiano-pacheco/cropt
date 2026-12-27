@@ -1,0 +1,76 @@
+import AppKit
+
+/// Something in a window that has a name for VoiceOver, such as a button.
+///
+/// Scenarios find controls only this way. So each one that a scenario uses is known to have a name
+/// that VoiceOver can say.
+@MainActor
+struct Control {
+  let name: String
+  /// Where it is on the screen.
+  let frame: CGRect
+  let isEnabled: Bool
+  let value: Any?
+  fileprivate let element: NSObject
+
+  fileprivate init?(_ element: NSObject) {
+    let names = ["accessibilityLabel", "accessibilityTitle"].compactMap {
+      element.answer($0) as? String
+    }
+    guard let name = names.first(where: { !$0.isEmpty }),
+      let frame = (element.answer("accessibilityFrame") as? NSValue)?.rectValue,
+      frame.width > 0, frame.height > 0
+    else { return nil }
+    self.name = name
+    self.frame = frame
+    self.element = element
+    isEnabled = (element.answer("isAccessibilityEnabled") as? Bool) ?? true
+    value = element.answer("accessibilityValue")
+  }
+
+  var center: CGPoint { CGPoint(x: frame.midX, y: frame.midY) }
+
+  /// Whether the user would call it `name`. A tool is called "Arrow", although its button says
+  /// "Arrow (A)", and a picture is called by its first sentence.
+  func isCalled(_ name: String) -> Bool {
+    self.name == name || self.name.hasPrefix(name + " (") || self.name.hasPrefix(name + ".")
+  }
+}
+
+extension NSWindow {
+  /// Every control on screen, in the order of VoiceOver.
+  var controls: [Control] {
+    guard let contentView else { return [] }
+    // The frame view has the title bar and the toolbar.
+    var seen: Set<ObjectIdentifier> = []
+    var found: [Control] = []
+    unsafe contentView.superview?.collectControls(into: &found, seen: &seen)
+    return found
+  }
+
+  /// Every view, from back to front.
+  var allViews: [NSView] {
+    @MainActor func views(in view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
+    return unsafe (contentView?.superview ?? contentView).map { views(in: $0) } ?? []
+  }
+}
+
+@MainActor
+extension NSObject {
+  fileprivate func answer(_ name: String) -> Any? {
+    responds(to: Selector(name)) ? value(forKey: name) : nil
+  }
+
+  fileprivate func collectControls(into found: inout [Control], seen: inout Set<ObjectIdentifier>) {
+    guard seen.insert(ObjectIdentifier(self)).inserted else { return }
+    if let view = self as? NSView {
+      if view.isHiddenOrHasHiddenAncestor || view.alphaValue == 0 { return }
+    }
+    if let control = Control(self) { found.append(control) }
+    let children = answer("accessibilityChildren") as? [NSObject] ?? []
+    let subviews = (self as? NSView)?.subviews ?? []
+    for child in children + subviews where !(child is NSWindow) {
+      child.collectControls(into: &found, seen: &seen)
+    }
+  }
+}
