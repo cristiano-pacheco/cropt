@@ -134,7 +134,7 @@ private struct DragStart {
 
 extension CGPoint {
   /// The nearest point in `area`, or on its edge.
-  fileprivate func limited(to area: CGRect) -> CGPoint {
+  func limited(to area: CGRect) -> CGPoint {
     CGPoint(x: min(max(x, area.minX), area.maxX), y: min(max(y, area.minY), area.maxY))
   }
 }
