@@ -2,7 +2,7 @@ import AppKit
 import CroptCore
 
 extension NSScreen {
-  /// The screen of `display`, or the main one when `display` was unplugged.
+  /// The screen of `display`, or the one with the keyboard when `display` was unplugged.
   static func showing(_ display: Display) -> NSScreen? {
     screens.first { $0.displayID == display.id } ?? main
   }
