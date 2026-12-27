@@ -109,3 +109,20 @@ On 2026-12-27, a person used Cropt signed with `Cropt Signing` on a Mac with thr
 - The person was asked to check a capture on each of the other two displays, Escape leaving the clipboard unchanged, and the permission message with Screen Recording turned off. They answered that it worked, without details for each check.
 
 Not observed: Option+Shift+4 firing (ticket 291), the image's pixel size compared with the size label, and the permission surviving a rebuild. Full resolution rests on the scale tests and the sharp image.
+
+## Quick Access
+
+On 2026-12-27, a throwaway app compiled from Cropt's own window and disk code ran with Cropt's entitlements, ad-hoc signing and invented images, on a Mac with three displays. It captured nothing from the screen. Observed:
+
+- One full-display capture on each display gave three stacked Thumbnails, all on the display of the newest capture. Each appeared 43 to 93 ms after its image was ready.
+- The app in front stayed in front, and no Cropt window took the keyboard.
+- Simulated clicks on **Copy** and **Close** worked on the first click. **Copy** gave all 1920x1080 pixels.
+- A second click on **Close**, right after the next Thumbnail moved under the pointer, closed nothing.
+- The file for dragging held all 1920x1080 pixels, in a folder only the user can open. **Close** deleted it.
+- A file left by `kill -9` was still there when the app opened again, and gone once it had started.
+
+Not observed there: a real drag into another app, because it needs a person.
+
+The same day, a person was asked to check the finished app: a real capture, **Copy**, a drag to the Desktop and into an app, Thumbnails stacking while typing, and **Close**. They answered that it worked, without details for each check. The Thumbnails were in the bottom right corner then; they moved to the bottom left afterwards, at that person's request.
+
+Not observed: whether macOS asked for Screen Recording again after the rebuild, and the pixel size of an image dragged by a person.

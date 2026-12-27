@@ -105,8 +105,7 @@ private final class SelectionPanel: NSPanel {
 extension Display {
   /// Describes a macOS screen, or returns `nil` when macOS does not say which display it is.
   fileprivate init?(_ screen: NSScreen) {
-    let key = NSDeviceDescriptionKey("NSScreenNumber")
-    guard let id = screen.deviceDescription[key] as? CGDirectDisplayID else { return nil }
+    guard let id = screen.displayID else { return nil }
     self.init(id: id, size: screen.frame.size, scale: screen.backingScaleFactor)
   }
 }
