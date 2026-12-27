@@ -40,7 +40,7 @@ extension NSAlert {
     window.level = .floating
     window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
     // A menu bar app is never in front by itself, so the alert could open behind other windows.
-    application.activate()
+    application.takeFocus()
     return runModal()
   }
 }

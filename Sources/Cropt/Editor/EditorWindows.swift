@@ -27,17 +27,21 @@ final class EditorWindows: EditorPresenting {
     self.application = application
   }
 
-  func show(_ editor: Editor) {
+  func show(_ editor: Editor, on display: Display) {
     guard let handlers else {
       // Stops debug builds only: `AppDelegate` sets the handlers before anything can be captured.
       assertionFailure("The Editor has no handlers")
       return
     }
-    let window = windows[editor.id] ?? EditorWindow(editor: editor, handlers: handlers)
+    let window = EditorWindow(
+      editor: editor, handlers: handlers, screen: NSScreen.showing(display))
     windows[editor.id] = window
-    // A menu bar app is never in front by itself.
-    application.activate()
-    window.makeKeyAndOrderFront(nil)
+    application.bringToFront(window)
+  }
+
+  func bringToFront(_ editor: Editor) {
+    guard let window = windows[editor.id] else { return }
+    application.bringToFront(window)
   }
 
   func close(_ editor: Editor) {
