@@ -21,14 +21,14 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
     self.handlers = handlers
     canvas = EditorCanvas(editor: editor)
     scrollView = EditorScrollView(showing: canvas)
-    let frame = Self.frame(for: editor, on: screen)
+    let contentFrame = Self.contentFrame(for: editor, on: screen)
     super.init(
-      contentRect: frame,
+      contentRect: contentFrame,
       styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false
     )
     // macOS moves a new window to the main display when the other one is on its left. The canvas
     // reads the scale of the display below, so the window has to be there by then.
-    setFrameOrigin(frame.origin)
+    setFrameOrigin(contentFrame.origin)
     title = "Editor"
     // Always light with dark text, whatever the system theme.
     appearance = NSAppearance(named: .aqua)
@@ -77,7 +77,7 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
   }
 
   /// In the middle of `screen`, and large enough for the image when the display allows it.
-  private static func frame(for editor: Editor, on screen: NSScreen?) -> CGRect {
+  private static func contentFrame(for editor: Editor, on screen: NSScreen?) -> CGRect {
     let scale = screen?.backingScaleFactor ?? 1
     let image = editor.renderer.imageBounds.size
     let room = screen?.visibleFrame ?? CGRect(origin: .zero, size: smallestSize)
