@@ -26,7 +26,7 @@ public struct AnnotationStyle: Equatable, Sendable {
 }
 
 /// An opaque colour, in sRGB.
-public struct AnnotationColor: Hashable, Sendable {
+public struct AnnotationColor: Hashable, Codable, Sendable {
   /// From 0 to 1.
   public let red, green, blue: Double
 
@@ -120,7 +120,7 @@ public struct StyleControls: Sendable {
   public static let none = StyleControls()
 
   /// Colour and thickness, as most kinds have.
-  static let colorAndThickness = StyleControls(
+  public static let colorAndThickness = StyleControls(
     hasColor: true, sizes: Sizes(title: "Thickness", values: [2, 4, 6, 10, 16, 24]))
 
   /// The same, and something more.
@@ -134,8 +134,12 @@ public struct StyleControls: Sendable {
 /// The styles of the next Annotations: one that most kinds share, and one for each kind that has
 /// its own.
 struct NewAnnotationStyles {
-  private var shared = AnnotationStyle()
+  private var shared: AnnotationStyle
   private var own: [ObjectIdentifier: AnnotationStyle] = [:]
+
+  init(shared: AnnotationStyle) {
+    self.shared = shared
+  }
 
   subscript(kind: (any Annotation.Type)?) -> AnnotationStyle {
     get {

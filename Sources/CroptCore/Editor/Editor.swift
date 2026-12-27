@@ -21,7 +21,7 @@ public final class Editor: Identifiable {
   /// The crop and the Annotations as they are now.
   public private(set) var content: EditorContent
   /// What a drag on the image does.
-  public private(set) var tool = EditorTool.select
+  public private(set) var tool: EditorTool
   /// Set it while the user types into the image, so that letters do not choose tools.
   public var isTyping = false
 
@@ -43,10 +43,16 @@ public final class Editor: Identifiable {
   /// Annotation may be gone.
   private var selection: AnnotationID?
   /// The style of new Annotations.
-  private var styles = NewAnnotationStyles()
+  private var styles: NewAnnotationStyles
 
-  init(id: ID, image: ImageLevels, info: CaptureInfo, thumbnail: Thumbnail.ID?) {
+  /// Opens with `tool`, and draws with `style` until the user changes them.
+  init(
+    id: ID, image: ImageLevels, info: CaptureInfo, thumbnail: Thumbnail.ID?, tool: EditorTool,
+    style: AnnotationStyle
+  ) {
     self.id = id
+    self.tool = tool
+    styles = NewAnnotationStyles(shared: style)
     self.renderer = EditorRenderer(image, pixelsPerPoint: info.pixelsPerPoint)
     self.info = info
     self.thumbnail = thumbnail
