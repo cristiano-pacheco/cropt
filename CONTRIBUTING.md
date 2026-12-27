@@ -24,7 +24,8 @@ Use `scripts/test.sh` instead of `swift test`. Without Xcode, `swift test` canno
 Swift Package Manager builds the project. `Package.swift` lists the targets and the compiler settings.
 
 - `Sources/CroptCore` decides what Cropt does. It never touches the screen, clipboard, disk or clock directly.
-- `Sources/Cropt` is the thin app. It gives CroptCore access to macOS and draws the windows.
+- `Sources/CroptApp` is the thin app. It gives CroptCore access to macOS and draws the windows.
+- `Sources/Cropt` only starts CroptApp. A test can import a library, but not an executable.
 - `Sources/CroptProbe` holds [technical checks](docs/technical-checks.md) and is never shipped.
 - `Tests/CroptCoreTests` tests CroptCore through its public interface.
 
@@ -65,7 +66,7 @@ The app implements the protocol with real macOS calls, and the tests implement i
    ```
 
 2. Read it where it matters: `settings[.includesShadow]`.
-3. Add a control to a tab in `Sources/Cropt/Settings`, one file for each tab: `Toggle("Include the shadow", isOn: settings.binding(.includesShadow))`.
+3. Add a control to a tab in `Sources/CroptApp/Settings`, one file for each tab: `Toggle("Include the shadow", isOn: settings.binding(.includesShadow))`.
 
 It is kept across restarts by itself. A new tab is a new file and one line in `SettingsTabs.swift`.
 
