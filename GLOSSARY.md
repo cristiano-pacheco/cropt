@@ -1,0 +1,79 @@
+# Cropt
+
+A macOS screenshot app: take a capture, act on it from a floating thumbnail, and edit it before sharing.
+
+## Language
+
+### Capturing
+
+**Capture**:
+The still image produced by one use of a **Capture Mode**, before any editing.
+_Avoid_: Screenshot, shot, print, recording
+
+**Capture Mode**:
+The way the user chooses what to capture: **Area Capture**, **Window Capture** or **Scrolling Capture**.
+_Avoid_: Capture type, tool
+
+**Area Capture**:
+A **Capture** of a rectangle the user drags on a display.
+_Avoid_: Region, selection capture
+
+**Window Capture**:
+A **Capture** of a single window the user picks, without what is in front of or behind it.
+_Avoid_: App capture
+
+**Scrolling Capture**:
+A **Capture** taller than its on-screen area, joined from what appears while the user scrolls.
+_Avoid_: Long screenshot, full-page capture
+
+**Self-Timer**:
+A delay between choosing what to capture and taking the **Capture**.
+_Avoid_: Delay, countdown
+
+**Frozen Screen**:
+A still image of the displays shown while the user selects, so moving content can be captured.
+_Avoid_: Paused screen
+
+### After a capture
+
+**Quick Access**:
+The stack of **Thumbnails** in a corner of the screen.
+_Avoid_: Overlay, tray, history
+
+**Thumbnail**:
+The small floating preview of one **Capture** in **Quick Access**, carrying the actions the user can take on it.
+_Avoid_: Popup, notification
+
+**Pin**:
+An image kept floating above all other windows.
+_Avoid_: Sticker, floating screenshot
+
+**After-Capture Action**:
+Something the user has chosen to happen automatically after every **Capture**.
+_Avoid_: Automation, hook
+
+### Editing
+
+**Editor**:
+The window where one **Capture** is cropped and annotated.
+_Avoid_: Annotate tool, canvas
+
+**Annotation**:
+An object placed over a **Capture** in the **Editor**, which can be changed until the **Editor** closes.
+_Avoid_: Layer, markup, drawing
+
+**Redaction**:
+An **Annotation** that hides what is beneath it by blurring or pixelating.
+_Avoid_: Censor, mask
+
+**Counter**:
+An **Annotation** showing a number that follows on from the previous **Counter**.
+_Avoid_: Step, badge
+
+**Spotlight**:
+An **Annotation** that keeps one area clear and darkens the rest of the image.
+_Avoid_: Focus, dim
+
+**Export**:
+The flat image, with crop and **Annotations** applied, that leaves the app by copy, save or drag.
+_Avoid_: Output, render
