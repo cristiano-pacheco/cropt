@@ -280,6 +280,7 @@ struct RedactionTests {
       editor.choose(tool)
       editor.restyle { $0.color = .black }
       editor.drag(from: CGPoint(x: 40, y: 30), to: CGPoint(x: 80, y: 50))
+      if editor.isTyping { editor.write("on top") }
       let rows = try await made.cropt.exportedRows(of: made.editor)
       for row in 20..<60 {
         for column in 30..<90 {
@@ -289,7 +290,7 @@ struct RedactionTests {
             distance(pixel, magenta) > 50 && distance(pixel, green) > 50, "\(tool.title)")
         }
       }
-      editor.isTyping = false
+      editor.finishTyping()
       while editor.content.annotations.count > 1 { editor.undo() }
       #expect(editor.content.annotations.count == 1)
     }
@@ -346,6 +347,75 @@ struct RedactionTests {
     #expect(try await green() > 180)
     editor.undo()
     #expect(try await green() < 170)
+  }
+
+  /// Checks that each tile that lies whole in `area` has one colour, so no letter shows.
+  private func expectOnlyTiles(
+    in rows: [[KnownImage.Pixel]], _ area: CGRect, _ comment: Comment? = nil
+  ) throws {
+    for row in Int(area.minY)..<Int(area.maxY) {
+      for column in Int(area.minX)..<Int(area.maxX) - 1 where !(column + 1).isMultiple(of: 8) {
+        try #require(rows[row][column] == rows[row][column + 1], comment)
+      }
+    }
+  }
+
+  @Test("Text and Counters below are hidden, and their words leave in no form")
+  func writing() async throws {
+    let words = "hunter2"
+    let desk = try await WritingDesk(saveFolders: folders)
+    let editor = desk.editor
+    editor.chooseTool(withKey: "t")
+    desk.click(20, 40)
+    editor.write(words)
+    editor.finishTyping()
+    editor.chooseTool(withKey: "n")
+    desk.click(150, 40)
+    let ink = try await desk.inkArea()
+    // Even numbers, so that tiles are not cut in half.
+    let area = CGRect(x: 8, y: 16, width: 176, height: 48)
+    #expect(area.contains(ink))
+    hide(area, in: editor, by: .pixelate)
+
+    try await expectOnlyTiles(in: desk.export(), area)
+    #expect(try await area.contains(desk.inkArea()))
+
+    await desk.cropt.controller.perform(.save, in: editor)
+    let png = try #require(desk.cropt.clipboard.png)
+    let (path, file) = try #require(folders.files.first)
+    #expect(!path.contains(words))
+    for data in [png, file] {
+      for encoding in [String.Encoding.utf8, .utf16LittleEndian, .utf16BigEndian] {
+        #expect(data.range(of: try #require(words.data(using: encoding))) == nil)
+      }
+      // Compressed text would be in one of these parts of the file.
+      for part in ["tEXt", "zTXt", "iTXt"] { #expect(data.range(of: Data(part.utf8)) == nil) }
+    }
+  }
+
+  @Test("Letters typed under a Redaction are hidden from the first one on")
+  func typingBelow() async throws {
+    let desk = try await WritingDesk(saveFolders: folders)
+    let editor = desk.editor
+    editor.chooseTool(withKey: "t")
+    desk.click(20, 40)
+    editor.write("My password is")
+    editor.finishTyping()
+    let area = CGRect(x: 48, y: 24, width: 144, height: 32)
+    hide(area, in: editor, by: .pixelate)
+    editor.choose(.select)
+
+    // The start of the text sticks out, and the user goes on writing there.
+    let end = try await CGPoint(x: desk.inkArea().minX + 3, y: 40)
+    try #require(editor.editText(at: end, tolerance: 2))
+    var typed = "My password is"
+    for letter in " hunter2" {
+      typed.append(letter)
+      editor.write(typed)
+      #expect(editor.isTyping)
+      try expectOnlyTiles(in: KnownImage.rows(of: desk.screenshot()), area, "In the window")
+      try await expectOnlyTiles(in: desk.export(), area, "Copied")
+    }
   }
 
   // MARK: Randomness
