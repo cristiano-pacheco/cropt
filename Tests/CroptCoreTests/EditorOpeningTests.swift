@@ -36,6 +36,40 @@ struct EditorOpeningTests {
     #expect(cropt.user.messages.isEmpty, "Nothing was changed, so there is nothing to confirm")
   }
 
+  @Test("The Editor opens on the display where the user clicked, also when Quick Access moves away")
+  func openingDisplay() async throws {
+    let other = Display(id: 2, size: CGSize(width: 100, height: 50), scale: 1)
+    screen.images[2] = screen.images[1]
+    await cropt.capture(on: other)
+    let id = try #require(cropt.quickAccess.thumbnails.first?.id)
+    var editing: Task<Void, Never>?
+    folders.whileWriting = { [cropt] in
+      // Edit waits for this save. A new Capture then takes Quick Access to display 1.
+      editing = Task { await cropt.controller.perform(.edit, on: id) }
+      while !cropt.quickAccess.thumbnails.isEmpty { await Task.yield() }
+      await cropt.capture()
+    }
+
+    await cropt.controller.perform(.save, on: id)
+    await editing?.value
+
+    let editor = try #require(cropt.editorWindows.open.first)
+    #expect(cropt.editorWindows.displays[editor.id] == 2)
+  }
+
+  @Test(
+    "The Editor that opens after a Capture is on the display of the Capture",
+    arguments: [[.openEditor], [.showThumbnail, .openEditor]] as [Set<AfterCaptureAction>])
+  func openingDisplayAfterCapture(_ actions: Set<AfterCaptureAction>) async throws {
+    cropt.controller.settings[.afterCaptureActions] = actions
+    screen.images[2] = screen.images[1]
+
+    await cropt.capture(on: Display(id: 2, size: CGSize(width: 100, height: 50), scale: 1))
+
+    let editor = try #require(cropt.editorWindows.open.first)
+    #expect(cropt.editorWindows.displays[editor.id] == 2)
+  }
+
   @Test("The Thumbnail gives nothing away while its Capture is in the Editor")
   func hiddenThumbnail() async throws {
     await cropt.capture()
