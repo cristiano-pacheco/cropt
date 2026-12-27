@@ -20,6 +20,11 @@ final class OutgoingFiles {
     let capture: CaptureInfo.ID
     /// When the app that took it in a drag has had enough time, or `nil` before that.
     var staysUntil: Date?
+
+    /// Whether another app took it and may still read it at `time`.
+    func isBeingRead(at time: Date) -> Bool {
+      staysUntil.map { time < $0 } ?? false
+    }
   }
 
   /// How long another app has to read a file that was dropped into it.
@@ -144,7 +149,7 @@ final class OutgoingFiles {
   func deleteUnused(isOpen: (ExportSource) -> Bool) async {
     await delete { file in
       !clipboard.offers(file.url)
-        && (file.staysUntil.map { $0 <= clock.now } ?? !isOpen(file.source))
+        && (file.staysUntil == nil ? !isOpen(file.source) : !file.isBeingRead(at: clock.now))
     }
   }
 
@@ -170,7 +175,7 @@ final class OutgoingFiles {
   /// Deletes the files when Cropt quits, except those just dropped into an app that may still read
   /// them. The next start deletes these.
   func deleteAtQuit() {
-    let staying = files.filter { file in file.staysUntil.map { $0 > clock.now } ?? false }
+    let staying = files.filter { $0.isBeingRead(at: clock.now) }
     // There is no time left to tell the user about a failure. `deleteAll` tries again next time.
     guard !staying.isEmpty else {
       try? temporaryFiles.removeAll()
