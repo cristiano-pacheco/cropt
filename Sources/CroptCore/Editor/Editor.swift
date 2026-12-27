@@ -25,8 +25,8 @@ public final class Editor: Identifiable {
   /// Set it while the user types into the image, so that letters do not choose tools.
   public var isTyping = false
 
-  /// When the Capture was taken. Files are named after it.
-  let takenAt: Date
+  /// What Cropt remembers about the Capture. Its Exports keep it.
+  let info: CaptureInfo
   /// The Thumbnail the Capture came from, or `nil` when the Editor was opened another way.
   let thumbnail: Thumbnail.ID?
   /// The newest Export, which replaces the Capture in its Thumbnail.
@@ -45,10 +45,10 @@ public final class Editor: Identifiable {
   /// The style of new Annotations.
   private var styles = NewAnnotationStyles()
 
-  init(id: ID, image: ImageLevels, takenAt: Date, thumbnail: Thumbnail.ID?) {
+  init(id: ID, image: ImageLevels, info: CaptureInfo, thumbnail: Thumbnail.ID?) {
     self.id = id
     self.renderer = EditorRenderer(image)
-    self.takenAt = takenAt
+    self.info = info
     self.thumbnail = thumbnail
     original = EditorContent(crop: CGRect(origin: .zero, size: image.size))
     content = original
@@ -247,7 +247,7 @@ public final class Editor: Identifiable {
   func makeSnapshot() -> EditorSnapshot {
     defer { nextExportNumber += 1 }
     return EditorSnapshot(
-      content: content, renderer: renderer, takenAt: takenAt, number: nextExportNumber)
+      content: content, renderer: renderer, info: info, number: nextExportNumber)
   }
 
   /// Whether the newest Export is also the one saved last.

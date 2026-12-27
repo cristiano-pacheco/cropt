@@ -7,6 +7,7 @@ struct GeneralSettings: View {
 
   var body: some View {
     Form {
+      AfterCaptureSection(settings: controller.settings)
       Section("Saving") {
         LabeledContent("Save captures in") {
           Button("Choose…") {
@@ -15,6 +16,14 @@ struct GeneralSettings: View {
         }
         SettingsNote(folderDescription)
           .textSelection(.enabled)
+      }
+      Section("Copying") {
+        Picker("Copy as", selection: controller.settings.binding(.copyMode)) {
+          ForEach(CopyMode.allCases, id: \.self) { Text($0.title) }
+        }
+        SettingsNote(
+          "Some apps take only images, and others, such as Finder, only files. A copied file can "
+            + "be pasted until you copy something else or quit Cropt.")
       }
     }
   }

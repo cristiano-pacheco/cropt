@@ -2,49 +2,80 @@ import CoreGraphics
 import Foundation
 import ImageIO
 
-/// The flat image that leaves the app by copy, save or drag.
-///
-/// All three get their data from `data(as:)`, so it is the place to change how images leave.
-struct Export: Sendable {
+/// What Cropt remembers about a Capture besides its pixels. None of it is written inside a file.
+struct CaptureInfo: Sendable {
   /// When the Capture was taken. Files are named after it.
   let takenAt: Date
-  /// The whole image at full resolution. Kept as a PNG, which takes far less memory than pixels.
+  /// How many pixels fit in one point on the display of the Capture: 2 on a Retina display.
+  let pixelsPerPoint: CGFloat
+  /// What the user called it, or `nil` for the usual name.
+  var name: String?
+}
+
+/// The flat image that leaves the app by copy, save or drag.
+///
+/// All three get their data from `data(with:)`, so it is the place to change how images leave.
+struct Export: Sendable {
+  var info: CaptureInfo
+  /// The whole image at full resolution, without the user's options. Kept as a PNG, which takes far
+  /// less memory than pixels.
   private let png: Data
+  /// The file for one set of options, when it was made in advance.
+  private var ready: (options: ExportOptions, data: Data)?
 
   /// Prepares `image`, away from the main thread because large images take a while. Returns `nil`
   /// when macOS cannot encode it.
   @concurrent
-  init?(of image: CGImage, takenAt: Date) async {
-    self.init(encoding: image, takenAt: takenAt)
+  init?(of image: CGImage, info: CaptureInfo) async {
+    self.init(encoding: image, info: info)
   }
 
   /// The same, here and now.
-  init?(encoding image: CGImage, takenAt: Date) {
+  init?(encoding image: CGImage, info: CaptureInfo) {
     guard let png = image.encoded(as: .png) else { return nil }
     self.png = png
-    self.takenAt = takenAt
+    self.info = info
   }
 
-  /// The file to write, or `nil` when macOS cannot encode the image.
-  func data(as format: ImageFormat) -> Data? {
-    guard format != .png else { return png }
-    return image()?.encoded(as: format)
+  /// The file to write, or `nil` when macOS cannot make it.
+  func data(with options: ExportOptions) -> Data? {
+    if let ready, ready.options == options { return ready.data }
+    guard let image = image(),
+      let changed = image.applying(options, pixelsPerPoint: info.pixelsPerPoint)
+    else { return nil }
+    if changed === image, options.format == .png { return png }
+    return changed.encoded(as: options.format)
   }
 
-  private func image() -> CGImage? {
+  /// The same as `data(with:)`, away from the main thread.
+  @concurrent
+  func dataInBackground(with options: ExportOptions) async -> Data? {
+    data(with: options)
+  }
+
+  /// This Export with its file for `options` already made, away from the main thread.
+  @concurrent
+  func prepared(for options: ExportOptions) async -> Export? {
+    guard let data = data(with: options) else { return nil }
+    var export = self
+    export.ready = (options, data)
+    return export
+  }
+
+  /// Whether `prepared(for:)` was called with these options.
+  func isPrepared(for options: ExportOptions) -> Bool {
+    ready?.options == options
+  }
+
+  /// The whole image, without the user's options.
+  func image() -> CGImage? {
     guard let source = CGImageSourceCreateWithData(png as CFData, nil) else { return nil }
     return CGImageSourceCreateImageAtIndex(source, 0, nil)
   }
 
-  /// The whole image, away from the main thread.
+  /// The same as `image()`, away from the main thread.
   @concurrent
   func imageInBackground() async -> CGImage? {
     image()
-  }
-
-  /// The same as `data(as:)`, away from the main thread.
-  @concurrent
-  func dataInBackground(as format: ImageFormat) async -> Data? {
-    data(as: format)
   }
 }

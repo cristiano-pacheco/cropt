@@ -40,7 +40,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       clock: SystemClock(),
       messages: MessageWindow(application: application),
       shortcutRegistrar: globalShortcuts,
-      keyboard: Keyboard())
+      keyboard: Keyboard(),
+      namePrompt: NamePrompt(application: application))
   }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
