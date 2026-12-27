@@ -186,6 +186,27 @@ struct EditorTextTests {
     #expect(try await desk.export() == both)
   }
 
+  @Test("Redo does not interrupt the typing, because what was typed replaced what could come back")
+  func redoWhileTyping() async throws {
+    let desk = try await WritingDesk()
+    desk.editor.chooseTool(withKey: "n")
+    desk.click(150, 120)
+    let counter = try await desk.export()
+    desk.editor.undo()
+    desk.editor.chooseTool(withKey: "t")
+    desk.click(40, 40)
+    desk.editor.write("Hi")
+
+    #expect(!desk.editor.canRedo)
+    desk.editor.redo()
+    #expect(desk.editor.typingField?.text == "Hi")
+
+    desk.editor.write("")
+    #expect(desk.editor.canRedo, "Nothing was written after all")
+    desk.editor.redo()
+    #expect(try await desk.export() == counter)
+  }
+
   @Test("Undo before anything was typed only leaves the typing")
   func undoNothingTyped() async throws {
     let desk = try await WritingDesk()

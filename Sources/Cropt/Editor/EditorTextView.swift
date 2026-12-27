@@ -14,8 +14,6 @@ final class EditorTextView: NSTextView {
     let textChanged: (String) -> Void
     /// Called when the user presses Escape.
     let escaped: () -> Void
-    /// Called when the keys go somewhere else.
-    let ended: () -> Void
   }
 
   /// The text it writes in.
@@ -132,12 +130,6 @@ final class EditorTextView: NSTextView {
   override func cancelOperation(_ sender: Any?) { handlers.escaped() }
   // Escape would otherwise offer words.
   override func complete(_ sender: Any?) { handlers.escaped() }
-
-  override func resignFirstResponder() -> Bool {
-    let resigns = super.resignFirstResponder()
-    if resigns { handlers.ended() }
-    return resigns
-  }
 
   // MARK: Commands
 
