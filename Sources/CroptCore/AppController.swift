@@ -10,15 +10,15 @@ public protocol ApplicationControlling: AnyObject {
 
 /// Something the user can ask Cropt to do.
 public enum AppCommand: Equatable, Sendable {
-  /// Let the user drag a rectangle and show a Thumbnail of that part of the screen.
+  /// Let the user drag a rectangle and capture that part of the screen.
   case captureArea
   /// Like `captureArea`, with a Self-Timer between choosing and capturing.
   case captureAreaWithSelfTimer
-  /// Let the user click a window and show a Thumbnail of that window alone.
+  /// Let the user click a window and capture that window alone.
   case captureWindow
   /// Like `captureWindow`, with a Self-Timer between choosing and capturing.
   case captureWindowWithSelfTimer
-  /// Let the user drag a rectangle and scroll what is under it, and show a Thumbnail of all of it.
+  /// Let the user drag a rectangle and scroll what is under it, and capture all of it.
   case captureScrolling
   /// Open the settings window.
   case openSettings
@@ -227,17 +227,17 @@ public final class AppController {
     let session = ScrollingSession(
       screen: screen, controls: scrollingControls, tallestImage: tallestScrollingCapture)
     // Never on a Frozen Screen: the user scrolls what is there now, not what was there before.
-    // Closes only after the Thumbnail is there, because a tall image takes a moment.
+    // Closes only after the image is ready, because a tall one takes a moment.
     await capture(
       { await areaSelector.selectArea(with: selectionAids(frozenImages: nil)) },
       take: { try await session.capture($0) },
       whenDone: { scrollingControls.close() })
   }
 
-  /// Lets the user choose with `select`, and shows a Thumbnail of the Capture that `take` makes of
-  /// the choice, on the display of the choice. `take` returns `nil` when the user cancels.
+  /// Lets the user choose with `select`, captures the choice with `take` and does the After-Capture
+  /// Actions, on the display of the choice. `take` returns `nil` when the user cancels.
   /// With `withSelfTimer`, it waits between the two, and the user can cancel the wait.
-  /// `whenDone` runs once the Thumbnail is there or nothing was captured, before any message.
+  /// `whenDone` runs once the image is ready or nothing was captured, before any message.
   private func capture<Selection: SelectionOnDisplay>(
     _ select: () async throws -> Selection?, withSelfTimer: Bool = false,
     take: (Selection) async throws -> Capture?, whenDone: () -> Void = {}
@@ -246,19 +246,46 @@ public final class AppController {
     // that selection would cover what the user is preparing, so the Self-Timer goes on.
     guard !isCapturing else { return }
     isCapturing = true
-    defer { isCapturing = false }
+    // Read now: changing the settings during the selection must not lose this Capture.
+    let actions = settings[.afterCaptureActions]
+    let new = await newCapture(
+      select, withSelfTimer: withSelfTimer, take: take, whenDone: whenDone, for: actions)
+    // The next Capture can start during a slow save.
+    isCapturing = false
+    if let new { await perform(actions, on: new) }
+  }
 
-    guard screen.hasPermission else { return await askForPermission() }
+  /// The part of `capture` that only one Capture at a time can be in. Returns `nil`, after telling
+  /// the user why, when there is no Capture.
+  private func newCapture<Selection: SelectionOnDisplay>(
+    _ select: () async throws -> Selection?, withSelfTimer: Bool,
+    take: (Selection) async throws -> Capture?, whenDone: () -> Void,
+    for actions: Set<AfterCaptureAction>
+  ) async -> NewCapture? {
+    guard screen.hasPermission else {
+      await askForPermission()
+      return nil
+    }
+    guard !actions.isEmpty else {
+      if await messages.present(.captureWouldBeLost) { settingsWindow.showSettings() }
+      return nil
+    }
     do {
-      guard let selection = try await select() else { return }
+      guard let selection = try await select() else { return nil }
       if withSelfTimer {
         let timer = SelfTimer(
           seconds: settings[.selfTimerSeconds], clock: clock, presenter: selfTimer)
-        guard await timer.run(on: selection.display) else { return }
+        guard await timer.run(on: selection.display) else { return nil }
       }
-      defer { whenDone() }
-      guard let capture = try await take(selection) else { return }
-      try await addThumbnail(of: capture, on: selection.display)
+      let display = selection.display
+      var thumbnail: Thumbnail
+      do {
+        defer { whenDone() }
+        guard let capture = try await take(selection) else { return nil }
+        thumbnail = try await makeThumbnail(of: capture, on: display)
+      }
+      thumbnail.export.info.name = await names.askForName(of: thumbnail.export.info)
+      return NewCapture(thumbnail: thumbnail, display: display)
     } catch ScreenCaptureError.permissionDenied {
       await askForPermission()
     } catch ScreenCaptureError.windowGone {
@@ -266,6 +293,7 @@ public final class AppController {
     } catch {
       _ = await messages.present(.captureFailed)
     }
+    return nil
   }
 
   /// Lets the user choose what an Area Capture shows, on a Frozen Screen with `freezesScreen`.
@@ -313,13 +341,13 @@ public final class AppController {
       _ = await copier.copy(thumbnail.export, from: .thumbnail(id))
       await deleteUnusedFiles()
     case .save:
-      await save(thumbnail)
+      _ = await save(thumbnail)
     case .edit:
       await edit(id)
     case .pin:
       // The stack is on the display where the user clicked.
       guard let quickAccessDisplay else { return }
-      await pinBoard.pin(
+      _ = await pinBoard.pin(
         thumbnail.export, sizeOnScreen: thumbnail.sizeOnScreen, on: quickAccessDisplay)
     case .close:
       // Closing now would lose the Capture if the save fails. `save` closes it after success.
@@ -331,23 +359,27 @@ public final class AppController {
     }
   }
 
-  private func save(_ thumbnail: Thumbnail) async {
+  /// Returns whether the file is written. The Thumbnail does not have to be in the stack.
+  private func save(_ thumbnail: Thumbnail) async -> Bool {
     let id = thumbnail.id
     // Once at a time, or an impatient second click would write a second file.
-    guard runningSaves[id] == nil else { return }
+    guard runningSaves[id] == nil else { return false }
     let save = Task { await saver.save(thumbnail.export) }
     runningSaves[id] = save
     let isSaved = await save.value
     runningSaves[id] = nil
     let closes = closeAfterSave.remove(id) != nil
 
-    guard isSaved, let index = thumbnails.firstIndex(where: { $0.id == id }) else { return }
+    guard isSaved, let index = thumbnails.firstIndex(where: { $0.id == id }) else {
+      return isSaved
+    }
     if closes {
       await close(id)
     } else {
       thumbnails[index].isSaved = true
       showThumbnails()
     }
+    return true
   }
 
   private func close(_ id: Thumbnail.ID) async {
@@ -426,29 +458,68 @@ public final class AppController {
     }
   }
 
-  private func addThumbnail(of capture: Capture, on display: Display) async throws {
+  /// Prepares a Thumbnail without showing it.
+  private func makeThumbnail(of capture: Capture, on display: Display) async throws -> Thumbnail {
     async let preview = capture.preview(fitting: Thumbnail.previewLimit)
-    guard
-      var export = await Export(
-        of: capture.image,
-        info: CaptureInfo(takenAt: clock.now, pixelsPerPoint: display.scale)),
-      let preview = await preview
+    let info = CaptureInfo(takenAt: clock.now, pixelsPerPoint: display.scale)
+    guard let export = await Export(of: capture.image, info: info), let preview = await preview
     else {
       throw ScreenCaptureError.failed
     }
-    export.info.name = await names.askForName(of: export.info)
     let id = Thumbnail.ID(number: nextThumbnailNumber)
     nextThumbnailNumber += 1
     let sizeOnScreen = CGSize(
       width: CGFloat(capture.image.width) / display.scale,
       height: CGFloat(capture.image.height) / display.scale)
-    thumbnails.append(
-      Thumbnail(
-        id: id, preview: preview, sizeOnScreen: sizeOnScreen,
-        export: export))
+    return Thumbnail(id: id, preview: preview, sizeOnScreen: sizeOnScreen, export: export)
+  }
+
+  private func add(_ thumbnail: Thumbnail, on display: Display) {
+    thumbnails.append(thumbnail)
     quickAccessDisplay = display
     showThumbnails()
+  }
+
+  // MARK: After-Capture Actions
+
+  /// Does `actions` one after another. When one fails, the user is told and the next ones follow.
+  ///
+  /// When one fails or is cancelled, the Thumbnail appears even if the user did not choose it: the
+  /// Capture may be nowhere else, and the user can try again from there.
+  private func perform(_ actions: Set<AfterCaptureAction>, on new: NewCapture) async {
+    var thumbnail = new.thumbnail
+    let id = thumbnail.id
+    // As after a click on Edit: the Thumbnail waits until the Editor closes. From the start, so it
+    // does not appear for a moment.
+    if actions.contains(.openEditor) { beingEdited.insert(id) }
+    if actions.contains(.showThumbnail) { add(thumbnail, on: new.display) }
+
+    var allWorked = true
+    if actions.contains(.copy) {
+      allWorked = await copier.copy(thumbnail.export, from: .thumbnail(id))
+    }
+    if actions.contains(.pin) {
+      let isPinned = await pinBoard.pin(
+        thumbnail.export, sizeOnScreen: thumbnail.sizeOnScreen, on: new.display)
+      allWorked = allWorked && isPinned
+    }
+    // After the quick ones, because a disk can be slow and the first save asks for a folder.
+    if actions.contains(.save) {
+      thumbnail.isSaved = await save(thumbnail)
+      allWorked = allWorked && thumbnail.isSaved
+    }
+    if !allWorked, !actions.contains(.showThumbnail) { add(thumbnail, on: new.display) }
+    // Last, so its window ends in front.
+    if actions.contains(.openEditor) { await openEditor(for: thumbnail, on: new.display) }
     await deleteUnusedFiles()
+  }
+
+  /// Opens the Editor after a Capture, with or without a Thumbnail to return to.
+  private func openEditor(for thumbnail: Thumbnail, on display: Display) async {
+    if thumbnails.contains(where: { $0.id == thumbnail.id }) { return await edit(thumbnail.id) }
+    let isOpen = await editors.open(thumbnail.export, from: nil)
+    beingEdited.remove(thumbnail.id)
+    if !isOpen { add(thumbnail, on: display) }
   }
 
   private func showThumbnails() {
@@ -545,4 +616,11 @@ private struct AreaChoice: SelectionOnDisplay {
   let frozenImage: CGImage?
 
   var display: Display { area.display }
+}
+
+/// A Capture that is ready for the After-Capture Actions.
+private struct NewCapture {
+  /// Not in the stack yet.
+  let thumbnail: Thumbnail
+  let display: Display
 }
