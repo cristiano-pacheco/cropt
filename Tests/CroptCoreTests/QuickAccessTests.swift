@@ -125,6 +125,18 @@ struct QuickAccessTests {
     #expect(thumbnail.buttons.map(\.action) == [.copy, .save, .close])
   }
 
+  @Test("Every button has its own icon, and a saved Thumbnail changes the one of Save")
+  func icons() async throws {
+    await cropt.capture()
+    let before = try #require(cropt.quickAccess.thumbnails.first).buttons.map(\.symbol)
+    #expect(Set(before).count == before.count)
+
+    try await cropt.saveNewestThumbnail()
+
+    let after = try #require(cropt.quickAccess.thumbnails.first).buttons.map(\.symbol)
+    #expect(zip(before, after).map { $0 != $1 } == [false, true, false])
+  }
+
   @Test("Only the Thumbnail that was saved says so")
   func saved() async throws {
     await cropt.capture()
