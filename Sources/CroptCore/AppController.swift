@@ -64,7 +64,7 @@ public final class AppController {
 
   /// The shortcuts that work while any app is in front.
   public var globalShortcuts: [GlobalShortcut] {
-    [GlobalShortcut(shortcut: Self.captureAreaShortcut, command: .captureArea)]
+    [GlobalShortcut(keys: Self.captureAreaShortcut, command: .captureArea)]
   }
 
   /// Does what the user asked for, and returns when it is done.

@@ -15,6 +15,9 @@ final class MessageWindow: MessagePresenting {
     alert.messageText = message.title
     alert.informativeText = message.text
     alert.window.appearance = NSAppearance(named: .aqua)
+    // Cropt can be started from any app, so the alert has to show above full-screen apps too.
+    alert.window.level = .floating
+    alert.window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
     if let actionTitle = message.actionTitle {
       alert.addButton(withTitle: actionTitle)
       alert.addButton(withTitle: "Not Now")

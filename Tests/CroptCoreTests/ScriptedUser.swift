@@ -13,10 +13,6 @@ final class ScriptedUser: AreaSelecting, MessagePresenting {
   private(set) var timesAskedToSelect = 0
   private(set) var messages: [AppMessage] = []
 
-  init(selection: AreaSelection? = nil) {
-    self.selection = selection
-  }
-
   func selectArea() async -> AreaSelection? {
     timesAskedToSelect += 1
     await whileSelecting?()

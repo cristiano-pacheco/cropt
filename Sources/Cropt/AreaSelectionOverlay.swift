@@ -26,6 +26,10 @@ final class AreaSelectionOverlay: AreaSelecting {
     for screen in NSScreen.screens {
       guard let display = Display(screen) else { continue }
       let panel = SelectionPanel(covering: screen)
+      panel.keyboardLost = { [weak self] in
+        // Wait for macOS to finish moving the keyboard, perhaps to the panel of another display.
+        Task { self?.keepKeyboard() }
+      }
       let view = AreaSelectionView(display: display) { [weak self] in self?.finish($0) }
       panel.contentView = view
       panel.makeFirstResponder(view)
@@ -34,18 +38,25 @@ final class AreaSelectionOverlay: AreaSelecting {
     }
     guard !panels.isEmpty else { return finish(nil) }
 
-    // Escape goes to the panel with the keyboard. Any of them can cancel.
+    keepKeyboard()
+    NSCursor.crosshair.set()
+  }
+
+  /// Makes sure one panel has the keyboard, so Escape always cancels, even after the user switches
+  /// to another app during the selection.
+  private func keepKeyboard() {
+    guard !panels.contains(where: \.isKeyWindow) else { return }
     let pointer = NSEvent.mouseLocation
     let underPointer = panels.first { NSMouseInRect(pointer, $0.frame, false) }
     (underPointer ?? panels.first)?.makeKey()
-    NSCursor.crosshair.set()
   }
 
   private func finish(_ selection: AreaSelection?) {
     guard let continuation else { return }
     self.continuation = nil
-    for panel in panels { panel.orderOut(nil) }
+    let closing = panels
     panels = []
+    for panel in closing { panel.orderOut(nil) }
     NSCursor.arrow.set()
     continuation.resume(returning: selection)
   }
@@ -58,6 +69,9 @@ final class AreaSelectionOverlay: AreaSelecting {
 /// A clear window over a whole display that takes the keyboard without activating Cropt, so the
 /// app in front does not change while the user selects.
 private final class SelectionPanel: NSPanel {
+  /// Called when another window takes the keyboard.
+  var keyboardLost: (() -> Void)?
+
   init(covering screen: NSScreen) {
     super.init(
       contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
@@ -76,6 +90,11 @@ private final class SelectionPanel: NSPanel {
   }
 
   override var canBecomeKey: Bool { true }
+
+  override func resignKey() {
+    super.resignKey()
+    keyboardLost?()
+  }
 
   // Keeps macOS from moving the panel below the menu bar.
   override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {

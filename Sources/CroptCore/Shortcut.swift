@@ -19,7 +19,7 @@ public struct Shortcut: Equatable, Sendable {
 /// A shortcut that works while any app is in front.
 public struct GlobalShortcut: Equatable, Sendable {
   /// The keys the user presses.
-  public let shortcut: Shortcut
+  public let keys: Shortcut
   /// What happens when the user presses them.
   public let command: AppCommand
 }

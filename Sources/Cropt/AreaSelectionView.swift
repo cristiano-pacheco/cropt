@@ -5,7 +5,7 @@ import CroptCore
 @MainActor
 final class AreaSelectionView: NSView {
   private let display: Display
-  /// Called once, with `nil` when the user cancels.
+  /// Called with the chosen area, or with `nil` when the user cancels.
   private let finish: (AreaSelection?) -> Void
   private var drag: AreaDrag?
 

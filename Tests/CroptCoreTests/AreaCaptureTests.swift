@@ -128,7 +128,7 @@ struct AreaCaptureTests {
 
     let shortcut = try #require(
       controller.globalShortcuts.first {
-        $0.shortcut.key == "4" && $0.shortcut.modifiers == [.option, .shift]
+        $0.keys.key == "4" && $0.keys.modifiers == [.option, .shift]
       })
     await controller.perform(shortcut.command)
 

@@ -145,7 +145,7 @@ Tests use [Swift Testing](https://developer.apple.com/documentation/testing). Wr
 func cancel() async {
   let before = Data("copied earlier".utf8)
   let clipboard = InMemoryClipboard(png: before)
-  user.selection = nil  // The user presses Escape.
+  user.selection = nil  // `user` is an in-memory person. This one presses Escape.
 
   await makeController(screen: InMemoryScreen(), clipboard: clipboard).perform(.captureArea)
 

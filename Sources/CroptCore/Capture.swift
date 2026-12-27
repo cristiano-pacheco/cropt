@@ -6,8 +6,6 @@ import UniformTypeIdentifiers
 /// The still image produced by one use of a Capture Mode, before any editing.
 struct Capture: Sendable {
   let image: CGImage
-  /// How many pixels fit in one point of the display it came from.
-  let scale: CGFloat
 
   /// Cuts the selected area out of an image of the whole display.
   ///
@@ -23,7 +21,6 @@ struct Capture: Sendable {
       width: (rect.maxX * scale).rounded() - left, height: (rect.maxY * scale).rounded() - top)
     guard let image = displayImage.cropping(to: pixels) else { return nil }
     self.image = image
-    self.scale = scale
   }
 
   /// Turns the image into a PNG file, away from the main thread because large images take a while.

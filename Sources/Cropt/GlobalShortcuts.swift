@@ -4,8 +4,8 @@ import os
 
 /// Listens for shortcuts while any app is in front.
 ///
-/// Carbon is the only macOS API that does this without the Accessibility permission. It is a C
-/// API, so every `unsafe` call it needs stays in this file.
+/// Carbon does this without asking the user for a permission. It is a C API, so every
+/// `unsafe` call it needs stays in this file.
 @MainActor
 final class GlobalShortcuts {
   private static let signature: OSType = 0x4352_5054  // "CRPT"
@@ -17,11 +17,9 @@ final class GlobalShortcuts {
   /// Registers `shortcuts`. The result must stay alive as long as the app runs.
   init(_ shortcuts: [GlobalShortcut], perform: @escaping (AppCommand) -> Void) {
     self.perform = perform
-    var status = installHandler()
-    for shortcut in shortcuts where status == noErr {
-      status = register(shortcut)
-    }
-    if status != noErr {
+    // One shortcut that fails does not stop the others.
+    let results = [installHandler()] + shortcuts.map(register)
+    for status in results where status != noErr {
       // Ticket 291 tells the user. Until then the menu does everything the shortcuts do.
       Logger().error("Could not register a global shortcut: \(status)")
     }
@@ -51,11 +49,11 @@ final class GlobalShortcuts {
   }
 
   private func register(_ shortcut: GlobalShortcut) -> OSStatus {
-    guard let keyCode = Self.keyCode(of: shortcut.shortcut.key) else {
+    guard let keyCode = Self.keyCode(of: shortcut.keys.key) else {
       return OSStatus(paramErr)
     }
     var modifiers = 0
-    for modifier in shortcut.shortcut.modifiers {
+    for modifier in shortcut.keys.modifiers {
       switch modifier {
       case .command: modifiers |= cmdKey
       case .option: modifiers |= optionKey
