@@ -21,7 +21,7 @@ struct EditorSelectionTests {
   private nonisolated static let markingKeys = ["p", "h"]
 
   /// Redaction.
-  private nonisolated static let hidingKeys: [String] = []
+  private nonisolated static let hidingKeys = ["b"]
 
   /// Where a test Annotation goes from and to. The first point is on every kind.
   private let start = CGPoint(x: 20, y: 20)
@@ -119,7 +119,7 @@ struct EditorSelectionTests {
   // Nothing is black under a highlighter, so `EditorHighlighterTests` has its own test.
   @Test(
     "Any Annotation can get another colour, in one step to undo",
-    arguments: drawingKeys.filter { $0 != "h" })
+    arguments: drawingKeys.filter { !["h", "b"].contains($0) })
   func recolor(key: String) async throws {
     let editor = try await open(drawing: key)
     let before = try await export(editor)

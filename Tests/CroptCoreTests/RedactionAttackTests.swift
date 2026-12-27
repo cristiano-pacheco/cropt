@@ -11,35 +11,40 @@ import Testing
 @MainActor
 @Suite("Attacks on a Redaction")
 struct RedactionAttackTests {
-  private static let imageSize = CGSize(width: 128, height: 64)
-  private static let box = CGRect(x: 8, y: 16, width: 96, height: 32)
+  /// The text is always at the same place of the box. A capture with only the text has the least
+  /// around it to hide it with.
+  private static let box = CGRect(x: 8, y: 0, width: 96, height: 24)
   private static let tile = 8
   private static let attempts = 12
 
+  private nonisolated static let heights = [24, 64]
+
   /// What each password looks like before it is hidden, in shades from 0 to 255.
-  private let passwords: [CGImage]
+  private let passwords: [String]
   /// The averages of each tile of an ordinary mosaic of each password.
   private let templates: [[Double]]
 
   init() throws {
     let letters = Array("abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789")
-    passwords = try (0..<100).map { _ in
-      try Self.image(of: String((0..<8).compactMap { _ in letters.randomElement() }))
+    passwords = (0..<100).map { _ in
+      String((0..<8).compactMap { _ in letters.randomElement() })
     }
-    templates = try passwords.map { try Self.averages(of: KnownImage.rows(of: $0)) }
+    templates = try passwords.map {
+      try Self.averages(of: KnownImage.rows(of: Self.image(of: $0, height: 24)))
+    }
   }
 
-  private static func image(of text: String) throws -> CGImage {
+  private static func image(of text: String, height: Int) throws -> CGImage {
     let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
     let context = unsafe CGContext(
-      data: nil, width: Int(imageSize.width), height: Int(imageSize.height), bitsPerComponent: 8,
+      data: nil, width: 112, height: height, bitsPerComponent: 8,
       bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
     let canvas = try #require(context)
     canvas.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
-    canvas.fill(CGRect(origin: .zero, size: imageSize))
+    canvas.fill(CGRect(x: 0, y: 0, width: 112, height: height))
     let font = CTFontCreateWithName("Helvetica" as CFString, 18, nil)
     let key = NSAttributedString.Key(kCTFontAttributeName as String)
-    canvas.textPosition = CGPoint(x: 10, y: 26)
+    canvas.textPosition = CGPoint(x: 10, y: height - 18)
     CTLineDraw(
       CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [key: font])),
       canvas)
@@ -84,15 +89,14 @@ struct RedactionAttackTests {
   }
 
   @Test(
-    "The same attack does no better than chance on a Redaction", arguments: RedactionTests.methods)
-  func redactionResists(method: AnnotationChoice.Option) async throws {
+    "The same attack does no better than chance on a Redaction", arguments: RedactionTests.methods,
+    heights)
+  func redactionResists(method: AnnotationChoice.Option, height: Int) async throws {
     var hits = [0, 0]
     for index in 0..<Self.attempts {
-      let cropt = InMemoryCropt(screen: InMemoryScreen(images: [1: passwords[index]]))
-      await cropt.capture(
-        CGRect(origin: .zero, size: Self.imageSize),
-        on: Display(id: 1, size: Self.imageSize, scale: 1))
-      let editor = try await cropt.editNewestThumbnail()
+      let image = try Self.image(of: passwords[index], height: height)
+      let cropt = InMemoryCropt(screen: InMemoryScreen(images: [1: image]))
+      let editor = try await cropt.edit(width: 112, height: height)
       editor.chooseTool(withKey: "b")
       editor.restyle { $0[.method] = method }
       editor.drag(from: Self.box.origin, to: CGPoint(x: Self.box.maxX, y: Self.box.maxY))

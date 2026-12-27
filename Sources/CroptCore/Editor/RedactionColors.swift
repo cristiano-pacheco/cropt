@@ -25,7 +25,7 @@ final class RedactionColors: Sendable {
   static let tilesPerCell = 8
   /// How far each part of a cell's colour moves at most, up or down.
   private static let shift: Float = 32
-  /// The colour of a cell that macOS could not read.
+  /// Grey, for what macOS could not read and for what is not there.
   static let unknown = Color(repeating: 128)
 
   private let pixelsPerPoint: CGFloat
@@ -68,8 +68,8 @@ final class RedactionColors: Sendable {
 
   /// The side of a cell for `redaction`, in pixels.
   ///
-  /// It grows with the shorter side of the box, because a tall box may hide large letters. Each size
-  /// is twice the one before.
+  /// It is at least twice the shorter side of the box, up to the largest size, because a tall box may
+  /// hide large letters. Each size is twice the one before.
   func cellSize(for redaction: RedactionAnnotation) -> Int {
     let tile = (Self.smallestCell * pixelsPerPoint / CGFloat(Self.tilesPerCell)).rounded(.up)
     let smallest = Int(tile) * Self.tilesPerCell
@@ -81,8 +81,8 @@ final class RedactionColors: Sendable {
       }
     let side = Int(min(redaction.box.width, redaction.box.height))
     var fitting = 1
-    if side > smallest { fitting = 2 }
-    if side > 2 * smallest { fitting = 4 }
+    if 2 * side > smallest { fitting = 2 }
+    if side > smallest { fitting = 4 }
     return smallest * max(chosen, fitting)
   }
 
@@ -100,16 +100,17 @@ final class RedactionColors: Sendable {
     var hasNew = false
     for row in rows {
       let missing = columns.filter { colors[Cell(column: $0, row: row)] == nil }
-      guard let first = missing.first, let last = missing.last else { continue }
+      guard !missing.isEmpty else { continue }
       hasNew = true
-      let strip = canvas.pixelArea(
-        of: CGRect(
-          x: first * size, y: row * size, width: (last - first + 1) * size, height: size))
-      let sums = canvas.pixelsBeneath(in: strip)?.sumsOfColors(inColumnsOf: size)
-      for column in missing {
+      let areas = missing.map {
+        measuredArea(of: Cell(column: $0, row: row), size: size, in: canvas.imageBounds)
+      }
+      let strip = areas.reduce(CGRect.null) { $0.union($1) }
+      let sums = canvas.pixelsBeneath(in: strip)?.sumsOfColors(
+        in: areas.map { Int($0.minX - strip.minX)..<Int($0.maxX - strip.minX) })
+      for (index, column) in missing.enumerated() {
         let cell = Cell(column: column, row: row)
-        let index = column - first
-        guard let sums, sums.indices.contains(index), sums[index].count > 0 else {
+        guard let sums else {
           colors[cell] = Self.unknown
           continue
         }
@@ -122,11 +123,27 @@ final class RedactionColors: Sendable {
     return colors
   }
 
+  /// The pixels whose average a cell shows.
+  ///
+  /// At the right and bottom edges of the image, only a part of the cell may be left. An average of
+  /// few pixels tells much about each one, so the area moves back until all of it is in the image.
+  private func measuredArea(of cell: Cell, size: Int, in image: CGRect) -> CGRect {
+    CGRect(
+      x: max(0, min(cell.column * size, Int(image.width) - size)),
+      y: max(0, min(cell.row * size, Int(image.height) - size)), width: size, height: size
+    )
+    .intersection(image)
+  }
+
   /// The average of a cell, with its random change. The same pixels always give the same colour, and
   /// other pixels an unrelated change, so two Exports cannot be subtracted to remove it.
   private func randomizedColor(of sum: ColorSum, cell: Cell, size: Int) -> Color {
-    let random = random(for: .cell, [size, cell.column, cell.row, sum.red, sum.green, sum.blue])
-    let average = Color(Float(sum.red), Float(sum.green), Float(sum.blue)) / Float(sum.count)
+    let random = random(
+      for: .cell, [size, cell.column, cell.row, sum.red, sum.green, sum.blue])
+    // In an image smaller than the cell, grey pixels take the place of those that are missing.
+    let missing = Self.unknown * Float(size * size - sum.count)
+    let average =
+      (Color(Float(sum.red), Float(sum.green), Float(sum.blue)) + missing) / Float(size * size)
     let color = average + Color(random[0], random[1], random[2]) * Self.shift
     return color.clamped(lowerBound: Color(repeating: 0), upperBound: Color(repeating: 255))
   }
@@ -164,30 +181,29 @@ private struct ColorSum {
 }
 
 extension CGImage {
-  /// Adds up the colours of the pixels in each group of `size` columns. Returns `nil` when macOS
-  /// cannot draw the image.
-  fileprivate func sumsOfColors(inColumnsOf size: Int) -> [ColorSum]? {
+  /// Adds up the colours of the pixels in each range of columns. Returns `nil` when macOS cannot
+  /// draw the image.
+  fileprivate func sumsOfColors(in ranges: [Range<Int>]) -> [ColorSum]? {
     guard let pixels = RedactionBitmap.pixels(of: self) else { return nil }
-    var sums = [ColorSum](repeating: ColorSum(), count: (width + size - 1) / size)
-    for row in 0..<height {
-      for index in sums.indices {
+    return ranges.map { columns in
+      var sum = ColorSum()
+      for row in 0..<height {
         // Small numbers that fit in 32 bits for one row, which is faster.
         var red: UInt32 = 0
         var green: UInt32 = 0
         var blue: UInt32 = 0
-        let start = row * width + index * size
-        let end = row * width + min((index + 1) * size, width)
-        for pixel in pixels[start..<end] {
+        let start = row * width
+        for pixel in pixels[(start + columns.lowerBound)..<(start + columns.upperBound)] {
           red &+= (pixel >> 16) & 255
           green &+= (pixel >> 8) & 255
           blue &+= pixel & 255
         }
-        sums[index].red += Int(red)
-        sums[index].green += Int(green)
-        sums[index].blue += Int(blue)
-        sums[index].count += end - start
+        sum.red += Int(red)
+        sum.green += Int(green)
+        sum.blue += Int(blue)
       }
+      sum.count = height * columns.count
+      return sum
     }
-    return sums
   }
 }

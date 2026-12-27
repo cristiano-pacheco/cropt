@@ -12,6 +12,8 @@ struct RedactionTests {
   private let folders = InMemorySaveFolders()
   private let disk = InMemoryTemporaryFiles()
   private let box = CGRect(x: 30, y: 20, width: 60, height: 40)
+  /// Low enough for the smallest cells.
+  private let low = CGRect(x: 10, y: 20, width: 100, height: 30)
   /// The two colours of the secret. No mix of them is near either.
   private let magenta = KnownImage.Pixel(red: 255, green: 0, blue: 255)
   private let green = KnownImage.Pixel(red: 0, green: 255, blue: 0)
@@ -77,7 +79,7 @@ struct RedactionTests {
     // The pointer is rarely on a whole pixel.
     hide(CGRect(x: 30.4, y: 19.6, width: 59.8, height: 40.2), in: made.editor, by: method)
 
-    let rows = try await KnownImage.rows(of: copy(made))
+    let rows = try await made.cropt.exportedRows(of: made.editor)
 
     try expectHidden(box, in: rows)
     let original = try KnownImage.rows(of: secret())
@@ -113,10 +115,34 @@ struct RedactionTests {
       hide(CGRect(x: column, y: 30, width: 3, height: 3), in: made.editor, by: method)
     }
     #expect(made.editor.content.annotations.count == 10)
-    let rows = try await KnownImage.rows(of: copy(made))
+    let rows = try await made.cropt.exportedRows(of: made.editor)
     for column in stride(from: 10, to: 110, by: 10) {
       try expectHidden(CGRect(x: column, y: 30, width: 3, height: 3), in: rows)
     }
+  }
+
+  @Test(
+    "At the edge of the image, where little of a cell is left, it hides as much", arguments: methods
+  )
+  func edgeOfTheImage(method: AnnotationChoice.Option) async throws {
+    // One black pixel in the corner of a white image, just past the first cell.
+    var bytes = Data(repeating: 255, count: 65 * 65 * 4)
+    for index in (bytes.count - 4)..<(bytes.count - 1) { bytes[index] = 0 }
+    let made = try await open(KnownImage.make(width: 65, height: 65, bytes: NSData(data: bytes)))
+    hide(CGRect(x: 62, y: 62, width: 3, height: 3), in: made.editor, by: method)
+    let rows = try await made.cropt.exportedRows(of: made.editor)
+    #expect(rows[64][64].green > 150, "It would be dark if it showed the pixel")
+  }
+
+  @Test("A capture smaller than a cell is hidden as well", arguments: methods)
+  func smallCapture(method: AnnotationChoice.Option) async throws {
+    let black = CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1)
+    let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+    let made = try await open(KnownImage.make(width: 16, height: 8, filledWith: black, in: space))
+    hide(CGRect(x: 0, y: 0, width: 16, height: 8), in: made.editor, by: method)
+    // 128 pixels of 4096 change the grey by 4 at most, and the randomness by much more.
+    let rows = try await made.cropt.exportedRows(of: made.editor)
+    #expect(rows.joined().allSatisfy { (70...180).contains($0.green) })
   }
 
   /// The narrowest tile of a mosaic: a run of equal pixels in one row, away from the box's edges.
@@ -131,10 +157,11 @@ struct RedactionTests {
     var widths: [Int] = []
     for scale in [1, 2] as [CGFloat] {
       let made = try await open(secret(), scale: scale)
-      hide(CGRect(x: 3, y: 3, width: 112, height: 60), in: made.editor, by: .pixelate)
+      hide(CGRect(x: 3, y: 3, width: 112, height: 30), in: made.editor, by: .pixelate)
       try await widths.append(
         tileWidth(
-          in: KnownImage.rows(of: copy(made)), of: CGRect(x: 3, y: 3, width: 112, height: 60)))
+          in: made.cropt.exportedRows(of: made.editor),
+          of: CGRect(x: 3, y: 3, width: 112, height: 30)))
     }
     #expect(widths == [8, 16])
   }
@@ -142,25 +169,25 @@ struct RedactionTests {
   @Test("The user can make it stronger, but no style makes it weaker than the least")
   func strength() async throws {
     let made = try await open(secret())
-    hide(box, in: made.editor, by: .pixelate)
-    let least = try await tileWidth(in: KnownImage.rows(of: copy(made)), of: box)
+    hide(low, in: made.editor, by: .pixelate)
+    let least = try await tileWidth(in: made.cropt.exportedRows(of: made.editor), of: low)
 
     made.editor.restyle { $0[.strength] = .stronger }
-    #expect(try await tileWidth(in: KnownImage.rows(of: copy(made)), of: box) == 2 * least)
+    #expect(try await tileWidth(in: made.cropt.exportedRows(of: made.editor), of: low) == 2 * least)
 
     // A size kept from another kind, or an option that is not one of its own.
     made.editor.restyle {
       $0.thickness = 0.01
       $0[.strength] = .outlined
     }
-    #expect(try await tileWidth(in: KnownImage.rows(of: copy(made)), of: box) == least)
+    #expect(try await tileWidth(in: made.cropt.exportedRows(of: made.editor), of: low) == least)
   }
 
   @Test("The starting style and tool from Settings make it no weaker", arguments: [0.01, 24])
   func startingStyle(thickness: CGFloat) async throws {
     let usual = try await open(secret())
-    hide(box, in: usual.editor, by: .pixelate)
-    let least = try await tileWidth(in: KnownImage.rows(of: copy(usual)), of: box)
+    hide(low, in: usual.editor, by: .pixelate)
+    let least = try await tileWidth(in: usual.cropt.exportedRows(of: usual.editor), of: low)
 
     let store = InMemorySettings()
     let settings = InMemoryCropt(settings: store).controller.settings
@@ -170,11 +197,23 @@ struct RedactionTests {
     let made = try await open(secret(), settings: store)
     #expect(made.editor.tool.key == "b")
     // The first drag, without touching the toolbar.
-    made.editor.drag(from: box.origin, to: CGPoint(x: box.maxX, y: box.maxY))
+    made.editor.drag(from: low.origin, to: CGPoint(x: low.maxX, y: low.maxY))
 
-    let rows = try await KnownImage.rows(of: copy(made))
-    try expectHidden(box, in: rows)
-    #expect(tileWidth(in: rows, of: box) == least)
+    let rows = try await made.cropt.exportedRows(of: made.editor)
+    try expectHidden(low, in: rows)
+    #expect(tileWidth(in: rows, of: low) == least)
+  }
+
+  @Test("A higher box gets larger tiles, because it may hide large letters")
+  func largeLetters() async throws {
+    let made = try await open(secret())
+    for (height, width) in [(32, 8), (33, 16), (65, 32)] {
+      let area = CGRect(x: 3, y: 3, width: 112, height: height)
+      hide(area, in: made.editor, by: .pixelate)
+      #expect(
+        try await tileWidth(in: made.cropt.exportedRows(of: made.editor), of: area) == width)
+      made.editor.undo()
+    }
   }
 
   @Test("The tool recommends a filled rectangle for passwords")
@@ -204,7 +243,7 @@ struct RedactionTests {
       $0.annotations.append(StampAnnotation(bounds: line.offsetBy(dx: 0, dy: 10), color: blue))
     }
 
-    let rows = try await KnownImage.rows(of: copy(made))
+    let rows = try await made.cropt.exportedRows(of: made.editor)
 
     let pure = KnownImage.Pixel(red: 0, green: 0, blue: 255)
     #expect(rows[30][10] == pure)
@@ -229,7 +268,7 @@ struct RedactionTests {
     // A second Redaction on top reads the first one.
     hide(CGRect(x: 60, y: 30, width: 20, height: 20), in: made.editor, by: method)
 
-    try await expectHidden(box, in: KnownImage.rows(of: copy(made)))
+    try await expectHidden(box, in: made.cropt.exportedRows(of: made.editor))
   }
 
   @Test("Every other tool, used on top, uncovers nothing", arguments: methods)
@@ -241,7 +280,7 @@ struct RedactionTests {
       editor.choose(tool)
       editor.restyle { $0.color = .black }
       editor.drag(from: CGPoint(x: 40, y: 30), to: CGPoint(x: 80, y: 50))
-      let rows = try await KnownImage.rows(of: copy(made))
+      let rows = try await made.cropt.exportedRows(of: made.editor)
       for row in 20..<60 {
         for column in 30..<90 {
           // Dark colours are what the tool drew. The secret has none.
@@ -256,18 +295,71 @@ struct RedactionTests {
     }
   }
 
+  @Test(
+    "Below, above, inside or partly inside a Spotlight, nothing of the secret shows",
+    arguments: methods, ["bs", "sb", "sbs"])
+  func spotlight(method: AnnotationChoice.Option, order: String) async throws {
+    let made = try await open(secret())
+    for area in [box.insetBy(dx: -10, dy: -10), box.offsetBy(dx: 30, dy: 15)] {
+      for key in order {
+        if key == "b" {
+          hide(box, in: made.editor, by: method)
+        } else {
+          made.editor.chooseTool(withKey: "s")
+          made.editor.drag(from: area.origin, to: CGPoint(x: area.maxX, y: area.maxY))
+        }
+      }
+      let rows = try await made.cropt.exportedRows(of: made.editor)
+      // The secret goes up and down at every pixel, also when it is darkened.
+      for row in rows[20..<60] {
+        let greens = row[30..<90].map { Int($0.green) }
+        for index in 1..<(greens.count - 1) {
+          let before = greens[index] - greens[index - 1]
+          let after = greens[index] - greens[index + 1]
+          try #require(min(before, after) < 30 && max(before, after) > -30)
+        }
+      }
+      #expect(abs(Int(rows[72][25].green) - Int(rows[72][26].green)) > 90, "Outside it does")
+      while made.editor.canUndo { made.editor.undo() }
+    }
+  }
+
+  @Test("It gets lighter or darker when any Spotlight changes, also one above it")
+  func followsSpotlights() async throws {
+    let white = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
+    let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+    let made = try await open(KnownImage.make(width: 200, height: 64, filledWith: white, in: space))
+    let editor = made.editor
+    func spotlight(_ area: CGRect) {
+      editor.chooseTool(withKey: "s")
+      editor.drag(from: area.origin, to: CGPoint(x: area.maxX, y: area.maxY))
+    }
+    func green() async throws -> UInt8 {
+      try await made.cropt.exportedRows(of: editor)[30][30].green
+    }
+    spotlight(CGRect(x: 150, y: 5, width: 40, height: 40))
+    hide(CGRect(x: 10, y: 10, width: 30, height: 30), in: editor, by: .pixelate)
+    #expect(try await green() < 170)
+
+    // The darkness lies below the Redaction, and this one lights it from above.
+    spotlight(CGRect(x: 0, y: 0, width: 70, height: 64))
+    #expect(try await green() > 180)
+    editor.undo()
+    #expect(try await green() < 170)
+  }
+
   // MARK: Randomness
 
   @Test("It looks the same in the window and in every Export, until it changes", arguments: methods)
   func stable(method: AnnotationChoice.Option) async throws {
     let made = try await open(secret())
     hide(box, in: made.editor, by: method)
-    let first = try await KnownImage.rows(of: copy(made))
+    let first = try await made.cropt.exportedRows(of: made.editor)
 
     #expect(try KnownImage.rows(of: made.editor.screenshot()) == first)
     made.editor.undo()
     made.editor.redo()
-    #expect(try await KnownImage.rows(of: copy(made)) == first)
+    #expect(try await made.cropt.exportedRows(of: made.editor) == first)
 
     // The window may show only a part, and enlarged.
     let part = CGRect(x: 50, y: 30, width: 20, height: 10)
@@ -286,7 +378,7 @@ struct RedactionTests {
     for _ in 0..<3 {
       let made = try await open(secret())
       hide(box, in: made.editor, by: method)
-      try await exports.append(KnownImage.rows(of: copy(made)))
+      try await exports.append(made.cropt.exportedRows(of: made.editor))
     }
     #expect(exports[0] != exports[1])
     #expect(exports[1] != exports[2])
@@ -298,14 +390,14 @@ struct RedactionTests {
     let made = try await open(KnownImage.make(width: 60, height: 60, blue: 90))
     let editor = made.editor
     hide(CGRect(x: 10, y: 10, width: 30, height: 30), in: editor, by: .pixelate)
-    let first = try await KnownImage.rows(of: copy(made))
+    let first = try await made.cropt.exportedRows(of: made.editor)
 
     editor.choose(.select)
     editor.drag(from: CGPoint(x: 25, y: 25), to: CGPoint(x: 32, y: 28))
-    let moved = try await KnownImage.rows(of: copy(made))
+    let moved = try await made.cropt.exportedRows(of: made.editor)
     editor.deleteSelection()
     hide(CGRect(x: 12, y: 11, width: 25, height: 31), in: editor, by: .pixelate)
-    let again = try await KnownImage.rows(of: copy(made))
+    let again = try await made.cropt.exportedRows(of: made.editor)
 
     for row in 14..<40 {
       #expect(first[row][17..<37] == moved[row][17..<37])
@@ -389,11 +481,11 @@ struct RedactionTests {
     let below = StampAnnotation(bounds: whole)
     made.editor.change { $0.annotations.append(below) }
     hide(CGRect(x: 10, y: 10, width: 30, height: 30), in: made.editor, by: .pixelate)
-    #expect(try await KnownImage.rows(of: copy(made))[20][20].green < 100)
+    #expect(try await made.cropt.exportedRows(of: made.editor)[20][20].green < 100)
 
     made.editor.change { $0.annotations.removeFirst() }
 
-    #expect(try await KnownImage.rows(of: copy(made))[20][20].green > 150)
+    #expect(try await made.cropt.exportedRows(of: made.editor)[20][20].green > 150)
   }
 
   @Test("A click with the tool hides nothing")
