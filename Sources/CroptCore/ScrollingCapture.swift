@@ -27,7 +27,7 @@ public struct ScrollingProgress: Sendable {
   /// What the user should know or do now.
   public var message: String {
     switch status {
-    case .joining: "Scroll down slowly inside the frame."
+    case .joining: "Scroll down slowly inside the blue border."
     case .lost: "Cannot join this part. Scroll back a little, then go slower."
     case .full: "The image has reached its largest size. Click Finish to keep it."
     case .interrupted: "macOS stopped the capture. Click Finish to keep this image."
@@ -59,11 +59,11 @@ public enum ScrollingChoice: Equatable, Sendable {
   case cancel
 }
 
-/// What Cropt needs to show while the user scrolls: a frame around the area, the preview, and the
+/// What Cropt needs to show while the user scrolls: a border around the area, the preview, and the
 /// Finish and Cancel buttons.
 ///
 /// None of it may take the keyboard or keep the pointer from the area, because the user scrolls the
-/// app underneath.
+/// app underneath. Finish works from the first progress on, when there is an image to keep.
 @MainActor
 public protocol ScrollingControlsPresenting: AnyObject {
   /// Shows the controls for a new Scrolling Capture of `area`.
@@ -116,7 +116,7 @@ struct ScrollingSession {
     var latest: ScrollingProgress?
     do {
       for try await frame in screen.frames(of: area) {
-        let progress = await joiner.add(frame)
+        let progress = try await joiner.add(frame)
         latest = progress
         controls.show(progress)
       }

@@ -1,5 +1,4 @@
 import CoreGraphics
-import Foundation
 
 /// What the area showed at one moment of a Scrolling Capture, ready for comparing.
 ///
@@ -11,20 +10,12 @@ struct ScrollFrame: Sendable {
   typealias Summary = PackedBytes
 
   static let pixelsPerTile = 16
-  static let bytesPerPixel = 4
-  static let bytesPerTile = pixelsPerTile * bytesPerPixel
   /// How much a colour may change, from 0 to 255, and still count as the same.
   static let tolerance: UInt8 = 8
   /// The same for something that stays in place, such as a see-through header. It changes a little
   /// when content passes behind it.
   static let seeThroughTolerance: UInt8 = 48
-  /// The most tiles that a scroll bar covers side by side.
-  static let scrollBarTiles = 2
   private static let partsPerSummary = 64
-
-  /// The layout of the pixels: the one macOS uses for the screen, so copying is fast.
-  static let bitmapInfo = CGBitmapInfo(
-    rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
 
   let width: Int
   let height: Int
@@ -37,13 +28,17 @@ struct ScrollFrame: Sendable {
   /// where a frame belongs.
   let hasDetail: [Bool]
 
-  var bytesPerRow: Int { tilesPerRow * Self.bytesPerTile }
+  var bytesPerRow: Int { tilesPerRow * PackedBytes.byteCount }
+
+  /// The most tiles that a scroll bar covers side by side. In a very narrow area nothing counts as
+  /// a scroll bar, because it could be the whole content.
+  var scrollBarTiles: Int { tilesPerRow < 8 ? 0 : 2 }
 
   /// The most parts of a summary that a scroll bar changes.
   var scrollBarParts: Int {
     // In a narrow area, several parts share a tile.
     let partsPerTile = (Self.partsPerSummary + tilesPerRow - 1) / tilesPerRow
-    return Self.scrollBarTiles * partsPerTile
+    return scrollBarTiles * partsPerTile
   }
 
   func tile(_ tile: Int, row: Int) -> Tile { tiles[row * tilesPerRow + tile] }
@@ -59,21 +54,9 @@ struct ScrollFrame: Sendable {
     tilesPerRow = (width + Self.pixelsPerTile - 1) / Self.pixelsPerTile
     self.colorSpace = colorSpace
 
-    var tiles = [Tile](repeating: .zero, count: tilesPerRow * height)
-    let bytesPerRow = tilesPerRow * Self.bytesPerTile
-    // The canvas writes straight into `tiles`, and does not outlive this closure.
-    let isDrawn = unsafe tiles.withUnsafeMutableBytes { bytes in
-      guard
-        let canvas = unsafe CGContext(
-          data: bytes.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
-          bytesPerRow: bytesPerRow, space: colorSpace, bitmapInfo: Self.bitmapInfo.rawValue)
-      else { return false }
-      canvas.setBlendMode(.copy)
-      canvas.interpolationQuality = .none
-      canvas.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-      return true
-    }
-    guard isDrawn else { return nil }
+    guard
+      let tiles = ScrollBitmap.tiles(of: image, tilesPerRow: tilesPerRow, colorSpace: colorSpace)
+    else { return nil }
     self.tiles = tiles
     summaries = Self.summaries(of: tiles, tilesPerRow: tilesPerRow, height: height)
     hasDetail = Self.detail(in: tiles, tilesPerRow: tilesPerRow, height: height)
@@ -96,7 +79,7 @@ struct ScrollFrame: Sendable {
       for part in 0..<parts {
         var sum = 0
         for tile in ranges[part] { sum += tiles[row * tilesPerRow + tile].sumOfBytes }
-        let average = UInt64(sum / (ranges[part].count * bytesPerTile))
+        let average = UInt64(sum / (ranges[part].count * PackedBytes.byteCount))
         summary[part / 8] |= average << UInt64(8 * (part % 8))
       }
       return summary

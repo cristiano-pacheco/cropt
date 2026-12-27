@@ -8,6 +8,8 @@
 typealias PackedBytes = SIMD8<UInt64>
 
 extension PackedBytes {
+  static let byteCount = 64
+
   /// Marks every byte that differs by more than `limit`, which must be below 128.
   ///
   /// A marked byte is 1 and the others are 0.

@@ -145,12 +145,17 @@ public final class AppController {
   private func captureScrolling() async {
     let session = ScrollingSession(
       screen: screen, controls: scrollingControls, tallestImage: tallestScrollingCapture)
-    await capture { try await session.capture($0) }
+    // Closes only after the Thumbnail is there, because a tall image takes a moment.
+    await capture(
+      { try await session.capture($0) }, whenDone: { scrollingControls.close() })
   }
 
   /// Lets the user choose an area and shows a Thumbnail of the Capture that `take` makes of it.
   /// `take` returns `nil` when the user cancels.
-  private func capture(_ take: (AreaSelection) async throws -> Capture?) async {
+  /// `whenDone` runs once the Thumbnail is there or nothing was captured, before any message.
+  private func capture(
+    _ take: (AreaSelection) async throws -> Capture?, whenDone: () -> Void = {}
+  ) async {
     // One at a time: a second shortcut press must not open another selection.
     guard !isCapturing else { return }
     isCapturing = true
@@ -159,9 +164,7 @@ public final class AppController {
     guard screen.hasPermission else { return await askForPermission() }
     guard let selection = await areaSelector.selectArea() else { return }
     do {
-      // Closes only after the Thumbnail is there, because a tall image takes a moment. Does nothing
-      // for the other Capture Modes.
-      defer { scrollingControls.close() }
+      defer { whenDone() }
       guard let capture = try await take(selection) else { return }
       try await addThumbnail(of: capture, on: selection.display)
     } catch ScreenCaptureError.permissionDenied {

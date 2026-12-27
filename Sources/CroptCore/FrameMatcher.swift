@@ -9,17 +9,26 @@ import CoreGraphics
 ///   the pointer. The larger the movement, the less may disagree;
 /// - no other movement fits about as well, as happens with repeated content.
 struct FrameMatcher: Sendable {
+  /// How the content moved between two frames.
+  struct Movement: Sendable {
+    /// How many pixels the content moved up. It is 0 when nothing moved and negative when the user
+    /// scrolled back.
+    let distance: Int
+    /// The rows of the frame between a fixed header and a fixed footer.
+    let scrollingRows: Range<Int>
+  }
+
   /// How many pixels fit in one point, so that limits mean the same on every display.
   let scale: Int
 
-  /// How many pixels the content moved up from `old` to `new`. It is 0 when nothing moved and
-  /// negative when the user scrolled back. Returns `nil` when there is no reliable answer.
-  func movement(from old: ScrollFrame, to new: ScrollFrame) -> Int? {
+  /// How the content moved from `old` to `new`, or `nil` when there is no reliable answer.
+  func movement(from old: ScrollFrame, to new: ScrollFrame) -> Movement? {
     guard old.width == new.width, old.height == new.height else { return nil }
 
     let whole = Comparison(old: old, new: new, rows: 0..<new.height, scale: scale)
     let still = whole.mismatch(movedBy: 0)
-    if still?.rows == 0 { return 0 }
+    let unmoved = Movement(distance: 0, scrollingRows: whole.rows)
+    if still?.rows == 0 { return unmoved }
 
     // Rows that stay in place at the top and bottom may be a fixed header and footer. They would
     // contradict every movement.
@@ -37,15 +46,16 @@ struct FrameMatcher: Sendable {
         middle.isProven(candidate.mismatch, movedBy: candidate.movement)
           && candidates.allSatisfy {
             $0.movement == candidate.movement
-              || $0.mismatch.isClearlyWorse(than: candidate.mismatch, scale)
+              || $0.mismatch.isClearlyWorse(than: candidate.mismatch, scale: scale)
           }
       }
-      return winners.count == 1 ? winners.first?.movement : nil
+      guard winners.count == 1, let winner = winners.first else { return nil }
+      return Movement(distance: winner.movement, scrollingRows: middle.rows)
     }
 
     // A cursor that blinks on an otherwise blank page: too little detail to match, but nothing
     // worth a warning either.
-    if let still, still.places <= 1, still.rows * 20 <= new.height { return 0 }
+    if let still, still.places <= 1, still.rows * 20 <= new.height { return unmoved }
     return nil
   }
 }
@@ -62,7 +72,7 @@ private struct Mismatch {
   var inexactTiles = 0
   var comparedTiles = 0
 
-  func isClearlyWorse(than best: Mismatch, _ scale: Int) -> Bool {
+  func isClearlyWorse(than best: Mismatch, scale: Int) -> Bool {
     // The start and the end of what is shown can look the same by chance, such as two empty table
     // rows. That is weak next to a movement that explains nearly everything.
     if best.rows == 0, evidence * 5 < best.evidence * 2 { return true }
@@ -122,7 +132,9 @@ private struct Comparison {
     let share = Double(mismatch.rows) / Double(overlap)
     switch Double(overlap) / Double(rows.count) {
     case 0.7...:
-      // One larger place may be an image that has just loaded.
+      // One larger place may be an image that has just loaded. When nothing else moves either, it
+      // may just as well be content that jumped between fixed text.
+      if movement == 0 { return share <= 0.2 }
       return share <= (mismatch.places <= 1 ? 0.4 : 0.2)
     case 0.5...:
       return share <= 0.15
@@ -195,7 +207,8 @@ private struct Comparison {
   /// Compares every pixel. Stops and returns `nil` once no limit could allow the difference.
   func mismatch(movedBy movement: Int) -> Mismatch? {
     let shared = sharedRows(movedBy: movement)
-    var places = MismatchPlaces(gap: 8 * scale, longStrip: 24 * scale)
+    var places = MismatchPlaces(
+      gap: 8 * scale, widestStrip: new.scrollBarTiles, longStrip: 24 * scale)
     for row in shared {
       let difference = rowDifference(row, movedBy: movement)
       places.add(row: row, differentTiles: difference.tiles, hasDetail: new.hasDetail[row])
@@ -245,6 +258,8 @@ private struct Comparison {
 private struct MismatchPlaces {
   /// Places closer than this are one place.
   let gap: Int
+  /// The most tiles side by side that can be a scroll bar.
+  let widestStrip: Int
   /// The shortest strip that can be a scroll bar. Letters and digits are shorter.
   let longStrip: Int
   var mismatch = Mismatch()
@@ -252,8 +267,9 @@ private struct MismatchPlaces {
   private var lastRow: Int?
   private var strip: (rows: ClosedRange<Int>, tiles: ClosedRange<Int>)?
 
-  init(gap: Int, longStrip: Int) {
+  init(gap: Int, widestStrip: Int, longStrip: Int) {
     self.gap = gap
+    self.widestStrip = widestStrip
     self.longStrip = longStrip
   }
 
@@ -266,13 +282,13 @@ private struct MismatchPlaces {
     if let current = strip {
       let left = min(current.tiles.lowerBound, tiles.lowerBound)
       let right = max(current.tiles.upperBound, tiles.upperBound)
-      if right - left < ScrollFrame.scrollBarTiles {
+      if right - left < widestStrip {
         strip = (current.rows.lowerBound...row, left...right)
         return
       }
       endStrip()
     }
-    if tiles.count <= ScrollFrame.scrollBarTiles {
+    if tiles.count <= widestStrip {
       strip = (row...row, tiles)
     } else {
       count(row...row)
