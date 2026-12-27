@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       application: RunningApplication(application),
       screen: DisplayScreen(),
       areaSelector: AreaSelectionOverlay(),
+      windowSelector: WindowSelectionOverlay(),
       scrollingControls: ScrollingControls(),
       clipboard: Clipboard(.general),
       quickAccess: quickAccess,

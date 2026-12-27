@@ -78,6 +78,7 @@ final class GlobalShortcuts {
   private static func keyCode(of key: String) -> Int? {
     switch key {
     case "4": kVK_ANSI_4
+    case "5": kVK_ANSI_5
     case "6": kVK_ANSI_6
     default: nil
     }
