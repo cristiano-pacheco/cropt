@@ -7,7 +7,7 @@ final class QuickAccessStack: QuickAccessPresenting {
   /// What the user can do with a Thumbnail. Set it before the first Capture.
   var handlers: ThumbnailHandlers?
 
-  private let layout = QuickAccessLayout()
+  private var layout = QuickAccessLayout()
   private var thumbnails: [Thumbnail] = []
   private var displayID: Display.ID?
   private var panels: [Thumbnail.ID: ThumbnailPanel] = [:]
@@ -18,7 +18,8 @@ final class QuickAccessStack: QuickAccessPresenting {
       name: NSApplication.didChangeScreenParametersNotification, object: nil)
   }
 
-  func show(_ thumbnails: [Thumbnail], on display: Display) {
+  func show(_ thumbnails: [Thumbnail], on display: Display, layout: QuickAccessLayout) {
+    self.layout = layout
     self.thumbnails = thumbnails
     displayID = display.id
 
@@ -42,10 +43,12 @@ final class QuickAccessStack: QuickAccessPresenting {
     guard let area = screen?.visibleFrame else { return }
 
     for (thumbnail, frame) in zip(thumbnails, layout.frames(count: thumbnails.count, in: area)) {
-      if let panel = panels[thumbnail.id] {
+      // A Thumbnail draws for one size, so another size needs a new one.
+      if let panel = panels[thumbnail.id], panel.frame.size == frame.size {
         panel.show(thumbnail.buttons)
         panel.move(to: frame)
       } else {
+        panels[thumbnail.id]?.close()
         let panel = ThumbnailPanel(showing: thumbnail, in: frame, handlers: handlers)
         panels[thumbnail.id] = panel
         panel.orderFrontRegardless()

@@ -19,7 +19,8 @@ struct ShortcutsSettings: View {
       }
       Section {
         HStack {
-          SettingsNote("These work while any app is in front. The menu bar icon does the same.")
+          SettingsNote(
+            "These work while any app is in front. The menu of the menu bar icon does the same.")
           Spacer()
           Button("Restore Defaults") { shortcuts.restoreDefaults() }
         }
