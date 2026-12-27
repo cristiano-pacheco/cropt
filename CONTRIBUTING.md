@@ -1,0 +1,164 @@
+# Contributing to Cropt
+
+This guide assumes you can program but have never used Swift.
+
+## Set up
+
+You need an Apple Silicon Mac with macOS 26 or newer and the Command Line Tools (`xcode-select --install`). Xcode is optional.
+
+| Command | What it does |
+| --- | --- |
+| `scripts/check.sh` | Checks formatting, builds and runs the tests. It must pass before every merge. |
+| `swift format --in-place --recursive Package.swift Sources Tests` | Fixes formatting. |
+| `scripts/bundle.sh` | Builds, signs and verifies `dist/Cropt.app`. |
+| `open dist/Cropt.app` | Starts Cropt. Its icon appears in the menu bar. |
+| `scripts/test.sh --filter AppMenuTests` | Runs some of the tests. |
+| `scripts/test.sh --enable-code-coverage` | Runs the tests and records coverage. |
+| `scripts/verify-sanitizers.sh` | Looks for thread and memory errors. |
+
+Use `scripts/test.sh` instead of `swift test`. Without Xcode, `swift test` cannot find the Testing framework, and the script passes its path.
+
+## How the code is organised
+
+Swift Package Manager builds the project. `Package.swift` lists the targets and the compiler settings.
+
+- `Sources/CroptCore` decides what Cropt does. It never touches the screen, clipboard, disk or clock directly.
+- `Sources/Cropt` is the thin app. It gives CroptCore access to macOS and draws the windows.
+- `Sources/CroptProbe` holds [technical checks](docs/technical-checks.md) and is never shipped.
+- `Tests/CroptCoreTests` tests CroptCore through its public interface.
+
+`GLOSSARY.md` defines the project's words. Use them in names, messages and tests.
+
+When CroptCore needs something from macOS, it declares a `protocol`, a list of what it needs:
+
+```swift
+public protocol ApplicationControlling: AnyObject {
+  func quit()
+}
+```
+
+The app implements the protocol with real macOS calls, and the tests implement it in memory.
+
+## Style
+
+Follow the [Swift API Design Guidelines](https://swift.org/documentation/api-design-guidelines/) for names and the [Google Swift Style Guide](https://google.github.io/swift/) for the rest. The most important rule is clarity where the code is used:
+
+```swift
+thumbnails.remove(at: index)  // Clear: removes the item at a position.
+thumbnails.remove(index)      // Unclear: is `index` the item or its position?
+```
+
+[swift-format](https://github.com/swiftlang/swift-format), which comes with Swift, checks the layout. Do not add SwiftLint or any other tool.
+
+## Rules
+
+### Let the compiler find data races
+
+The project uses the Swift 6 language mode. The compiler rejects code in which two threads could change the same data at once. Interface code runs on the main thread, marked `@MainActor`. Slow work, such as joining images, runs elsewhere with `async`/`await`:
+
+```swift
+@MainActor
+func finishCapture() async {
+  let image = await joiner.join(frames)  // The interface stays responsive here.
+  show(image)
+}
+```
+
+Do not silence these errors with `@unchecked Sendable` or `nonisolated(unsafe)`.
+
+### Use `struct` and `enum` by default
+
+A `struct` or `enum` is copied, so nobody can change your copy:
+
+```swift
+var first = Crop(width: 100)
+var second = first
+second.width = 50  // `first.width` is still 100.
+```
+
+A `class` is shared. Use one only when identity matters, such as for a window.
+
+### Do not use `!`, `try!` or `as!`
+
+They crash the app when the assumption is wrong. Say what happens instead:
+
+```swift
+guard let display = displays.first else {
+  throw CaptureError.noDisplay
+}
+```
+
+In tests, use `try #require(value)`.
+
+### Handle every error
+
+When the user could notice a failure, show a clear message. Never leave a `catch` empty:
+
+```swift
+do {
+  try folder.save(image)
+} catch {
+  showMessage("Cropt could not save the image. Choose another folder.")
+}
+```
+
+### Expose as little as possible
+
+Start with `private`. Remove it when another file needs the code. Use `public` only for what the app uses from CroptCore, and explain every `public` declaration with a `///` comment:
+
+```swift
+/// Decides what Cropt does.
+public final class AppController {
+  private let application: any ApplicationControlling  // Only this type can use it.
+}
+```
+
+### Pass dependencies in
+
+A type receives what it needs through `init`. Do not create your own singletons (`static let shared`). This is what lets the tests use in-memory versions:
+
+```swift
+let controller = AppController(application: InMemoryApplication())
+```
+
+### Treat warnings as errors
+
+Every warning stops the build. Fix the cause. Strict memory safety is on too, so calls that can break memory, mostly C APIs, need the word `unsafe`:
+
+```swift
+let status = unsafe RegisterEventHotKey(/* ... */)
+```
+
+Keep such code in one small file per API, and point it out in the review.
+
+### Add no third-party dependencies
+
+Cropt uses only Apple frameworks. An exception needs the maintainer's approval.
+
+## Tests
+
+Tests use [Swift Testing](https://developer.apple.com/documentation/testing). Write the failing test first, then the code that makes it pass. Test what leaves the app, such as the exported image or the saved file, not internal state:
+
+```swift
+@Test("The user can quit Cropt from the menu")
+func quitFromMenu() throws {
+  let application = InMemoryApplication()
+  let controller = AppController(application: application)
+  let quit = try #require(controller.menuItems.first { $0.title == "Quit Cropt" })
+
+  controller.perform(quit.command)
+
+  #expect(!application.isRunning)
+}
+```
+
+## Security and appearance
+
+- Captures can hold passwords. Never log image content, typed text, file names or window titles.
+- `scripts/verify-bundle.sh` lists the only entitlements Cropt may have. A network entitlement is never allowed.
+- Never commit signing keys. See [docs/signing.md](docs/signing.md).
+- Every window is light with dark text, even when macOS uses the dark theme.
+
+## Licence
+
+Contributions are released under the Apache License 2.0. Keep the credit in `NOTICE`.
