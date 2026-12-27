@@ -79,21 +79,29 @@ final class TestApplication: NSApplication {
   ) -> NSEvent? {
     while true {
       if let event = nextUserEvent(matching: mask, dequeue: dequeue) { return event }
-      let wanted = mask.union(.applicationDefined)
+      // `wake` has to get through, whatever the caller waits for.
       guard
-        let event = super.nextEvent(matching: wanted, until: limit, inMode: mode, dequeue: false)
+        let event = super.nextEvent(
+          matching: mask.union(.applicationDefined), until: limit, inMode: mode, dequeue: dequeue)
       else { return nil }
-      // The events of the person at this Mac never reach the test.
-      let isWanted =
-        !Self.userEvents.contains(event.type) && !isAboutRealFocus(event)
-        && mask.contains(NSEvent.EventTypeMask(type: event.type))
-      if isWanted, !dequeue { return event }
-      _ = super.nextEvent(matching: wanted, until: .distantPast, inMode: mode, dequeue: true)
-      if isWanted {
-        current = nil
+      if mask.contains(NSEvent.EventTypeMask(type: event.type)), belongsToTest(event) {
+        if dequeue { current = nil }
         return event
       }
+      if !dequeue { discard(event, inMode: mode) }
     }
+  }
+
+  /// Whether the test should see an event of macOS. Those of the person at this Mac never reach it.
+  private func belongsToTest(_ event: NSEvent) -> Bool {
+    !Self.userEvents.contains(event.type) && !isAboutRealFocus(event)
+  }
+
+  /// Takes an event out of the queue that was only looked at.
+  private func discard(_ event: NSEvent, inMode mode: RunLoop.Mode) {
+    _ = super.nextEvent(
+      matching: NSEvent.EventTypeMask(type: event.type), until: .distantPast, inMode: mode,
+      dequeue: true)
   }
 
   /// Whether macOS says that the app or its window got or lost the keyboard of this Mac. In quiet
