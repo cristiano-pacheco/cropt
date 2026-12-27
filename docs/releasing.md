@@ -1,0 +1,91 @@
+# Checks and releases
+
+| Workflow | Runs on | What it does |
+| --- | --- | --- |
+| [Check](../.github/workflows/check.yml) | Every push to a branch and every pull request | `scripts/check.sh`, the same command you run on your Mac |
+| [Release](../.github/workflows/release.yml) | A tag such as `v1.2.3` | Checks, builds and signs the DMG, then publishes it with its SHA-256 |
+| [CodeQL](../.github/workflows/codeql.yml) | Pushes and pull requests to `main` | Security analysis. Skipped until the repository is public |
+
+Actions are pinned by commit SHA, with the version in a comment. Each job gets only the permissions it needs.
+
+## Build a DMG on your Mac
+
+```sh
+scripts/dmg.sh
+```
+
+It writes `dist/Cropt-<version>.dmg` and a `.sha256` file next to it. It mounts the DMG and stops unless the app inside is arm64 only, asks for macOS 26, and has the App Sandbox, the Hardened Runtime and no network entitlement. The release workflow runs the same script.
+
+## Publish a release
+
+1. Set `CFBundleShortVersionString` in `Support/Info.plist` and raise `CFBundleVersion` by one. Commit, merge into `main` and wait for the check to pass.
+2. Rehearse: `gh workflow run release.yml --ref main`. It builds and signs the DMG and keeps it on the run's page for one day. It publishes nothing.
+3. Tag the commit and push the tag:
+
+   ```sh
+   git tag v1.2.3
+   git push origin v1.2.3
+   ```
+
+The tag must match the version in `Info.plist`. For a test release, add a suffix such as `v1.2.3-beta.1`. GitHub then marks it as a prerelease.
+
+Look for the line that starts with `# designated =>` or `designated =>` in the build log. It names the certificate and must be the same in every release. If it changes, users have to grant Screen Recording again.
+
+## Signing secrets
+
+The workflow reads two repository secrets. [signing.md](signing.md) shows how to create the certificate. Only the owner should do these steps:
+
+1. In Keychain Access, open the **login** keychain and **My Certificates**. Select `Cropt Signing`, choose **File > Export Items**, and save it as a `.p12` outside this repository. Choose a long, new password.
+2. Store both values. The second command asks for the password, so it does not stay in the shell history.
+
+   ```sh
+   base64 -i ~/path/to/CroptSigning.p12 | gh secret set CROPT_SIGNING_P12_BASE64 -R cristiano-pacheco/cropt
+   gh secret set CROPT_SIGNING_P12_PASSWORD -R cristiano-pacheco/cropt
+   ```
+
+3. Move the `.p12` to an encrypted backup and delete the copy.
+
+How the key is protected:
+
+- One step receives the secrets, after the checks have passed. It puts the certificate in a throwaway keychain, deletes the `.p12` file at once, and gives the key only to `codesign`.
+- GitHub hides secret values in logs, and the script never prints them.
+- GitHub does not give secrets to pull requests from forks.
+- Anyone who can push to this repository can change a workflow and read the secrets. Give write access with care.
+
+| Secrets | Tag `v1.2.3` | Tag `v1.2.3-beta.1` | Rehearsal |
+| --- | --- | --- | --- |
+| Both | Signed with the certificate | Signed with the certificate | Signed with the certificate |
+| None | Fails before building | Ad-hoc, and the release notes say so | Ad-hoc |
+| Only one | Fails before building | Fails before building | Fails before building |
+
+A stable release never falls back to ad-hoc signing, because every user would lose the Screen Recording permission.
+
+## Cost while the repository is private
+
+Checked on 2026-12-27. GitHub Free includes [$12 of Actions a month](https://docs.github.com/en/billing/concepts/product-billing/github-actions), and a macOS minute costs [$0.062](https://docs.github.com/en/billing/reference/actions-runner-pricing), with each job rounded up to a whole minute. That is about 190 macOS minutes a month. Public repositories pay nothing for these runners.
+
+To save minutes, a new push cancels the older check of the same branch, except on `main`. A push to a branch with an open pull request runs the check twice: once on the branch and once on the merged result.
+
+## When the repository becomes public
+
+These depend on a public repository on the Free plan. Making it public is the owner's decision.
+
+Before:
+
+- [ ] Look for secrets and personal data in the whole git history. It becomes public too.
+
+Works by itself afterwards. Confirm each one:
+
+- [ ] Artifact attestation. The next release is attested. Check it with `gh attestation verify Cropt-1.2.3.dmg -R cristiano-pacheco/cropt`.
+- [ ] CodeQL. Start it with `gh workflow run codeql.yml` and look at **Security**. Do not also turn on CodeQL's default setup.
+- [ ] Secret scanning. GitHub turns it on for public repositories.
+
+Turn on in **Settings**:
+
+- [ ] Secret scanning push protection, which blocks a push that contains a secret.
+- [ ] Private vulnerability reporting.
+- [ ] Approval before workflows run for pull requests from outside contributors.
+- [ ] A ruleset for `main` that blocks force pushes and requires the `check` job.
+- [ ] A ruleset for `v*` tags that stops anyone from moving or deleting them.
+- [ ] An environment called `release`, limited to `v*` tags. Move the two signing secrets there and add `environment: release` to the `build` job. Rehearsals from a branch will then need a tag, or their own rule.
+- [ ] Require actions to be pinned to a full commit SHA. This one is available now too.
