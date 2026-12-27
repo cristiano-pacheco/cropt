@@ -5,7 +5,7 @@ import SwiftUI
 struct ShortcutsSettings: View {
   let shortcuts: CaptureShortcuts
 
-  @State private var keys = KeyRecorder()
+  @State private var recorder = KeyRecorder()
   /// Changes with the keyboard layout, so that the names of the keys are read again.
   @State private var layoutChanges = 0
 
@@ -27,20 +27,27 @@ struct ShortcutsSettings: View {
     }
     .onChange(of: shortcuts.recordingMode) { _, mode in
       if mode == nil {
-        keys.stop()
+        recorder.stop()
       } else {
-        keys.start { shortcuts.record($0) }
+        recorder.start { shortcuts.record($0) }
       }
     }
     // Cropt must not wait for keys, and keep every shortcut silent, once the user looks elsewhere.
-    .onDisappear { shortcuts.stopRecording() }
+    .onDisappear(perform: stopRecording)
     .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
-      shortcuts.stopRecording()
+      stopRecording()
     }
     .onReceive(
       NotificationCenter.default.publisher(
         for: NSTextInputContext.keyboardSelectionDidChangeNotification)
     ) { _ in layoutChanges += 1 }
+  }
+
+  private func stopRecording() {
+    shortcuts.stopRecording()
+    // Here too, because SwiftUI may not call `onChange` once this tab is off screen, and the
+    // recorder would keep taking every key.
+    recorder.stop()
   }
 }
 

@@ -10,11 +10,14 @@ struct SpecialKey {
     self.character = character
   }
 
+  static let tabCode: UInt16 = 48
+  static let escapeCode: UInt16 = 53
+
   /// The special keys by key code. The codes come from Apple's `Events.h`, and the characters of
   /// the function and arrow keys from `NSEvent.h`.
   static let byKeyCode: [UInt16: SpecialKey] = [
-    36: SpecialKey("↩", "\r"), 48: SpecialKey("⇥", "\t"), 49: SpecialKey("Space", " "),
-    51: SpecialKey("⌫", "\u{8}"), 53: SpecialKey("Esc", "\u{1B}"),
+    36: SpecialKey("↩", "\r"), tabCode: SpecialKey("⇥", "\t"), 49: SpecialKey("Space", " "),
+    51: SpecialKey("⌫", "\u{8}"), escapeCode: SpecialKey("Esc", "\u{1B}"),
     117: SpecialKey("⌦", "\u{7F}"),
 
     123: SpecialKey("←", "\u{F702}"), 124: SpecialKey("→", "\u{F703}"),

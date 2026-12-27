@@ -66,7 +66,7 @@ public struct AppMessage: Equatable, Sendable {
     AppMessage(
       title: "Some keyboard shortcuts do not work",
       text: """
-        macOS did not accept these. Another app may be using the same keys.
+        Cropt could not turn these on. Another app may be using the same keys.
 
         \(shortcuts.joined(separator: "\n"))
 
