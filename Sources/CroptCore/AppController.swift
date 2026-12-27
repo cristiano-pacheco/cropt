@@ -60,8 +60,6 @@ public final class AppController {
   private let windowSelector: any WindowSelecting
   private let scrollingControls: any ScrollingControlsPresenting
   private let selfTimer: any SelfTimerPresenting
-  private let quickAccess: any QuickAccessPresenting
-  private let temporaryFiles: any TemporaryFileStoring
   private let settingsWindow: any SettingsPresenting
   private let clock: any Timekeeping
   private let messages: any MessagePresenting
@@ -69,33 +67,15 @@ public final class AppController {
   private let sounds: any SoundPlaying
   private let names: ExportNames
   private let saver: ExportSaver
-  private let copier: ExportCopier
+  private let files: OutgoingFiles
+  private let running = RunningWork()
   private let editors: OpenEditors
-  private let clipboard: any ClipboardWriting
-  private let outgoingFiles: OutgoingFiles
   private let pinBoard: PinBoard
+  private let quickAccess: QuickAccess
   private let tallestScrollingCapture: Int
   private var isCapturing = false
   /// Whether the user already agreed to quit, so nothing is asked twice.
   private var isQuitting = false
-
-  /// The Thumbnails on screen, oldest first.
-  private var thumbnails: [Thumbnail] = []
-  /// Where the stack is: the display of the newest Capture.
-  private var quickAccessDisplay: Display?
-  /// How the stack was last shown.
-  private var quickAccessLayout: QuickAccessLayout?
-  private var nextThumbnailNumber = 1
-  /// The Thumbnails whose Capture is in an Editor. They are not on screen until it closes, because
-  /// they would give away the unedited image.
-  private var beingEdited: Set<Thumbnail.ID> = []
-  /// The Thumbnails whose image is being made ready for a drag.
-  private var preparingForDragging: Set<Thumbnail.ID> = []
-  private var runningSaves: [Thumbnail.ID: Task<Bool, Never>] = [:]
-  /// The After-Capture Actions that have not ended, and whether all of them worked.
-  private var runningActions: [Thumbnail.ID: Task<Bool, Never>] = [:]
-  /// The Thumbnails the user closed during a save or an After-Capture Action.
-  private var closeWhenSafe: Set<Thumbnail.ID> = []
 
   /// Creates a controller that reaches macOS only through these parameters.
   ///
@@ -131,8 +111,6 @@ public final class AppController {
     self.windowSelector = windowSelector
     self.scrollingControls = scrollingControls
     self.selfTimer = selfTimer
-    self.quickAccess = quickAccess
-    self.temporaryFiles = temporaryFiles
     self.settingsWindow = settingsWindow
     self.clock = clock
     self.messages = messages
@@ -147,16 +125,20 @@ public final class AppController {
     self.names = names
     self.saver = ExportSaver(
       folders: saveFolders, settings: settings, names: names, messages: messages)
-    self.clipboard = clipboard
-    let outgoingFiles = OutgoingFiles(temporaryFiles)
-    self.outgoingFiles = outgoingFiles
-    self.copier = ExportCopier(
-      clipboard: clipboard, files: outgoingFiles, names: names, settings: settings,
-      messages: messages)
-    self.editors = OpenEditors(
-      windows: editorWindows, copier: copier, saver: saver, messages: messages,
+    let files = OutgoingFiles(
+      temporaryFiles, clipboard: clipboard, names: names, settings: settings, messages: messages)
+    self.files = files
+    let copier = ExportCopier(
+      clipboard: clipboard, files: files, settings: settings, messages: messages)
+    let editors = OpenEditors(
+      windows: editorWindows, copier: copier, saver: saver, running: running, messages: messages,
       settings: settings)
-    self.pinBoard = PinBoard(presenter: pins, messages: messages)
+    self.editors = editors
+    let pinBoard = PinBoard(presenter: pins, messages: messages)
+    self.pinBoard = pinBoard
+    self.quickAccess = QuickAccess(
+      presenter: quickAccess, settings: settings, copier: copier, saver: saver,
+      pinBoard: pinBoard, editors: editors, files: files, running: running)
     self.tallestScrollingCapture = tallestScrollingCapture
     settings.whenChanged = { [weak self] in self?.applySettings() }
   }
@@ -171,7 +153,7 @@ public final class AppController {
     if !showsMenuBarIcon, !atLogin { settingsWindow.showSettings() }
     // First, so the shortcuts work while a message below waits for an answer.
     let refusedShortcuts = shortcuts.start()
-    await deleteTemporaryFiles { try temporaryFiles.removeAll() }
+    await files.deleteAll()
     if let refusedShortcuts, await messages.present(refusedShortcuts) {
       settingsWindow.showSettings()
     }
@@ -179,8 +161,7 @@ public final class AppController {
 
   /// Cleans up. Call it when the application is about to quit.
   public func stop() {
-    // There is no time left to tell the user about a failure. `start` tries again next time.
-    try? temporaryFiles.removeAll()
+    files.deleteAllAtQuit()
   }
 
   /// The menu bar menu, from top to bottom.
@@ -279,7 +260,7 @@ public final class AppController {
       select, withSelfTimer: withSelfTimer, take: take, whenDone: whenDone, for: actions)
     // The next Capture can start during a slow save.
     isCapturing = false
-    if let new { await run(actions, on: new) }
+    if let new { await quickAccess.run(actions, on: new.thumbnail, display: new.display) }
   }
 
   /// The part of `capture` that only one Capture at a time can be in. Returns `nil` when there is no
@@ -309,7 +290,7 @@ public final class AppController {
       do {
         defer { whenDone() }
         guard let capture = try await take(selection) else { return nil }
-        thumbnail = try await makeThumbnail(of: capture)
+        thumbnail = try await quickAccess.makeThumbnail(of: capture, takenAt: clock.now)
       }
       if settings[.playsSounds] { sounds.playCaptureSound() }
       thumbnail.export.info.name = await names.askForName(of: thumbnail.export.info)
@@ -345,7 +326,7 @@ public final class AppController {
   /// Makes what is on screen follow the settings.
   private func applySettings() {
     menuBar.showsIcon = showsMenuBarIcon
-    if quickAccessLayout != settings.quickAccessLayout { showThumbnails() }
+    quickAccess.applySettings()
   }
 
   /// Whether the user wants the Cropt icon in the menu bar.
@@ -382,283 +363,27 @@ public final class AppController {
 
   /// Does what the user asked for with one Thumbnail, and returns when it is done.
   public func perform(_ action: ThumbnailAction, on id: Thumbnail.ID) async {
-    guard let thumbnail = thumbnailOnScreen(id) else { return }
-    switch action {
-    case .copy:
-      _ = await copier.copy(from: .thumbnail(id), whenCopied: { self.markAsKept(id) }) {
-        thumbnail.export
-      }
-      await deleteUnusedFiles()
-    case .save:
-      _ = await save(thumbnail)
-    case .edit:
-      // The stack is on the display where the user clicked.
-      guard let quickAccessDisplay else { return }
-      await edit(id, on: quickAccessDisplay)
-    case .pin:
-      // The stack is on the display where the user clicked.
-      guard let quickAccessDisplay else { return }
-      if await pinBoard.pin(
-        thumbnail.export, sizeOnScreen: thumbnail.sizeOnScreen, on: quickAccessDisplay)
-      {
-        markAsKept(id)
-      }
-    case .close:
-      // Closing now would lose the Capture if something fails. It closes after success.
-      if runningSaves[id] != nil || runningActions[id] != nil {
-        closeWhenSafe.insert(id)
-      } else {
-        await close(id)
-      }
-    }
-  }
-
-  /// Returns whether the file is written. The Thumbnail does not have to be in the stack.
-  private func save(_ thumbnail: Thumbnail) async -> Bool {
-    let id = thumbnail.id
-    // Once at a time, or an impatient second click would write a second file.
-    guard runningSaves[id] == nil else { return false }
-    let save = Task {
-      let isSaved = await saver.save(thumbnail.export)
-      // Before the save counts as ended, because quitting may be waiting for it.
-      if isSaved { markAsKept(id) }
-      runningSaves[id] = nil
-      return isSaved
-    }
-    runningSaves[id] = save
-    let isSaved = await save.value
-    let closes = closeWhenSafe.remove(id) != nil
-
-    guard isSaved, let index = thumbnails.firstIndex(where: { $0.id == id }) else {
-      return isSaved
-    }
-    if closes {
-      await close(id)
-    } else {
-      thumbnails[index].isSaved = true
-      showThumbnails()
-    }
-    return true
-  }
-
-  /// Remembers that quitting does not lose this Capture any more.
-  private func markAsKept(_ id: Thumbnail.ID) {
-    guard let index = thumbnails.firstIndex(where: { $0.id == id }) else { return }
-    thumbnails[index].export.info.isKeptElsewhere = true
-  }
-
-  private func close(_ id: Thumbnail.ID) async {
-    thumbnails.removeAll { $0.id == id }
-    showThumbnails()
-    await deleteUnusedFiles()
-  }
-
-  private func quit() async {
-    if await mayQuit() { application.quit() }
-  }
-
-  /// Whether Cropt has to wait for `mayQuit` before it ends. When not, it can end at once.
-  public var needsTimeToQuit: Bool {
-    !isQuitting
-      && (!runningActions.isEmpty || !runningSaves.isEmpty || editors.needsTimeToQuit
-        || unkeptCaptures > 0)
-  }
-
-  /// How many Captures quitting would lose, besides those in an Editor with changes.
-  private var unkeptCaptures: Int {
-    editors.unkeptCaptures
-      + thumbnails.count { !$0.export.info.isKeptElsewhere && !editors.isEditing($0.id) }
-  }
-
-  /// Waits for the running copies, saves and After-Capture Actions, so nothing is cut short. Then it
-  /// asks about changes in the Editors that never left Cropt, and once about all Captures that are
-  /// nowhere else. Returns whether Cropt may end now.
-  ///
-  /// When one fails, the user was told and Cropt stays open, because its image is nowhere else.
-  public func mayQuit() async -> Bool {
-    // Another one can start during the wait. Each task leaves its list before it ends.
-    while let running = runningActions.values.first ?? runningSaves.values.first {
-      guard await running.value else { return false }
-    }
-    await copier.finish()
-    guard await editors.mayQuit() else { return false }
-    let lost = unkeptCaptures
-    if lost > 0, await !messages.present(.quittingLosesCaptures(lost)) { return false }
-    isQuitting = true
-    return true
+    await quickAccess.perform(action, on: id)
   }
 
   /// Gets the image ready, because a drag has to start at once and a large image takes a moment.
   /// Call it when the user is likely to drag.
   public func prepareForDragging(_ id: Thumbnail.ID) async {
-    let options = settings.exportOptions
-    guard let export = thumbnailOnScreen(id)?.export, !export.isPrepared(for: options),
-      preparingForDragging.insert(id).inserted
-    else { return }
-    defer { preparingForDragging.remove(id) }
-    // The Thumbnail may be gone by then, or hold another image after its Editor closed.
-    guard var ready = await export.prepared(for: options),
-      let index = thumbnails.firstIndex(where: { $0.id == id && $0.export.id == export.id })
-    else { return }
-    // The user may have copied it in the meantime.
-    ready.info = thumbnails[index].export.info
-    thumbnails[index].export = ready
+    await quickAccess.prepareForDragging(id)
   }
 
   /// Writes the whole image to a temporary file that the user can drag into another app.
   ///
   /// The file exists until the Thumbnail closes, or longer if it was also copied. Returns `nil`,
-  /// and tells the user, when it could not be written.
+  /// and tells the user, when it could not be written. Call `fileWasDropped` when another app took
+  /// it.
   public func fileForDragging(_ id: Thumbnail.ID) -> URL? {
-    guard let thumbnail = thumbnailOnScreen(id) else { return nil }
-    return fileForDragging(thumbnail.export, from: .thumbnail(id))
+    quickAccess.fileForDragging(id)
   }
 
   /// Remembers that another app took the file from `fileForDragging`.
   public func fileWasDropped(_ id: Thumbnail.ID) {
-    markAsKept(id)
-  }
-
-  /// `export` is `nil` when it could not be made.
-  private func fileForDragging(_ export: Export?, from owner: OutgoingFiles.Owner) -> URL? {
-    do {
-      guard let export else { throw CocoaError(.fileWriteUnknown) }
-      return try outgoingFiles.file(
-        with: export, options: settings.exportOptions, named: names.fileName(for: export.info),
-        for: owner)
-    } catch {
-      // The drag cannot wait for the user to read a message.
-      Task { _ = await messages.present(.dragFailed) }
-      return nil
-    }
-  }
-
-  /// Deletes the files nobody needs: the Thumbnail or Editor they came from closed, and they are not
-  /// on the clipboard any more.
-  private func deleteUnusedFiles() async {
-    await deleteTemporaryFiles {
-      try outgoingFiles.remove { owner, file in !isOpen(owner) && !clipboard.offers(file) }
-    }
-  }
-
-  private func isOpen(_ owner: OutgoingFiles.Owner) -> Bool {
-    switch owner {
-    case .thumbnail(let id): thumbnails.contains { $0.id == id }
-    case .editor(let id): editors.isOpen(id)
-    }
-  }
-
-  private func deleteTemporaryFiles(_ delete: () throws -> Void) async {
-    do {
-      try delete()
-    } catch {
-      _ = await messages.present(.temporaryFileNotDeleted)
-    }
-  }
-
-  /// Prepares a Thumbnail without showing it.
-  private func makeThumbnail(of capture: Capture) async throws -> Thumbnail {
-    async let preview = capture.preview(fitting: Thumbnail.previewLimit)
-    let info = CaptureInfo(takenAt: clock.now, pixelsPerPoint: capture.pixelsPerPoint)
-    guard let export = await Export(of: capture.image, info: info), let preview = await preview
-    else {
-      throw ScreenCaptureError.failed
-    }
-    let id = Thumbnail.ID(number: nextThumbnailNumber)
-    nextThumbnailNumber += 1
-    let sizeOnScreen = CGSize(
-      width: CGFloat(capture.image.width) / capture.pixelsPerPoint,
-      height: CGFloat(capture.image.height) / capture.pixelsPerPoint)
-    return Thumbnail(id: id, preview: preview, sizeOnScreen: sizeOnScreen, export: export)
-  }
-
-  private func add(_ thumbnail: Thumbnail, on display: Display) {
-    thumbnails.append(thumbnail)
-    quickAccessDisplay = display
-    showThumbnails()
-  }
-
-  // MARK: After-Capture Actions
-
-  /// Does `actions`, and lets closing the Thumbnail and quitting wait for them.
-  private func run(_ actions: Set<AfterCaptureAction>, on new: NewCapture) async {
-    let id = new.thumbnail.id
-    let running = Task {
-      let allWorked = await perform(actions, on: new)
-      runningActions[id] = nil
-      return allWorked
-    }
-    runningActions[id] = running
-    let allWorked = await running.value
-    if closeWhenSafe.remove(id) != nil, allWorked { await close(id) }
-    await deleteUnusedFiles()
-  }
-
-  /// Does `actions` one after another. Returns whether all of them worked. When one fails, the user is told and the next ones follow.
-  ///
-  /// When one fails or is cancelled, the Thumbnail appears even if the user did not choose it: the
-  /// Capture may be nowhere else, and the user can try again from there.
-  private func perform(_ actions: Set<AfterCaptureAction>, on new: NewCapture) async -> Bool {
-    var thumbnail = new.thumbnail
-    let id = thumbnail.id
-    // As after a click on Edit: the Thumbnail waits until the Editor closes. From the start, so it
-    // does not appear for a moment.
-    if actions.contains(.openEditor) { beingEdited.insert(id) }
-    if actions.contains(.showThumbnail) { add(thumbnail, on: new.display) }
-
-    var allWorked = true
-    if actions.contains(.copy) {
-      let export = thumbnail.export
-      let isCopied = await copier.copy(from: .thumbnail(id)) { export }
-      allWorked = isCopied
-      thumbnail.export.info.isKeptElsewhere = isCopied
-    }
-    if actions.contains(.pin) {
-      let isPinned = await pinBoard.pin(
-        thumbnail.export, sizeOnScreen: thumbnail.sizeOnScreen, on: new.display)
-      allWorked = allWorked && isPinned
-      if isPinned { thumbnail.export.info.isKeptElsewhere = true }
-    }
-    // After the quick ones, because a disk can be slow and the first save asks for a folder.
-    if actions.contains(.save) {
-      thumbnail.isSaved = await saveOnce(thumbnail)
-      allWorked = allWorked && thumbnail.isSaved
-      if thumbnail.isSaved { thumbnail.export.info.isKeptElsewhere = true }
-    }
-    if thumbnail.export.info.isKeptElsewhere { markAsKept(id) }
-    if !allWorked, !actions.contains(.showThumbnail) { add(thumbnail, on: new.display) }
-    // Last, so its window ends in front.
-    if actions.contains(.openEditor) { await openEditor(for: thumbnail, on: new.display) }
-    return allWorked
-  }
-
-  /// Saves, unless the user did that from the Thumbnail in the meantime.
-  private func saveOnce(_ thumbnail: Thumbnail) async -> Bool {
-    if let save = runningSaves[thumbnail.id] { return await save.value }
-    if thumbnails.contains(where: { $0.id == thumbnail.id && $0.isSaved }) { return true }
-    return await save(thumbnail)
-  }
-
-  /// Opens the Editor after a Capture, with or without a Thumbnail to return to.
-  private func openEditor(for thumbnail: Thumbnail, on display: Display) async {
-    if thumbnails.contains(where: { $0.id == thumbnail.id }) {
-      return await edit(thumbnail.id, on: display)
-    }
-    let isOpen = await editors.open(thumbnail.export, from: nil, on: display)
-    beingEdited.remove(thumbnail.id)
-    if !isOpen { add(thumbnail, on: display) }
-  }
-
-  private func showThumbnails() {
-    guard let quickAccessDisplay else { return }
-    let layout = settings.quickAccessLayout
-    quickAccessLayout = layout
-    quickAccess.show(
-      thumbnails.filter { !beingEdited.contains($0.id) }, on: quickAccessDisplay, layout: layout)
-  }
-
-  private func thumbnailOnScreen(_ id: Thumbnail.ID) -> Thumbnail? {
-    beingEdited.contains(id) ? nil : thumbnails.first { $0.id == id }
+    quickAccess.fileWasDropped(id)
   }
 
   // MARK: Editor
@@ -669,13 +394,13 @@ public final class AppController {
     switch action {
     case .copy:
       await editors.copy(from: editor)
-      await deleteUnusedFiles()
+      await quickAccess.deleteUnusedFiles()
     case .save:
       await editors.save(from: editor)
     case .close:
       guard await editors.close(editor) else { return }
-      bringThumbnailBack(from: editor)
-      await deleteUnusedFiles()
+      quickAccess.bringThumbnailBack(from: editor)
+      await quickAccess.deleteUnusedFiles()
     }
   }
 
@@ -687,11 +412,12 @@ public final class AppController {
 
   /// Writes the edited image to a temporary file that the user can drag into another app.
   ///
-  /// The file exists until the Editor closes, or longer if it was also copied. Returns `nil`, and tells the user, when it could not
-  /// be written. Call `fileWasDropped` when another app took it.
+  /// The file exists until the Editor closes, or longer if it was also copied. Returns `nil`, and
+  /// tells the user, when it could not be written. Call `fileWasDropped` when another app took it.
   public func fileForDragging(from editor: Editor) -> URL? {
     guard editors.isOpen(editor) else { return nil }
-    return fileForDragging(editors.exportForDragging(from: editor), from: .editor(editor.id))
+    return files.fileForDragging(
+      editors.exportForDragging(from: editor), from: .editor(editor.id))
   }
 
   /// Remembers that another app took the file from `fileForDragging`.
@@ -699,43 +425,35 @@ public final class AppController {
     editors.fileWasDropped(from: editor)
   }
 
-  /// Opens the Editor of a Thumbnail on `display`, wherever Quick Access is by then.
-  private func edit(_ id: Thumbnail.ID, on display: Display) async {
-    // At once, so a second click cannot open a second Editor.
-    beingEdited.insert(id)
-    showThumbnails()
-    if let save = runningSaves[id] { _ = await save.value }
-    // The user may have closed the Thumbnail during that save.
-    if let thumbnail = thumbnails.first(where: { $0.id == id }),
-      await editors.open(thumbnail.export, from: id, on: display)
-    {
-      return
-    }
-    beingEdited.remove(id)
-    showThumbnails()
+  // MARK: Quitting
+
+  /// Whether Cropt has to wait for `mayQuit` before it ends. When not, it can end at once.
+  public var needsTimeToQuit: Bool {
+    !isQuitting && (!running.isEmpty || editors.hasUnexportedChanges || unkeptCaptures > 0)
   }
 
-  /// Shows the Thumbnail again after its Editor closed. When something was exported, it holds that
-  /// image, so the unedited one cannot be shared by mistake. When the user undid every change, it
-  /// holds the original.
-  private func bringThumbnailBack(from editor: Editor) {
-    guard let id = editor.thumbnail else { return }
-    let index = thumbnails.firstIndex { $0.id == id }
-    if let index, editor.isUnchanged {
-      if editor.isSaved { thumbnails[index].isSaved = true }
-    } else if let index, let last = editor.lastExport {
-      let pointsPerPixel =
-        thumbnails[index].sizeOnScreen.width / editor.renderer.imageBounds.width
-      thumbnails[index].sizeOnScreen = CGSize(
-        width: last.size.width * pointsPerPixel, height: last.size.height * pointsPerPixel)
-      thumbnails[index].preview = last.preview
-      thumbnails[index].export = last.export
-      thumbnails[index].isSaved = editor.isLastExportSaved
-    }
-    if editor.isKeptElsewhere { markAsKept(id) }
-    beingEdited.remove(id)
-    showThumbnails()
+  /// Waits for the running copies, saves and After-Capture Actions, so nothing is cut short. Then it
+  /// asks about changes in the Editors that never left Cropt, and once about all Captures that are
+  /// nowhere else. Returns whether Cropt may end now.
+  ///
+  /// When something fails, the user was told and Cropt stays open, because its image is nowhere
+  /// else.
+  public func mayQuit() async -> Bool {
+    guard await running.finishAll(), await editors.mayQuit() else { return false }
+    let lost = unkeptCaptures
+    if lost > 0, await !messages.present(.quittingLosesCaptures(lost)) { return false }
+    isQuitting = true
+    return true
   }
+
+  /// How many Captures quitting would lose, besides those in an Editor with changes.
+  private var unkeptCaptures: Int { editors.unkeptCaptures + quickAccess.unkeptCaptures }
+
+  private func quit() async {
+    if await mayQuit() { application.quit() }
+  }
+
+  // MARK: Permission
 
   private func askForPermission() async {
     if await messages.present(.permissionNeeded) {
