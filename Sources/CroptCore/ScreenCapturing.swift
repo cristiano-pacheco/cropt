@@ -24,6 +24,10 @@ public protocol ScreenCapturing: AnyObject {
   /// Takes an image of the whole display at full resolution, without Cropt's own windows.
   func image(of display: Display) async throws(ScreenCaptureError) -> CGImage
 
+  /// Takes an image like `image(of:)` of every display, all as close to the same moment as macOS
+  /// allows. It throws when any display fails, so there is never only a part of the displays.
+  func imagesOfAllDisplays() async throws(ScreenCaptureError) -> [Display.ID: CGImage]
+
   /// Takes an image of one window at full resolution, without what is in front of it or behind it.
   ///
   /// What the window does not cover is transparent. That can include empty margins of any size,
