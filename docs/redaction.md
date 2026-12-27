@@ -7,43 +7,49 @@ A Redaction hides an area by pixelating or blurring it. Ordinary versions of bot
 ## How it works
 
 1. The image is divided into large cells of at least 64 x 64 points (128 x 128 pixels on a Retina display). The grid is fixed to the image. It does not follow the Redaction.
-2. Each cell that the Redaction touches becomes one colour: the average of the whole cell. Red, green and blue are then each changed at random by up to 32 of 255.
+2. Each cell that the Redaction touches becomes one colour: the average of that many pixels. Red, green and blue are then each changed at random by up to 32 of 255.
 3. The tiles or the blur are drawn from these colours and more random changes. This step never sees the image.
 
 So the visible tiles are decoration. They are finer than what Cropt knows about the hidden pixels, and studying them gives at most the changed average of each cell. `RedactionColors` does steps 1 and 2, and `RedactionMosaic` does step 3.
 
-- **Least strength.** The user can choose larger cells, never smaller ones. A box whose shorter side is longer than one cell gets cells of twice the size, and longer than two cells, four times. This is for large letters.
-- **Tiny areas** use the same cells, so a box of 3 x 3 pixels shows no more than a large one.
+- **Least strength.** The user can choose larger cells, never smaller ones. Large letters need larger cells too, so a cell is at least twice as large as the shorter side of the box, up to 256 points.
+- **Tiny areas** use the same cells. A box of 3 x 3 pixels still shows an average of thousands.
+- **Edges of the image.** Where only a part of a cell is left, the averaged area moves back into the image. In an image smaller than a cell, grey takes the place of what is missing. Without this, a cell with one pixel left would show that pixel.
 - **Randomness** comes from the system's generator, as a new 256-bit key for each Editor. The key stays in memory. The changes are calculated from it with HMAC-SHA256, so the window and every Export match.
-- **Moving, resizing or repeating** a Redaction in one Editor keeps the grid and the key. Cells of the same size keep their colours, so many versions of the image give no new measurements to average. If something below the Redaction changes, its cells get unrelated random changes, so subtracting two versions does not remove them.
-- **Edges.** A Redaction covers whole pixels and is opaque, also on transparent images. If macOS cannot make the picture, the area is plain grey.
+- **Moving, resizing or repeating** a Redaction in one Editor keeps the grid and the key. Cells of the same size keep their colours, so these versions give no new measurements to average. There are only three sizes.
+- **Edges of the box.** A Redaction covers whole pixels and is opaque, also on transparent images. If macOS cannot make the picture, the area is plain grey.
 
 ## What it protects against
 
 Someone who has the exported file and this source code, and knows the font and the exact position of the text.
 
-The tests in `RedactionAttackTests` give the attacker a list of 100 passwords with the right one in it. From an ordinary mosaic they find it every time. From one Redaction they do no better than chance, whether they compare the pattern or the brightness.
+`RedactionAttackTests` gives the attacker a list of 100 passwords with the right one in it. From an ordinary mosaic they find it in all 12 attempts. From one Redaction they may find it in at most 3 of 12, or the test fails. That catches a weak Redaction, but not a small advantage.
 
-A larger experiment, on 2026-12-27, used black system font on white, at one pixel per point, with 40 attempts for each number. The attacker knew the exact calculation. Each Export came from a separate Editor, with a new key. "Position" is where the right answer was in the attacker's sorted list, on average: 50% is chance, and 0% is always first.
+A larger experiment, on 2026-12-27, measured small advantages. It used black system font on white, at one pixel per point, and pixelating, which shows the same colours as blurring. The attacker averaged many Exports of the same text and knew the exact calculation. Each Export came from a separate Editor, with a new key. "Position" is where the right answer was in the attacker's sorted list, on average: 50% is chance, and 0% is always first.
 
 | Hidden text | Choices | 1 Export | 10 Exports | 100 Exports |
 | --- | --- | --- | --- | --- |
-| 8 characters, 13 points, in one cell | 500 | 49% | 48% | 38% |
-| 8 characters, 13 points, across two cells | 500 | 45% | 42% | 34% |
-| 8 characters, 26 points, across two cells | 500 | 48% | 26% | 6% |
-| 4 digits, 13 points | 1000 | 50% | 53% | 41% |
-| 1 digit, 40 points | 10 | 49% | 30% | 20% |
+| 8 characters, 13 points | 500 | 49% | 47% | 28% |
+| The same, across two cells | 500 | 44% | 44% | 30% |
+| The same, in a capture of only the text | 500 | 48% | 40% | 32% |
+| 8 characters, 26 points | 500 | 48% | 46% | 33% |
+| The same, in a capture of only the text | 500 | 42% | 25% | 6% |
+| 4 digits, 13 points | 1000 | 48% | 51% | 36% |
+| 1 digit, 40 points | 10 | 50% | 39% | 39% |
+| 1 bold digit, 60 points | 10 | 43% | 42% | 14% |
+
+There were 200, 100 and 30 attempts, so chance alone moves these numbers by about 2, 3 and 5 points, or a little more. From one Export, the attacker named the right password in 2 of 1000 attempts, which is what guessing gives. Some positions below 50% are a real advantage: they rule out a few unlikely choices.
 
 These are the attacks that were tried. They are not a proof that no other attack works.
 
 ## What it does not protect against
 
-- **The overall colour.** It is still visible, roughly. Whether a light is red or green, or a switch is on or off, can often be guessed: in the same experiment, a black block of three characters was told from an empty field in 39 of 40 attempts.
-- **Many Redactions of the same secret from separate Editors.** Each Editor has a new key, so averaging removes the randomness little by little. The table shows that this works, and faster for large text.
-- **Letters taller than about 200 points,** which can fill a whole cell of the largest usual size.
+- **The overall colour.** It is still visible, roughly. Whether a light is red or green, or a switch is on or off, can often be guessed: in the same experiment, a black block of three characters was told from an empty field in 190 of 200 attempts.
+- **Many Exports with different randomness.** Averaging removes the randomness little by little, as the table shows, and faster for large text in a small capture. The randomness is new in each Editor, and also when something below the Redaction changes, such as an arrow that moves. Strength changes the size of the cells, so it gives another measurement too.
+- **Text more than about 100 points tall,** because the cells stop growing at 256 points.
 - **What the user leaves visible:** a letter that sticks out, the length of the box, the same text elsewhere in the image.
-- **A crop beside it.** A cell's average includes the pixels of the cell that are outside the box, also those that a crop removes. They only change the average, but a crop alone shows nothing of them.
+- **A crop beside it.** A cell's average includes the pixels of the cell that are outside the box, also those that a crop removes. They change the average a little. A crop without a Redaction beside it shows nothing of them.
 - **What left Cropt earlier.** An After-Capture Action may have copied, saved or pinned the Capture before it was edited, and an earlier Export has no Redaction. Neither changes afterwards.
 - **Closing without an Export.** When the user discards the changes, the Thumbnail returns with its last Export or with the original Capture, and can give that away.
 
-A filled rectangle avoids the first four, except for what is left visible.
+A filled rectangle avoids the first three and the crop. The others apply to it too.
