@@ -18,6 +18,7 @@ final class MenuBarIcon: NSObject {
 
   private func makeMenu() -> NSMenu {
     let menu = NSMenu()
+    // Menu bar menus follow the menu bar, not the app, so they need their own light setting.
     menu.appearance = NSAppearance(named: .aqua)
     for item in controller.menuItems {
       let menuItem = NSMenuItem(
@@ -30,7 +31,11 @@ final class MenuBarIcon: NSObject {
   }
 
   @objc private func menuItemChosen(_ sender: NSMenuItem) {
-    guard let command = sender.representedObject as? AppCommand else { return }
+    guard let command = sender.representedObject as? AppCommand else {
+      // Stops debug builds only: `makeMenu` gives every item a command.
+      assertionFailure("Menu item without a command")
+      return
+    }
     controller.perform(command)
   }
 }

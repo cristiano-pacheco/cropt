@@ -20,6 +20,8 @@ Use `scripts/test.sh` instead of `swift test`. Without Xcode, `swift test` canno
 
 ## How the code is organised
 
+Swift Package Manager builds the project. `Package.swift` lists the targets and the compiler settings.
+
 - `Sources/CroptCore` decides what Cropt does. It never touches the screen, clipboard, disk or clock directly.
 - `Sources/Cropt` is the thin app. It gives CroptCore access to macOS and draws the windows.
 - `Sources/CroptProbe` holds [technical checks](docs/technical-checks.md) and is never shipped.
@@ -105,8 +107,10 @@ do {
 Start with `private`. Remove it when another file needs the code. Use `public` only for what the app uses from CroptCore, and explain every `public` declaration with a `///` comment:
 
 ```swift
-/// Ends the application.
-func quit()
+/// Decides what Cropt does.
+public final class AppController {
+  private let application: any ApplicationControlling  // Only this type can use it.
+}
 ```
 
 ### Pass dependencies in
@@ -150,7 +154,7 @@ func quitFromMenu() throws {
 
 ## Security and appearance
 
-- Screenshots can hold passwords. Never log image content, typed text, file names or window titles.
+- Captures can hold passwords. Never log image content, typed text, file names or window titles.
 - `scripts/verify-bundle.sh` lists the only entitlements Cropt may have. A network entitlement is never allowed.
 - Never commit signing keys. See [docs/signing.md](docs/signing.md).
 - Every window is light with dark text, even when macOS uses the dark theme.

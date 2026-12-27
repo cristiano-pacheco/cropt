@@ -21,7 +21,7 @@ esac
 default_identity="Cropt Signing"
 if [[ -n "${CROPT_SIGNING_IDENTITY:-}" ]]; then
   identity="$CROPT_SIGNING_IDENTITY"
-elif security find-identity -p codesigning | grep -qF "\"$default_identity\""; then
+elif grep -qF "\"$default_identity\"" <<<"$(security find-identity -p codesigning)"; then
   identity="$default_identity"
 else
   identity="-"
@@ -32,8 +32,10 @@ fi
 swift build --configuration release --arch arm64 --product "$product"
 binaries="$(swift build --configuration release --arch arm64 --show-bin-path)"
 
-app="dist/$product.app"
-rm -rf "$app"
+# Assemble apart, so a failed signature or check never leaves an app in dist/.
+staging="$(mktemp -d)"
+trap 'rm -rf "$staging"' EXIT
+app="$staging/$product.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binaries/$product" "$app/Contents/MacOS/$product"
 cp Support/Info.plist "$app/Contents/Info.plist"
@@ -48,3 +50,8 @@ fi
 codesign --force --options runtime --timestamp=none \
   --entitlements Support/Cropt.entitlements --sign "$identity" "$app"
 scripts/verify-bundle.sh "$app"
+
+mkdir -p dist
+rm -rf "dist/$product.app"
+mv "$app" "dist/$product.app"
+echo "ok: dist/$product.app"

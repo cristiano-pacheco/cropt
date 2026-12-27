@@ -13,7 +13,7 @@ enum HotKeyProbe {
     (id: UInt32(6), key: kVK_ANSI_6, name: "Option+Shift+6"),
   ]
 
-  static func run(waitingFor seconds: TimeInterval) -> Int32 {
+  static func run(waitingFor seconds: TimeInterval) -> ProbeResult {
     let application = NSApplication.shared
     application.setActivationPolicy(.accessory)
 
@@ -43,20 +43,20 @@ enum HotKeyProbe {
       report("register \(shortcut.name): \(status == noErr ? "ok" : "FAILED (\(status))")")
       allRegistered = allRegistered && status == noErr
     }
-    guard allRegistered else { return 1 }
+    guard allRegistered else { return .failed }
 
     report("ready: waiting \(Int(seconds)) seconds for a shortcut")
     Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { _ in
       report("fired: NOT OBSERVED")
-      exit(2)
+      exit(ProbeResult.notObserved.rawValue)
     }
     application.run()
-    return 1
+    return .failed
   }
 
   private static func fired(id: UInt32) {
     let name = shortcuts.first { $0.id == id }?.name ?? "unknown"
     report("fired \(name): PASSED")
-    exit(0)
+    exit(ProbeResult.passed.rawValue)
   }
 }

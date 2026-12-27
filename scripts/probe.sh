@@ -9,8 +9,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 mode="${1:-}"
-case "$mode" in
-  capture | hotkey) ;;
+option="${2:-}"
+case "$mode$option" in
+  capture | hotkey | capture--rebuild | hotkey--rebuild) ;;
   *)
     echo "usage: scripts/probe.sh capture|hotkey [--rebuild]" >&2
     exit 64
@@ -18,7 +19,7 @@ case "$mode" in
 esac
 
 app="$PWD/dist/CroptProbe.app"
-if [[ ! -d "$app" || "${2:-}" == "--rebuild" ]]; then
+if [[ ! -d "$app" || "$option" == "--rebuild" ]]; then
   scripts/bundle.sh CroptProbe
 fi
 

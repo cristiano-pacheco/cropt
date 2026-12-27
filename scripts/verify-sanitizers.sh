@@ -21,12 +21,12 @@ cat >"$fixture/Tests/BugTests/BugTests.swift" <<'SWIFT'
 import Dispatch
 import Testing
 
-final class Counter: @unchecked Sendable { var value = 0 }
+final class SharedValue: @unchecked Sendable { var value = 0 }
 
 @Test func thread() {
-  let counter = Counter()
-  DispatchQueue.concurrentPerform(iterations: 1000) { _ in counter.value += 1 }
-  #expect(counter.value > 0)
+  let shared = SharedValue()
+  DispatchQueue.concurrentPerform(iterations: 1000) { _ in shared.value += 1 }
+  #expect(shared.value > 0)
 }
 
 @Test func address() {

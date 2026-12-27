@@ -17,8 +17,8 @@ Only the owner of the Mac should do this. No script in this repository creates o
 3. Name: `Cropt Signing`. Identity Type: **Self Signed Root**. Certificate Type: **Code Signing**.
 4. Select **Let me override defaults** and set a long validity, such as 3650 days. The default is one year, and a replacement certificate is a new identity.
 5. Accept the other defaults and create it in the **login** keychain.
-6. Check that `security find-identity -p codesigning` lists `Cropt Signing`. It may say the certificate is not trusted. Signing does not need that trust, so do not change the trust settings.
-7. Run `scripts/bundle.sh`. When macOS asks whether `codesign` may use the key, choose **Always Allow**.
+6. Check that `security find-identity -p codesigning` lists `Cropt Signing`. It may say the certificate is not trusted. Signing is expected to work anyway, so do not change the trust settings.
+7. Run `scripts/bundle.sh`. When macOS asks whether `codesign` may use the key, choose **Always Allow**. If the script stops with a trust error, such as `CSSMERR_TP_NOT_TRUSTED`, use `CROPT_SIGNING_IDENTITY=- scripts/bundle.sh` for now and report it.
 
 To confirm it worked, run `codesign --display --requirements - dist/Cropt.app`. The output must name a certificate, not a `cdhash`, and must stay the same after a code change and a rebuild.
 
