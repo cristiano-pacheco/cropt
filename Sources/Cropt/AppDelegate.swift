@@ -72,6 +72,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     return false
   }
 
+  /// macOS calls this for every way to quit, also when the user logs out.
+  func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    guard controller.needsTimeToQuit else { return .terminateNow }
+    Task { sender.reply(toApplicationShouldTerminate: await controller.mayQuit()) }
+    return .terminateLater
+  }
+
   func applicationWillTerminate(_ notification: Notification) {
     controller.stop()
   }

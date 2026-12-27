@@ -157,6 +157,18 @@ struct EditorCropTests {
     #expect(largest.width == 89, "50 × 16 / 9 is 88.9")
   }
 
+  @Test("A fixed crop at an edge of the image can still grow from every side")
+  func fixedRatioGrowsAtTheEdge() async throws {
+    let editor = try await cropEditor()
+    editor.chooseCropRatio(.square)
+    drag(editor, from: CGPoint(x: 0, y: 10), to: CGPoint(x: 20, y: 30))
+    #expect(editor.content.crop == CGRect(x: 0, y: 10, width: 20, height: 20))
+
+    drag(editor, from: CGPoint(x: 10, y: 30), to: CGPoint(x: 10, y: 40))
+
+    #expect(editor.content.crop == CGRect(x: 0, y: 10, width: 30, height: 30))
+  }
+
   @Test("Trying one ratio after another does not make the crop smaller and smaller")
   func ratiosDoNotShrink() async throws {
     let editor = try await cropEditor()

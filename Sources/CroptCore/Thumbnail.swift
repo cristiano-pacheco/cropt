@@ -19,6 +19,12 @@ public struct Thumbnail: Identifiable, Sendable {
   /// Whether the user has saved this Capture.
   var isSaved = false
 
+  /// The largest preview, in pixels: sharp on a Retina display, which has 2 pixels per point.
+  static let previewLimit: CGSize = {
+    let size = QuickAccessLayout().thumbnailSize
+    return CGSize(width: size.width * 2, height: size.height * 2)
+  }()
+
   /// The buttons to show, in reading order.
   public var buttons: [ThumbnailButton] {
     [
