@@ -18,6 +18,9 @@ public protocol EditorPresenting: AnyObject {
   func show(_ editor: Editor, on display: Display)
   /// Brings the window of `editor` in front of every app, on the display where it is.
   func bringToFront(_ editor: Editor)
+  /// Brings every window forward, in the order they are in. Those the user minimised stay in the
+  /// Dock, where the user can find them.
+  func bringAllToFront()
   /// Closes the window of `editor` without asking anything.
   func close(_ editor: Editor)
 }
@@ -219,7 +222,7 @@ final class OpenEditors {
   }
 
   func bringAllToFront() {
-    editors.forEach(windows.bringToFront)
+    windows.bringAllToFront()
   }
 
   func isOpen(_ editor: Editor) -> Bool { isOpen(editor.id) }

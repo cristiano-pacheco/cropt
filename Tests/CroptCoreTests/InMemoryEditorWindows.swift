@@ -28,6 +28,10 @@ final class InMemoryEditorWindows: EditorPresenting {
     inFront.insert(editor.id)
   }
 
+  func bringAllToFront() {
+    inFront = Set(open.map(\.id))
+  }
+
   func close(_ editor: Editor) {
     open.removeAll { $0.id == editor.id }
     inFront.remove(editor.id)
