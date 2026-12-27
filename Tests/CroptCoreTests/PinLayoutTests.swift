@@ -34,12 +34,22 @@ struct PinLayoutTests {
     #expect(frames.allSatisfy { area.contains($0) })
   }
 
-  @Test("With no free place left, a Pin still appears inside the display")
+  @Test("A second Pin as large as the display does not hide the first one")
+  func largeCascade() {
+    let layout = PinLayout(sizeOnScreen: area.size, in: area)
+    let first = layout.firstFrame(avoiding: [])
+    let second = layout.firstFrame(avoiding: [first])
+
+    #expect(first == area)
+    #expect(second == CGRect(x: 1024, y: 76, width: 800, height: 600))
+  }
+
+  @Test("With no free place left, the top left corner of a Pin is still on the display")
   func full() {
     var frames: [CGRect] = []
     for _ in 0..<100 { frames.append(layout.firstFrame(avoiding: frames)) }
 
-    #expect(frames.allSatisfy { area.contains($0) })
+    #expect(frames.allSatisfy { area.contains(CGPoint(x: $0.minX, y: $0.maxY - 1)) })
   }
 
   // MARK: Resizing

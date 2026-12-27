@@ -4,25 +4,40 @@ import CroptCore
 /// Draws one Pin, with its buttons and its options. `PinPanel` moves and resizes it.
 @MainActor
 final class PinView: NSView {
-  /// The opacity to tick in the options. The window applies it.
-  var opacity = PinOpacity.full
+  /// How solid the image is. The buttons are always solid, so they stay legible.
+  var opacity = PinOpacity.full {
+    didSet { needsDisplay = true }
+  }
   /// Called whenever the Pin is drawn, with whether its window has a shadow.
   var shadowChanged: ((Bool) -> Void)?
 
-  private let image: CGImage
+  private static let buttonSize: CGFloat = 22
+  /// The buttons stay inside the edge that resizes the Pin.
+  private static let buttonInset: CGFloat = 10
+  /// On a smaller Pin the buttons would leave nothing to grab. It still has the menu.
+  private static let smallestWithButtons = CGSize(width: 90, height: 50)
+
+  /// Draws the image, behind the buttons.
+  private let picture = CALayer()
   private let settings: AppSettings
   private let perform: (PinAction) -> Void
   /// The buttons, visible while the pointer is over the Pin.
   private let controls = NSStackView()
+  private var isPointerInside = false
 
   init(
     pin: Pin, size: CGSize, settings: AppSettings, perform: @escaping (PinAction) -> Void
   ) {
-    image = pin.image
     self.settings = settings
     self.perform = perform
     super.init(frame: CGRect(origin: .zero, size: size))
     wantsLayer = true
+    picture.contents = pin.image
+    picture.contentsGravity = .resize
+    picture.masksToBounds = true
+    picture.borderColor = NSColor(white: 0.4, alpha: 1).cgColor
+    picture.zPosition = -1
+    layer?.addSublayer(picture)
     addControls()
     addTrackingArea(
       NSTrackingArea(
@@ -47,20 +62,22 @@ final class PinView: NSView {
 
   /// macOS calls this again when a setting read here changes, so open Pins follow the settings.
   override func updateLayer() {
-    guard let layer else { return }
-    layer.contents = image
-    layer.contentsGravity = .resize
-    layer.masksToBounds = true
-    layer.cornerRadius = min(settings[.pinCornerRadius], min(bounds.width, bounds.height) / 2)
-    layer.borderWidth = settings[.pinHasBorder] ? 1 : 0
-    layer.borderColor = NSColor(white: 0.4, alpha: 1).cgColor
+    CATransaction.begin()
+    // Otherwise the image would trail behind the window while it is resized.
+    CATransaction.setDisableActions(true)
+    picture.frame = bounds
+    picture.opacity = Float(opacity.fraction)
+    // A small Pin has less room for round corners.
+    picture.cornerRadius = min(settings[.pinCornerRadius], min(bounds.width, bounds.height) / 2)
+    picture.borderWidth = settings[.pinHasBorder] ? 1 : 0
+    CATransaction.commit()
     shadowChanged?(settings[.pinHasShadow])
   }
 
   override func setFrameSize(_ newSize: NSSize) {
     super.setFrameSize(newSize)
-    // A small Pin has less room for round corners.
     needsDisplay = true
+    updateControls()
   }
 
   // MARK: Buttons
@@ -75,10 +92,9 @@ final class PinView: NSView {
     controls.isHidden = true
     controls.translatesAutoresizingMaskIntoConstraints = false
     addSubview(controls)
-    // Inside the edge that resizes the Pin.
     NSLayoutConstraint.activate([
-      controls.topAnchor.constraint(equalTo: topAnchor, constant: 10),
-      controls.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
+      controls.topAnchor.constraint(equalTo: topAnchor, constant: Self.buttonInset),
+      controls.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.buttonInset),
     ])
   }
 
@@ -86,33 +102,35 @@ final class PinView: NSView {
     _ title: String, symbol: String, clicked: @escaping () -> Void
   ) -> NSButton {
     let button = RoundButton(title: title, target: nil, action: nil)
-    if let icon = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) {
-      button.image = icon
-      button.imagePosition = .imageOnly
-    }
+    button.showIcon(symbol)
     button.isBordered = false
-    button.contentTintColor = .black
     // A white disc keeps the icon legible over any image.
     button.wantsLayer = true
     button.layer?.backgroundColor = NSColor.white.cgColor
     button.layer?.borderColor = NSColor(white: 0.6, alpha: 1).cgColor
     button.layer?.borderWidth = 1
-    button.layer?.cornerRadius = 11
-    button.widthAnchor.constraint(equalToConstant: 22).isActive = true
-    button.heightAnchor.constraint(equalToConstant: 22).isActive = true
-    button.toolTip = title
-    button.setAccessibilityLabel(title)
+    button.layer?.cornerRadius = Self.buttonSize / 2
+    button.widthAnchor.constraint(equalToConstant: Self.buttonSize).isActive = true
+    button.heightAnchor.constraint(equalToConstant: Self.buttonSize).isActive = true
     button.clicked = clicked
     return button
   }
 
   override func mouseEntered(with event: NSEvent) {
-    // On a smaller Pin the buttons would leave nothing to grab. It still has the menu.
-    controls.isHidden = bounds.width < 90 || bounds.height < 50
+    isPointerInside = true
+    updateControls()
   }
 
   override func mouseExited(with event: NSEvent) {
-    controls.isHidden = true
+    isPointerInside = false
+    updateControls()
+  }
+
+  private func updateControls() {
+    let hasRoom =
+      bounds.width >= Self.smallestWithButtons.width
+      && bounds.height >= Self.smallestWithButtons.height
+    controls.isHidden = !isPointerInside || !hasRoom
   }
 
   // MARK: Options

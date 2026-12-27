@@ -52,7 +52,10 @@ final class PinWindows: PinPresenting {
     guard let main = NSScreen.main else { return }
     for panel in panels.values {
       let isVisible = NSScreen.screens.contains { $0.visibleFrame.intersects(panel.frame) }
-      if !isVisible { panel.moveToMiddle(of: main.visibleFrame) }
+      if !isVisible {
+        let others = panels.values.filter { $0 !== panel }.map(\.frame)
+        panel.move(into: main.visibleFrame, avoiding: others)
+      }
     }
   }
 }
@@ -102,13 +105,13 @@ private final class PinPanel: NSPanel {
   }
 
   func show(_ opacity: PinOpacity) {
-    alphaValue = opacity.fraction
     pinView.opacity = opacity
   }
 
-  func moveToMiddle(of area: CGRect) {
-    setFrame(
-      PinLayout(sizeOnScreen: sizeOnScreen, in: area).firstFrame(avoiding: []), display: true)
+  /// Moves to `area` like a new Pin, but keeps the size the user chose when it fits.
+  func move(into area: CGRect, avoiding others: [CGRect]) {
+    let layout = PinLayout(sizeOnScreen: frame.size, in: area)
+    setFrame(layout.firstFrame(avoiding: others), display: true)
   }
 
   // MARK: Moving and resizing

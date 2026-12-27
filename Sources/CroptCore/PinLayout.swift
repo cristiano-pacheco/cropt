@@ -42,13 +42,20 @@ public struct PinLayout: Equatable, Sendable {
       y: (area.midY - size.height / 2).rounded(.down),
       width: size.width, height: size.height)
 
+    let isFree = { (frame: CGRect) in !others.contains { isSamePlace($0, frame) } }
     // First down to the right, then up to the left, while there is room.
     for direction in [Self.step, -Self.step] {
       var frame = middle
       while area.contains(frame) {
-        if !others.contains(where: { isSamePlace($0, frame) }) { return frame }
+        if isFree(frame) { return frame }
         frame = frame.offsetBy(dx: direction, dy: -direction)
       }
+    }
+    // A Pin as large as the display has no room, so part of it goes over the edge.
+    var frame = middle
+    while area.contains(CGPoint(x: frame.minX, y: frame.maxY - 1)) {
+      if isFree(frame) { return frame }
+      frame = frame.offsetBy(dx: Self.step, dy: -Self.step)
     }
     return middle
   }
@@ -68,7 +75,8 @@ public struct PinLayout: Equatable, Sendable {
       width: offset.dx * handle.horizontal, height: offset.dy * handle.vertical)
     let sides = CGSize(
       width: start.width * abs(handle.horizontal), height: start.height * abs(handle.vertical))
-    // The point nearest to the pointer on the diagonal, where the proportions are right.
+    // The point nearest to the pointer on the diagonal, where the proportions are right. For
+    // example, a corner of a 200x100 Pin dragged by (100, 50) gives 0.5: half as large again.
     let change =
       (growth.width * sides.width + growth.height * sides.height)
       / (sides.width * sides.width + sides.height * sides.height)
@@ -94,8 +102,10 @@ public enum PinHandle: CaseIterable, Sendable {
   public init?(at point: CGPoint, in size: CGSize) {
     func side(_ position: CGFloat, _ length: CGFloat) -> CGFloat {
       // A tiny Pin keeps half of its length for moving.
-      let reach = min(Self.reach, length / 4)
-      return position < reach ? -1 : position > length - reach ? 1 : 0
+      let nearby = min(Self.reach, length / 4)
+      if position < nearby { return -1 }
+      if position > length - nearby { return 1 }
+      return 0
     }
     let horizontal = side(point.x, size.width)
     let vertical = side(point.y, size.height)

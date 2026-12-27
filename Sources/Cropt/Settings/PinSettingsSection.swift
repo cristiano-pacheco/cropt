@@ -1,8 +1,8 @@
 import CroptCore
 import SwiftUI
 
-/// How Pins look, in the Advanced tab.
-struct PinSettings: View {
+/// The part of the Advanced tab that decides how Pins look.
+struct PinSettingsSection: View {
   let settings: AppSettings
 
   var body: some View {
