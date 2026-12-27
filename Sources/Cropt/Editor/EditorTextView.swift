@@ -37,10 +37,10 @@ final class EditorTextView: NSTextView {
     layout.addTextContainer(container)
     storage.addLayoutManager(layout)
     super.init(frame: .zero, textContainer: container)
-    textContainerInset = .zero
     isHorizontallyResizable = false
     isVerticallyResizable = false
     drawsBackground = false
+    clipsToBounds = true  // The colour of a selected line would go on to the right.
     allowsUndo = true
     isRichText = false
     usesFontPanel = false
@@ -49,10 +49,6 @@ final class EditorTextView: NSTextView {
     isContinuousSpellCheckingEnabled = false
     inlinePredictionType = .no
     writingToolsBehavior = .none
-    // The letters are below this view, so the colour of the selection must let them through.
-    selectedTextAttributes = [
-      .backgroundColor: NSColor.selectedTextBackgroundColor.withAlphaComponent(0.5)
-    ]
     setAccessibilityLabel("Text on the image")
     setSelectedRange(NSRange(location: storage.length, length: 0))
   }
@@ -81,10 +77,11 @@ final class EditorTextView: NSTextView {
 
     // Measured in pixels of the image, so the letters are as wide here as in the image: macOS
     // spaces them differently at each size.
-    let size = CGSize(
-      width: field.box.width + field.lineHeight,  // Room for the insertion point.
-      height: field.box.height)
-    setFrameOrigin(origin)
+    // The room at both sides is for the insertion point, which is as wide as half a letter at most.
+    let room = field.lineHeight / 2
+    let size = CGSize(width: field.box.width + 2 * room, height: field.box.height)
+    textContainerInset = CGSize(width: room, height: 0)
+    setFrameOrigin(CGPoint(x: origin.x - room * scale, y: origin.y))
     setFrameSize(CGSize(width: size.width * scale, height: size.height * scale))
     setBoundsSize(size)
     needsDisplay = true
@@ -100,6 +97,7 @@ final class EditorTextView: NSTextView {
     let marked = unsafe layoutManager.glyphRange(
       forCharacterRange: markedRange(), actualCharacterRange: nil)
     let area = layoutManager.boundingRect(forGlyphRange: marked, in: textContainer)
+      .offsetBy(dx: textContainerOrigin.x, dy: textContainerOrigin.y)
     let width = area.height / 16
     insertionPointColor.setFill()
     CGRect(x: area.minX, y: area.maxY - width, width: area.width, height: width).fill()
@@ -163,4 +161,13 @@ final class EditorTextView: NSTextView {
 /// Knows where every letter is, and draws none.
 private final class LayoutWithoutLetters: NSLayoutManager {
   override func drawGlyphs(forGlyphRange glyphs: NSRange, at origin: CGPoint) {}
+
+  /// The letters are below the view, so the colour behind selected ones must let them through.
+  override func drawBackground(forGlyphRange glyphs: NSRange, at origin: CGPoint) {
+    guard let context = NSGraphicsContext.current?.cgContext else { return }
+    context.saveGState()
+    context.setAlpha(0.5)
+    super.drawBackground(forGlyphRange: glyphs, at: origin)
+    context.restoreGState()
+  }
 }
