@@ -34,6 +34,7 @@ final class OpenEditors {
   private let running: RunningWork
   private let messages: any MessagePresenting
   private let settings: AppSettings
+  private let kept: KeptImages
 
   private var editors: [Editor] = []
   private var nextNumber = 1
@@ -49,7 +50,8 @@ final class OpenEditors {
 
   init(
     windows: any EditorPresenting, copier: ExportCopier, saver: ExportSaver,
-    running: RunningWork, messages: any MessagePresenting, settings: AppSettings
+    running: RunningWork, messages: any MessagePresenting, settings: AppSettings,
+    kept: KeptImages
   ) {
     self.windows = windows
     self.copier = copier
@@ -57,6 +59,7 @@ final class OpenEditors {
     self.running = running
     self.messages = messages
     self.settings = settings
+    self.kept = kept
   }
 
   /// Opens an Editor for `capture` on `display`, and tells the user when it cannot. Returns whether
@@ -72,8 +75,8 @@ final class OpenEditors {
       return false
     }
     let editor = Editor(
-      id: Editor.ID(number: nextNumber), image: levels, info: capture.info,
-      thumbnail: thumbnail, tool: settings.editorStartingTool, style: settings.editorStartingStyle)
+      id: Editor.ID(number: nextNumber), image: levels, capture: capture, thumbnail: thumbnail,
+      tool: settings.editorStartingTool, style: settings.editorStartingStyle)
     nextNumber += 1
     editors.append(editor)
     windows.show(editor, on: display)
@@ -177,15 +180,19 @@ final class OpenEditors {
 
   var hasUnexportedChanges: Bool { editors.contains(where: \.hasUnexportedChanges) }
 
-  /// How many Captures are only in an Editor, without counting those `mayQuit` asks about.
-  var unkeptCaptures: Int {
-    editors.count { !$0.isKeptElsewhere && !$0.hasUnexportedChanges }
+  /// The Captures with changes that `mayQuit` asks about.
+  var changedCaptures: Set<CaptureInfo.ID> {
+    Set(editors.filter(\.hasUnexportedChanges).map(\.info.id))
   }
 
-  /// Remembers that the Capture of this Thumbnail left Cropt another way, such as by a copy that
-  /// started before its Editor opened.
-  func markAsKept(from thumbnail: Thumbnail.ID) {
-    editors.first { $0.thumbnail == thumbnail }?.markAsKept()
+  /// The Captures in an Editor that quitting would lose.
+  var unkeptCaptures: Set<CaptureInfo.ID> {
+    Set(editors.filter { !isKept($0) }.map(\.info.id))
+  }
+
+  /// Whether what `editor` shows is still somewhere after Cropt quits.
+  private func isKept(_ editor: Editor) -> Bool {
+    editor.imageID.map(kept.contains) ?? false
   }
 
   /// Whether the Capture of this Thumbnail is in an Editor.
@@ -218,7 +225,9 @@ final class OpenEditors {
   /// Asks the user when closing `editor` would lose something.
   private func mayClose(_ editor: Editor) async -> Bool {
     if editor.hasUnexportedChanges { return await messages.present(.unexportedChanges) }
-    if editor.wouldLoseCapture { return await messages.present(.onlyCopyInEditor) }
+    if editor.isLastChanceToExport, !isKept(editor) {
+      return await messages.present(.onlyCopyInEditor)
+    }
     return true
   }
 

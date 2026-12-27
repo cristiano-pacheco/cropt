@@ -12,6 +12,8 @@ public struct Pin: Identifiable, Sendable {
 
   /// Tells this Pin from the others.
   public let id: ID
+  /// The image it shows and the Capture that image is from.
+  let source: (image: Export.ID, capture: CaptureInfo.ID)
   /// The whole image, with all its pixels.
   public let image: CGImage
   /// How large the image was on screen, in points.
