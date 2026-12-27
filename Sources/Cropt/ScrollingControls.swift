@@ -69,7 +69,7 @@ final class ScrollingControls: ScrollingControlsPresenting {
 }
 
 /// A clear window above the others that never takes the keyboard, so the app in use stays in front.
-private final class FloatingPanel: NSPanel {
+final class FloatingPanel: NSPanel {
   init(frame: CGRect) {
     super.init(
       contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,

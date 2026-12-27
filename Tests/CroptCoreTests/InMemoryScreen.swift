@@ -14,7 +14,8 @@ final class InMemoryScreen: ScreenCapturing {
   var scrollingFailure: ScreenCaptureError?
   /// What each open window looks like.
   var windows: [ScreenWindow.ID: InMemoryWindow] = [:]
-  private let images: [Display.ID: CGImage]
+  /// What each display shows now.
+  var images: [Display.ID: CGImage]
 
   init(images: [Display.ID: CGImage] = [:]) {
     self.images = images

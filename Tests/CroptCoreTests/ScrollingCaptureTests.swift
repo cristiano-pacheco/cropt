@@ -429,8 +429,8 @@ struct ScrollingCaptureTests {
     let item = try #require(
       cropt.controller.menuItems.first { $0.title == "Capture Scrolling Content" })
     #expect(item.command == .captureScrolling)
-    #expect(item.shortcut.key == "6")
-    #expect(item.shortcut.modifiers == [.option, .shift])
+    #expect(item.shortcut?.key == "6")
+    #expect(item.shortcut?.modifiers == [.option, .shift])
     #expect(
       cropt.controller.globalShortcuts.contains {
         $0.command == .captureScrolling && $0.keys == item.shortcut
