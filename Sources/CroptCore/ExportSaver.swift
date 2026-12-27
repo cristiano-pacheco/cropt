@@ -5,16 +5,16 @@ import Foundation
 final class ExportSaver {
   private let folders: any SaveFolderAccessing
   private let settings: AppSettings
-  private let clock: any Timekeeping
+  private let names: ExportNames
   private let messages: any MessagePresenting
 
   init(
-    folders: any SaveFolderAccessing, settings: AppSettings, clock: any Timekeeping,
+    folders: any SaveFolderAccessing, settings: AppSettings, names: ExportNames,
     messages: any MessagePresenting
   ) {
     self.folders = folders
     self.settings = settings
-    self.clock = clock
+    self.names = names
     self.messages = messages
   }
 
@@ -56,24 +56,8 @@ final class ExportSaver {
     }
   }
 
-  /// The name the user's settings give `export`.
-  func fileName(for export: Export) -> FileName {
-    fileName(for: export.info.takenAt)
-  }
-
-  /// The name the user's settings give a Capture taken now.
-  var exampleFileName: FileName {
-    fileName(for: clock.now)
-  }
-
-  private func fileName(for date: Date) -> FileName {
-    FileName(
-      pattern: settings[.fileNamePattern], date: date, timeZone: clock.timeZone,
-      fileExtension: settings[.imageFormat].fileExtension)
-  }
-
   private func write(_ export: Export, in folder: SaveFolder) async throws(SaveFolderError) {
-    let fileName = fileName(for: export)
+    let fileName = names.fileName(for: export.info)
     guard let data = await export.dataInBackground(with: settings.exportOptions) else {
       throw .failed
     }

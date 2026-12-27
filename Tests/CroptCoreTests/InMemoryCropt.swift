@@ -18,6 +18,7 @@ struct InMemoryCropt {
   let selfTimer = InMemorySelfTimer()
   let shortcuts = InMemoryShortcuts()
   let keyboard = InMemoryKeyboard()
+  let namePrompt = InMemoryNamePrompt()
   let controller: AppController
 
   init(
@@ -36,7 +37,7 @@ struct InMemoryCropt {
       temporaryFiles: temporaryFiles ?? InMemoryTemporaryFiles(), saveFolders: saveFolders,
       settingsStore: settings ?? InMemorySettings(), settingsWindow: settingsWindow,
       editorWindows: editorWindows, clock: clock, messages: user, shortcutRegistrar: shortcuts,
-      keyboard: keyboard, tallestScrollingCapture: tallestScrollingCapture)
+      keyboard: keyboard, namePrompt: namePrompt, tallestScrollingCapture: tallestScrollingCapture)
   }
 
   /// Lets the user capture `rect` of `display`.

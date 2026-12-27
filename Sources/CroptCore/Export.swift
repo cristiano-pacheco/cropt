@@ -8,6 +8,8 @@ struct CaptureInfo: Sendable {
   let takenAt: Date
   /// How many pixels fit in one point on the display of the Capture: 2 on a Retina display.
   let pixelsPerPoint: CGFloat
+  /// What the user called it, or `nil` for the usual name.
+  var name: String?
 }
 
 /// The flat image that leaves the app by copy, save or drag.
