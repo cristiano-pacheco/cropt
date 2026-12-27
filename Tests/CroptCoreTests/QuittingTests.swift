@@ -7,13 +7,13 @@ import Testing
 @Suite("Quitting with Captures that are nowhere else")
 struct QuittingTests {
   private let folders = InMemorySaveFolders()
+  private let screen: InMemoryScreen
   private let cropt: InMemoryCropt
   private var controller: AppController { cropt.controller }
 
   init() throws {
-    cropt = InMemoryCropt(
-      screen: InMemoryScreen(images: [1: try KnownImage.make(width: 100, height: 50)]),
-      saveFolders: folders)
+    screen = InMemoryScreen(images: [1: try KnownImage.make(width: 100, height: 50)])
+    cropt = InMemoryCropt(screen: screen, saveFolders: folders)
   }
 
   private var newest: Thumbnail.ID {
@@ -191,6 +191,28 @@ struct QuittingTests {
     #expect(await quitting?.value == false)
   }
 
+  @Test("A save that starts during the question about an Editor is waited for")
+  func saveDuringTheQuestion() async throws {
+    await cropt.capture()
+    let other = try newest
+    await cropt.capture()
+    let editor = try await cropt.editNewestThumbnail()
+    editor.chooseCropRatio(.wide)
+    cropt.user.acceptsMessages = true
+    folders.whileWriting = { for _ in 0..<20 { await Task.yield() } }
+    var saving: Task<Void, Never>?
+    cropt.user.whileReading = {
+      saving = Task { await controller.perform(.save, on: other) }
+      for _ in 0..<5 { await Task.yield() }
+    }
+
+    #expect(await controller.mayQuit())
+
+    #expect(folders.files.count == 1)
+    #expect(cropt.user.messages.map(\.actionTitle) == ["Discard Changes"])
+    await saving?.value
+  }
+
   @Test("A copy still running when the user quits is waited for")
   func runningCopy() async throws {
     await cropt.capture()
@@ -320,6 +342,26 @@ struct QuittingTests {
 
     #expect(cropt.editorWindows.open.count == 1)
     #expect(cropt.user.messages.last?.actionTitle == "Discard Capture")
+  }
+
+  @Test("After discarding changes in the Editor, the original in a Pin or a copied file counts")
+  func originalOutsideTheEditor() async throws {
+    for action in [ThumbnailAction.pin, .copy] {
+      let cropt = InMemoryCropt(screen: screen)
+      cropt.controller.settings[.copyMode] = .file
+      cropt.user.acceptsMessages = true
+      await cropt.capture()
+      let id = try #require(cropt.quickAccess.thumbnails.first?.id)
+      await cropt.controller.perform(action, on: id)
+      let editor = try await cropt.editNewestThumbnail()
+      editor.chooseCropRatio(.wide)
+
+      #expect(await cropt.controller.mayQuit())
+
+      #expect(
+        cropt.user.messages.map(\.actionTitle) == ["Discard Changes", "Quit and Discard"],
+        "after \(action)")
+    }
   }
 
   // MARK: Scrolling Captures

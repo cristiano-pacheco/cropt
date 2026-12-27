@@ -203,6 +203,8 @@ final class QuickAccess {
 
   func fileForDragging(_ id: Thumbnail.ID) -> URL? {
     guard let thumbnail = thumbnailOnScreen(id) else { return nil }
+    // Closing now would delete the file before the other app has it.
+    closeWhenSafe.remove(id)
     return files.fileForDragging(thumbnail.export, from: .thumbnail(id))
   }
 

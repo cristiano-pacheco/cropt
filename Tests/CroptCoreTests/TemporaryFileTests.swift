@@ -164,6 +164,22 @@ struct TemporaryFileTests {
     #expect(disk.files.isEmpty)
   }
 
+  @Test("A drag cancels a Close that still waits, so the other app finds the file")
+  func dragAfterClose() async throws {
+    await cropt.capture()
+    let id = try #require(cropt.quickAccess.thumbnails.first?.id)
+    var file: URL?
+    cropt.saveFolders.whileWriting = {
+      await cropt.controller.perform(.close, on: id)
+      file = cropt.controller.fileForDragging(id)
+    }
+
+    await cropt.controller.perform(.save, on: id)
+
+    #expect(disk.files[try #require(file)] != nil)
+    #expect(cropt.quickAccess.thumbnails.count == 1)
+  }
+
   @Test("Quitting leaves only what was just dropped, and the next start deletes it")
   func quitAfterDrop() async throws {
     await cropt.capture()
