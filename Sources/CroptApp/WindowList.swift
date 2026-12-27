@@ -6,12 +6,8 @@ import CroptCore
 /// ScreenCaptureKit also lists windows, but it does not promise an order.
 @MainActor
 enum WindowList {
-  /// Finds windows as they are now.
-  static func makePicker() -> WindowPicker {
-    WindowPicker(windows: windows(), displays: NSScreen.screens.compactMap(PlacedDisplay.init))
-  }
-
-  private static func windows() -> [ScreenWindow] {
+  /// Gives the windows as they are now.
+  static func windows() -> [ScreenWindow] {
     let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
     let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[CFString: Any]]
     return (list ?? []).compactMap(ScreenWindow.init)

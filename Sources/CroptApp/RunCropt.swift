@@ -6,7 +6,7 @@ import AppKit
 @MainActor
 public func runCropt() {
   let application = NSApplication.shared
-  let delegate = AppDelegate(application: application)
+  let delegate = AppDelegate(application: application, system: .real(for: application))
   application.delegate = delegate
   // The application does not keep its delegate alive by itself.
   withExtendedLifetime(delegate) { application.run() }
