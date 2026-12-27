@@ -118,7 +118,8 @@ public final class AppController {
 A type receives what it needs through `init`. Do not create your own singletons (`static let shared`). This is what lets the tests use in-memory versions:
 
 ```swift
-let controller = AppController(application: InMemoryApplication())
+let clipboard = InMemoryClipboard()
+let controller = AppController(/* ... */ clipboard: clipboard /* ... */)
 ```
 
 ### Treat warnings as errors
@@ -140,15 +141,15 @@ Cropt uses only Apple frameworks. An exception needs the maintainer's approval.
 Tests use [Swift Testing](https://developer.apple.com/documentation/testing). Write the failing test first, then the code that makes it pass. Test what leaves the app, such as the exported image or the saved file, not internal state:
 
 ```swift
-@Test("The user can quit Cropt from the menu")
-func quitFromMenu() throws {
-  let application = InMemoryApplication()
-  let controller = AppController(application: application)
-  let quit = try #require(controller.menuItems.first { $0.title == "Quit Cropt" })
+@Test("Escape leaves the clipboard as it was")
+func cancel() async {
+  let before = Data("copied earlier".utf8)
+  let clipboard = InMemoryClipboard(png: before)
+  user.selection = nil  // The user presses Escape.
 
-  controller.perform(quit.command)
+  await makeController(screen: InMemoryScreen(), clipboard: clipboard).perform(.captureArea)
 
-  #expect(!application.isRunning)
+  #expect(clipboard.png == before)
 }
 ```
 

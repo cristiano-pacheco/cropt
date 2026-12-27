@@ -5,14 +5,17 @@ import Testing
 @Suite("Menu bar menu")
 struct AppMenuTests {
   @Test("The user can quit Cropt from the menu")
-  func quitFromMenu() throws {
+  func quitFromMenu() async throws {
+    let user = ScriptedUser()
     let application = InMemoryApplication()
-    let controller = AppController(application: application)
+    let controller = AppController(
+      application: application, screen: InMemoryScreen(), areaSelector: user,
+      clipboard: InMemoryClipboard(), messages: user)
 
     let quit = try #require(controller.menuItems.first { $0.title == "Quit Cropt" })
     #expect(application.isRunning)
 
-    controller.perform(quit.command)
+    await controller.perform(quit.command)
 
     #expect(!application.isRunning)
   }
