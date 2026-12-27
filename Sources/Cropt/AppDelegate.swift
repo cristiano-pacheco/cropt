@@ -82,7 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   func applicationShouldHandleReopen(
     _ application: NSApplication, hasVisibleWindows: Bool
   ) -> Bool {
-    perform(.openSettings)
+    perform(.openAgain)
     return false
   }
 

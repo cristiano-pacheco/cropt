@@ -20,8 +20,12 @@ public enum AppCommand: Equatable, Sendable {
   case captureWindowWithSelfTimer
   /// Let the user drag a rectangle and scroll what is under it, and capture all of it.
   case captureScrolling
+  /// Bring the window of an open Editor to the front.
+  case showEditor(Editor.ID)
   /// Open the settings window.
   case openSettings
+  /// What to do when the user opens Cropt while it is already running.
+  case openAgain
   /// End the application.
   case quit
 }
@@ -184,7 +188,7 @@ public final class AppController {
     CaptureStart.allCases.map { start in
       AppMenuItem(
         title: start.title, shortcut: shortcuts.menuShortcut(for: start), command: start.command)
-    } + [
+    } + editors.menuItems + [
       AppMenuItem(
         title: "Settings…", shortcut: Shortcut(key: ",", modifiers: [.command]),
         command: .openSettings),
@@ -206,7 +210,14 @@ public final class AppController {
       await captureWindow(withSelfTimer: true)
     case .captureScrolling:
       await captureScrolling()
+    case .showEditor(let id):
+      editors.bringToFront(id)
     case .openSettings:
+      settingsWindow.showSettings()
+    case .openAgain:
+      editors.bringAllToFront()
+      // Last, so the small settings window ends in front. With the menu bar icon hidden, there is no
+      // other way to it.
       settingsWindow.showSettings()
     case .quit:
       await quit()

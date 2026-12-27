@@ -64,6 +64,8 @@ final class SettingsWindow: SettingsPresenting {
     // Always light with dark text, whatever the system theme.
     window.appearance = NSAppearance(named: .aqua)
     window.isReleasedWhenClosed = false
+    // Only Cropt decides when this window opens.
+    window.isRestorable = false
     window.center()
     NotificationCenter.default.addObserver(
       self, selector: #selector(windowResized), name: NSWindow.didResizeNotification,

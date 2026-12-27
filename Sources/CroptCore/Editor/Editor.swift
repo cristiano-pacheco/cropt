@@ -16,6 +16,11 @@ public final class Editor: Identifiable {
 
   /// Tells this Editor from the others.
   public nonisolated let id: ID
+  /// The title of the window and its name in the menu. The size helps to tell Editors apart.
+  public var title: String {
+    let size = renderer.imageBounds.size
+    return "Editor \(id.number) (\(Int(size.width)) × \(Int(size.height)))"
+  }
   /// Draws the image.
   public let renderer: EditorRenderer
   /// The crop and the Annotations as they are now.

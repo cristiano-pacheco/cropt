@@ -67,7 +67,7 @@ struct MenuBarIconTests {
   func openAgain() async {
     let cropt = await hideIcon()
 
-    await cropt.controller.perform(.openSettings)  // What the app does when it is opened again.
+    await cropt.controller.perform(.openAgain)
 
     #expect(cropt.settingsWindow.isOpen)
   }
