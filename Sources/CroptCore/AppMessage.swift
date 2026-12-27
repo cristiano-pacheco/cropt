@@ -28,6 +28,28 @@ public struct AppMessage: Equatable, Sendable {
     text: "The image is not on the clipboard. Try again.",
     actionTitle: nil)
 
+  static func saveFolderUnavailable(_ folder: SaveFolder) -> AppMessage {
+    AppMessage(
+      title: "Cropt can no longer save in “\(folder.name)”",
+      text: """
+        The folder was deleted, or macOS no longer lets Cropt use it. The capture is not saved \
+        yet. Choose a folder to save it.
+        """,
+      actionTitle: "Choose Folder")
+  }
+
+  static let saveFolderRefused = AppMessage(
+    title: "Cropt cannot save in that folder",
+    text: "macOS did not let Cropt remember it. Choose another folder.",
+    actionTitle: "Choose Folder")
+
+  static let saveFailed = AppMessage(
+    title: "Cropt could not save the capture",
+    text: """
+      Your disk may be full. The capture is still in its Thumbnail. Free some space and save again.
+      """,
+    actionTitle: nil)
+
   static let dragFailed = AppMessage(
     title: "Cropt could not prepare the image for dragging",
     text: "Your disk may be full. Copy the image instead, or free some space and try again.",

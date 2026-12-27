@@ -4,8 +4,6 @@ import CroptCore
 /// How a Thumbnail reports what the user does with it.
 @MainActor
 struct ThumbnailHandlers {
-  /// The buttons to show, in reading order.
-  let buttons: [ThumbnailButton]
   /// Called when the user clicks a button.
   let perform: (ThumbnailAction, Thumbnail.ID) -> Void
   /// Gives the file to drag into another app, or `nil` when there is none.
@@ -21,6 +19,8 @@ final class ThumbnailView: NSView {
 
   private let id: Thumbnail.ID
   private let handlers: ThumbnailHandlers
+  private let buttonRow = NSStackView()
+  private var shownButtons: [ThumbnailButton] = []
 
   init(thumbnail: Thumbnail, size: CGSize, handlers: ThumbnailHandlers) {
     self.id = thumbnail.id
@@ -36,16 +36,24 @@ final class ThumbnailView: NSView {
       height: size.height - Self.buttonRowHeight - Self.padding)
     addSubview(preview)
 
-    let buttons = NSStackView(views: handlers.buttons.map(makeButton))
-    buttons.distribution = .fillEqually
-    buttons.spacing = Self.padding
-    addSubview(buttons)
+    buttonRow.translatesAutoresizingMaskIntoConstraints = false
+    buttonRow.distribution = .fillEqually
+    buttonRow.spacing = Self.padding
+    addSubview(buttonRow)
     NSLayoutConstraint.activate([
-      buttons.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.padding),
-      buttons.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.padding),
-      buttons.centerYAnchor.constraint(
+      buttonRow.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.padding),
+      buttonRow.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.padding),
+      buttonRow.centerYAnchor.constraint(
         equalTo: bottomAnchor, constant: -Self.buttonRowHeight / 2),
     ])
+    show(thumbnail.buttons)
+  }
+
+  /// Changes the buttons when they are not the ones on screen, for example after a save.
+  func show(_ buttons: [ThumbnailButton]) {
+    guard buttons != shownButtons else { return }
+    shownButtons = buttons
+    buttonRow.setViews(buttons.map(makeButton), in: .center)
   }
 
   @available(*, unavailable)
@@ -78,6 +86,10 @@ private final class ActionButton: NSButton {
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
   override func sendAction(_ action: Selector?, to target: Any?) -> Bool {
+    // The second click of a double click would save a second file.
+    if let event = NSApp.currentEvent, event.type == .leftMouseUp, event.clickCount > 1 {
+      return true
+    }
     clicked?()
     return true
   }
