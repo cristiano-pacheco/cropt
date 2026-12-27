@@ -27,6 +27,8 @@ It writes `dist/Cropt-<version>.dmg` and a `.sha256` file next to it. It mounts 
    git push origin v1.2.3
    ```
 
+Before the first release, remove the sentences in `README.md` and `SECURITY.md` that say there is none.
+
 The tag must match the version in `Info.plist`. For a test release, add a suffix such as `v1.2.3-beta.1`. GitHub then marks it as a prerelease.
 
 Releases must always use the same certificate, or users have to grant Screen Recording again. `scripts/import-signing-identity.sh` holds its public fingerprint and stops on any other certificate. The build log shows it in the line with `designated =>`.
@@ -83,7 +85,7 @@ Works by itself afterwards. Confirm each one:
 Turn on in **Settings**:
 
 - [ ] Secret scanning push protection, which blocks a push that contains a secret.
-- [ ] Private vulnerability reporting.
+- [ ] Private vulnerability reporting, in **Security and quality > Advanced Security**. [SECURITY.md](../SECURITY.md) sends people to its form, so turn it on right after the repository becomes public. Then check that the **Report a vulnerability** button shows, and that GitHub notifies you about new reports.
 - [ ] Approval before workflows run for pull requests from outside contributors.
 - [ ] A ruleset for `main` that blocks force pushes and requires the `check` job.
 - [ ] A ruleset for `v*` tags that stops anyone from moving or deleting them.
