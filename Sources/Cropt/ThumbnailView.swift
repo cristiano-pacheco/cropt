@@ -27,9 +27,11 @@ final class ThumbnailView: NSView {
     self.handlers = handlers
     super.init(frame: CGRect(origin: .zero, size: size))
 
-    let preview = DraggablePreview(of: thumbnail) {
-      handlers.fileForDragging(thumbnail.id)
-    }
+    // Never larger than it was on screen, so a small Capture is not enlarged.
+    let preview = DraggableImage(
+      NSImage(cgImage: thumbnail.preview, size: thumbnail.sizeOnScreen),
+      label: "Capture. Drag it into another app.",
+      fileForDragging: { handlers.fileForDragging(thumbnail.id) })
     preview.frame = CGRect(
       x: Self.padding, y: Self.buttonRowHeight,
       width: size.width - 2 * Self.padding,
@@ -103,25 +105,30 @@ final class ActionButton: NSButton {
   }
 }
 
-/// The preview image, which the user can drag into another app.
+/// An image that the user can drag into another app as a file.
 @MainActor
-private final class DraggablePreview: NSImageView, NSDraggingSource {
+final class DraggableImage: NSImageView, NSDraggingSource {
   private let fileForDragging: () -> URL?
+  /// Called when another app took the file.
+  private let fileWasDropped: () -> Void
   /// Where the pointer went down, until a drag starts or the pointer goes up.
   private var press: NSEvent?
 
-  init(of thumbnail: Thumbnail, fileForDragging: @escaping () -> URL?) {
+  init(
+    _ image: NSImage, label: String, fileForDragging: @escaping () -> URL?,
+    fileWasDropped: @escaping () -> Void = {}
+  ) {
     self.fileForDragging = fileForDragging
+    self.fileWasDropped = fileWasDropped
     super.init(frame: .zero)
-    // Never larger than it was on screen, so a small Capture is not enlarged.
-    image = NSImage(cgImage: thumbnail.preview, size: thumbnail.sizeOnScreen)
+    self.image = image
     imageScaling = .scaleProportionallyDown
-    setAccessibilityLabel("Capture. Drag it into another app.")
+    setAccessibilityLabel(label)
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) {
-    fatalError("DraggablePreview is only created in code")
+    fatalError("DraggableImage is only created in code")
   }
 
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -160,9 +167,15 @@ private final class DraggablePreview: NSImageView, NSDraggingSource {
   }
 
   func draggingSession(
+    _ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation
+  ) {
+    if operation != [] { fileWasDropped() }
+  }
+
+  func draggingSession(
     _ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext
   ) -> NSDragOperation {
-    // Only a copy: the file is Cropt's, and Cropt deletes it when the Thumbnail closes.
+    // Only a copy: the file is Cropt's, and Cropt deletes it when the window it came from closes.
     context == .outsideApplication ? .copy : []
   }
 }

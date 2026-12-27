@@ -116,13 +116,13 @@ struct QuickAccessTests {
 
   // MARK: Buttons
 
-  @Test("Each Thumbnail offers Copy, Save and Close")
+  @Test("Each Thumbnail offers Copy, Save, Edit and Close")
   func buttons() async throws {
     await cropt.capture()
 
     let thumbnail = try #require(cropt.quickAccess.thumbnails.first)
-    #expect(thumbnail.buttons.map(\.title) == ["Copy", "Save", "Close"])
-    #expect(thumbnail.buttons.map(\.action) == [.copy, .save, .close])
+    #expect(thumbnail.buttons.map(\.title) == ["Copy", "Save", "Edit", "Close"])
+    #expect(thumbnail.buttons.map(\.action) == [.copy, .save, .edit, .close])
   }
 
   @Test("Every button has its own icon, and a saved Thumbnail changes the one of Save")
@@ -134,7 +134,7 @@ struct QuickAccessTests {
     try await cropt.saveNewestThumbnail()
 
     let after = try #require(cropt.quickAccess.thumbnails.first).buttons.map(\.symbol)
-    #expect(zip(before, after).map { $0 != $1 } == [false, true, false])
+    #expect(zip(before, after).map { $0 != $1 } == [false, true, false, false])
   }
 
   @Test("Only the Thumbnail that was saved says so")
@@ -145,7 +145,7 @@ struct QuickAccessTests {
     try await cropt.saveNewestThumbnail()
 
     let titles = cropt.quickAccess.thumbnails.map { $0.buttons.map(\.title) }
-    #expect(titles == [["Copy", "Save", "Close"], ["Copy", "Saved", "Close"]])
+    #expect(titles == [["Copy", "Save", "Edit", "Close"], ["Copy", "Saved", "Edit", "Close"]])
   }
 
   @Test("A Thumbnail that could not be saved does not say it was")
@@ -155,6 +155,7 @@ struct QuickAccessTests {
 
     try await cropt.saveNewestThumbnail()
 
-    #expect(cropt.quickAccess.thumbnails.first?.buttons.map(\.title) == ["Copy", "Save", "Close"])
+    #expect(
+      cropt.quickAccess.thumbnails.first?.buttons.map(\.title) == ["Copy", "Save", "Edit", "Close"])
   }
 }
