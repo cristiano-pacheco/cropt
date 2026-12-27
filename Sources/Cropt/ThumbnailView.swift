@@ -74,6 +74,14 @@ final class ThumbnailView: NSView {
 
   private func makeButton(_ button: ThumbnailButton) -> NSButton {
     let view = ActionButton(title: button.title, target: nil, action: nil)
+    // Icons leave room for every action. Without its icon, the button shows its title.
+    if let icon = NSImage(systemSymbolName: button.symbol, accessibilityDescription: nil) {
+      view.image = icon
+      view.imagePosition = .imageOnly
+    }
+    view.contentTintColor = .black
+    view.toolTip = button.title
+    view.setAccessibilityLabel(button.title)
     view.clicked = { [id, handlers] in handlers.perform(button.action, id) }
     return view
   }
