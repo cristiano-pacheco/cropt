@@ -235,10 +235,10 @@ public final class AppController {
 
   private func captureWindow(withSelfTimer: Bool = false) async {
     await capture(windowSelector.selectWindow, withSelfTimer: withSelfTimer) { selection in
-      let image = try await screen.image(
+      let window = try await screen.image(
         of: selection.window, includesShadow: settings[.includesShadow])
-      guard let trimmed = await image.trimmed() else { throw ScreenCaptureError.failed }
-      return Capture(image: trimmed)
+      guard let trimmed = await window.image.trimmed() else { throw ScreenCaptureError.failed }
+      return Capture(image: trimmed, pixelsPerPoint: window.pixelsPerPoint)
     }
   }
 
@@ -301,7 +301,7 @@ public final class AppController {
       do {
         defer { whenDone() }
         guard let capture = try await take(selection) else { return nil }
-        thumbnail = try await makeThumbnail(of: capture, on: display)
+        thumbnail = try await makeThumbnail(of: capture)
       }
       if settings[.playsSounds] { sounds.playCaptureSound() }
       thumbnail.export.info.name = await names.askForName(of: thumbnail.export.info)
@@ -506,9 +506,9 @@ public final class AppController {
   }
 
   /// Prepares a Thumbnail without showing it.
-  private func makeThumbnail(of capture: Capture, on display: Display) async throws -> Thumbnail {
+  private func makeThumbnail(of capture: Capture) async throws -> Thumbnail {
     async let preview = capture.preview(fitting: Thumbnail.previewLimit)
-    let info = CaptureInfo(takenAt: clock.now, pixelsPerPoint: display.scale)
+    let info = CaptureInfo(takenAt: clock.now, pixelsPerPoint: capture.pixelsPerPoint)
     guard let export = await Export(of: capture.image, info: info), let preview = await preview
     else {
       throw ScreenCaptureError.failed
@@ -516,8 +516,8 @@ public final class AppController {
     let id = Thumbnail.ID(number: nextThumbnailNumber)
     nextThumbnailNumber += 1
     let sizeOnScreen = CGSize(
-      width: CGFloat(capture.image.width) / display.scale,
-      height: CGFloat(capture.image.height) / display.scale)
+      width: CGFloat(capture.image.width) / capture.pixelsPerPoint,
+      height: CGFloat(capture.image.height) / capture.pixelsPerPoint)
     return Thumbnail(id: id, preview: preview, sizeOnScreen: sizeOnScreen, export: export)
   }
 

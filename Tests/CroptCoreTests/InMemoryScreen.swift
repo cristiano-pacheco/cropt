@@ -38,10 +38,12 @@ final class InMemoryScreen: ScreenCapturing {
 
   func image(
     of window: ScreenWindow, includesShadow: Bool
-  ) async throws(ScreenCaptureError) -> CGImage {
+  ) async throws(ScreenCaptureError) -> WindowImage {
     if let failure { throw failure }
     guard let window = windows[window.id] else { throw .windowGone }
-    return includesShadow ? window.withShadow : window.withoutShadow
+    return WindowImage(
+      image: includesShadow ? window.withShadow : window.withoutShadow,
+      pixelsPerPoint: window.pixelsPerPoint)
   }
 
   func frames(of area: AreaSelection) -> AsyncThrowingStream<CGImage, any Error> {
@@ -63,4 +65,6 @@ final class InMemoryScreen: ScreenCapturing {
 struct InMemoryWindow {
   let withShadow: CGImage
   let withoutShadow: CGImage
+  /// The scale of the display the window is on now.
+  var pixelsPerPoint: CGFloat = 1
 }

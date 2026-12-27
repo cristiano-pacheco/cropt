@@ -6,7 +6,7 @@ import ImageIO
 struct CaptureInfo: Sendable {
   /// When the Capture was taken. Files are named after it.
   let takenAt: Date
-  /// How many pixels fit in one point on the display of the Capture: 2 on a Retina display.
+  /// How many pixels fit in one point: 2 for what a Retina display showed.
   let pixelsPerPoint: CGFloat
   /// What the user called it, or `nil` for the usual name.
   var name: String?

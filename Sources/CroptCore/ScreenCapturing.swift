@@ -10,6 +10,19 @@ public enum ScreenCaptureError: Error {
   case failed
 }
 
+/// An image of one window.
+public struct WindowImage: Sendable {
+  let image: CGImage
+  let pixelsPerPoint: CGFloat
+
+  /// `pixelsPerPoint` is the scale of the image itself. The window may have moved to another display
+  /// since the user chose it.
+  public init(image: CGImage, pixelsPerPoint: CGFloat) {
+    self.image = image
+    self.pixelsPerPoint = pixelsPerPoint
+  }
+}
+
 /// What Cropt needs from the screen.
 @MainActor
 public protocol ScreenCapturing: AnyObject {
@@ -34,7 +47,7 @@ public protocol ScreenCapturing: AnyObject {
   /// which CroptCore cuts off. Throws `windowGone` when the window is no longer on screen.
   func image(
     of window: ScreenWindow, includesShadow: Bool
-  ) async throws(ScreenCaptureError) -> CGImage
+  ) async throws(ScreenCaptureError) -> WindowImage
 
   /// Gives an image of `area` at full resolution, without Cropt's own windows, now and each time
   /// what it shows changes.

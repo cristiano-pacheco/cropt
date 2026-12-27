@@ -35,7 +35,7 @@ struct WindowCaptureTests {
   private func makeCropt() throws -> InMemoryCropt {
     screen.windows[7] = InMemoryWindow(
       withShadow: try KnownImage.make(alphas: Self.shadowed),
-      withoutShadow: try KnownImage.make(alphas: Self.plain))
+      withoutShadow: try KnownImage.make(alphas: Self.plain), pixelsPerPoint: 2)
     let cropt = InMemoryCropt(screen: screen, temporaryFiles: disk, saveFolders: folders)
     cropt.user.windowSelection = Self.selection
     return cropt
