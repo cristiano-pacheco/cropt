@@ -1,6 +1,7 @@
 /// What helps the user choose an area. All of it is off until the user turns it on.
 ///
-/// - Area Capture uses all three.
+/// - Area Capture uses all three. With a Self-Timer it never freezes the screen, because the
+///   Capture shows the screen at the end of the wait.
 /// - Scrolling Capture uses the crosshair and the magnifier while the user chooses the area. It
 ///   never freezes the screen, because the user then scrolls what is there now.
 /// - Window Capture uses none. The user picks a whole window, so there is no pixel to aim at, and a
