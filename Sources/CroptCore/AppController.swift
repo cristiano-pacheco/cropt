@@ -171,7 +171,7 @@ public final class AppController {
   }
 
   private func captureArea() async {
-    await capture(areaSelector.selectArea, on: \.display) { selection in
+    await capture(areaSelector.selectArea) { selection in
       let displayImage = try await screen.image(of: selection.display)
       guard let capture = Capture(of: selection, in: displayImage) else {
         throw ScreenCaptureError.failed
@@ -181,7 +181,7 @@ public final class AppController {
   }
 
   private func captureWindow() async {
-    await capture(windowSelector.selectWindow, on: \.display) { selection in
+    await capture(windowSelector.selectWindow) { selection in
       let image = try await screen.image(
         of: selection.window, includesShadow: settings[.includesShadow])
       guard let trimmed = await image.trimmed() else { throw ScreenCaptureError.failed }
@@ -194,16 +194,16 @@ public final class AppController {
       screen: screen, controls: scrollingControls, tallestImage: tallestScrollingCapture)
     // Closes only after the Thumbnail is there, because a tall image takes a moment.
     await capture(
-      areaSelector.selectArea, on: \.display, take: { try await session.capture($0) },
+      areaSelector.selectArea, take: { try await session.capture($0) },
       whenDone: { scrollingControls.close() })
   }
 
   /// Lets the user choose with `select`, and shows a Thumbnail of the Capture that `take` makes of
-  /// the choice, on the display that `display` finds in it. `take` returns `nil` when the user cancels.
+  /// the choice, on the display of the choice. `take` returns `nil` when the user cancels.
   /// `whenDone` runs once the Thumbnail is there or nothing was captured, before any message.
-  private func capture<Selection>(
-    _ select: () async -> Selection?, on display: KeyPath<Selection, Display>,
-    take: (Selection) async throws -> Capture?, whenDone: () -> Void = {}
+  private func capture<Selection: SelectionOnDisplay>(
+    _ select: () async -> Selection?, take: (Selection) async throws -> Capture?,
+    whenDone: () -> Void = {}
   ) async {
     // One at a time: a second shortcut press must not open another selection.
     guard !isCapturing else { return }
@@ -215,7 +215,7 @@ public final class AppController {
     do {
       defer { whenDone() }
       guard let capture = try await take(selection) else { return }
-      try await addThumbnail(of: capture, on: selection[keyPath: display])
+      try await addThumbnail(of: capture, on: selection.display)
     } catch ScreenCaptureError.permissionDenied {
       await askForPermission()
     } catch ScreenCaptureError.windowGone {

@@ -50,12 +50,14 @@ final class DisplayScreen: ScreenCapturing {
       let filter = SCContentFilter(desktopIndependentWindow: target)
       let configuration = SCStreamConfiguration()
       configuration.ignoreShadowsSingleWindow = !includesShadow
+      // Also captures the part of the window that is beyond the edge of the display.
+      configuration.ignoreGlobalClipSingleWindow = true
       // macOS shrinks what does not fit, and the shadow is drawn outside the window. The extra room
       // keeps every pixel of the window. CroptCore cuts off what stays empty.
       let margin = includesShadow ? Self.roomForShadow : 0
       let scale = CGFloat(filter.pointPixelScale)
-      configuration.width = Int(((filter.contentRect.width + 2 * margin) * scale).rounded())
-      configuration.height = Int(((filter.contentRect.height + 2 * margin) * scale).rounded())
+      configuration.width = Int(((target.frame.width + 2 * margin) * scale).rounded())
+      configuration.height = Int(((target.frame.height + 2 * margin) * scale).rounded())
       configuration.scalesToFit = false
       configuration.captureResolution = .best
       configuration.showsCursor = false
