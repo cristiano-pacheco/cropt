@@ -8,7 +8,7 @@ A macOS screenshot app: take a capture, act on it from a floating thumbnail, and
 
 **Capture**:
 The still image produced by one use of a **Capture Mode**, before any editing.
-_Avoid_: Screenshot, shot, print, recording
+_Avoid_: Screenshot, shot, print, recording. The one exception is the **Screenshots** tab of the settings, a name users know from other apps.
 
 **Capture Mode**:
 The way the user chooses what to capture: **Area Capture**, **Window Capture** or **Scrolling Capture**.
@@ -56,7 +56,7 @@ _Avoid_: Automation, hook
 
 **Editor**:
 The window where one **Capture** is cropped and annotated.
-_Avoid_: Annotate tool, canvas
+_Avoid_: Annotate tool, canvas. The one exception is the **Annotate** tab of the settings, which holds how an **Editor** starts.
 
 **Annotation**:
 An object placed over a **Capture** in the **Editor**, which can be changed until the **Editor** closes.

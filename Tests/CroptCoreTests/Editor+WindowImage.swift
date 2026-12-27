@@ -5,7 +5,7 @@ import Testing
 extension Editor {
   /// Draws what the Editor shows as its window does, at `zoom` screen pixels per image pixel.
   /// `part` is the visible part, in image pixels.
-  func screenshot(
+  func windowImage(
     zoom: CGFloat = 1, part: CGRect? = nil
   ) throws -> CGImage {
     let part = part ?? shownArea

@@ -9,8 +9,7 @@ final class DisplayScreen: ScreenCapturing {
   private static let permissionSettings = URL(
     string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
 
-  private static let log = Logger(
-    subsystem: "io.github.cristiano-pacheco.cropt", category: "FrozenScreen")
+  private static let log = Logger(category: "FrozenScreen")
 
   var hasPermission: Bool {
     CGPreflightScreenCaptureAccess()

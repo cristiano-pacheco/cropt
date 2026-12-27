@@ -28,6 +28,18 @@ Swift Package Manager builds the project. `Package.swift` lists the targets and 
 - `Sources/CroptProbe` holds [technical checks](docs/technical-checks.md) and is never shipped.
 - `Tests/CroptCoreTests` tests CroptCore through its public interface.
 
+Inside CroptCore, `AppController` is where everything the user does arrives. It takes the Captures itself and hands the rest on:
+
+| Type | What it looks after |
+| --- | --- |
+| `QuickAccess` | The Thumbnails, what the user does with them, and the After-Capture Actions |
+| `OpenEditors` | The open Editors, and how their images leave |
+| `PinBoard` | The Pins |
+| `RunningWork` | Every copy, save and After-Capture Action that has not ended. Closing and quitting wait for them here. |
+| `ExportCopier`, `ExportSaver`, `OutgoingFiles` | The clipboard, the user's folder, and the files for other apps |
+
+Run anything slow that may hold the only copy of an image through `RunningWork.run`. Otherwise quitting could lose it.
+
 `GLOSSARY.md` defines the project's words. Use them in names, messages and tests.
 
 When CroptCore needs something from macOS, it declares a `protocol`, a list of what it needs:
@@ -56,7 +68,7 @@ The app implements the protocol with real macOS calls, and the tests implement i
 
 It is kept across restarts by itself. A new tab is a new file and one line in `SettingsTabs.swift`.
 
-When something already on screen must follow the setting, do that in `AppController.applySettings`. [docs/settings.md](docs/settings.md) explains the defaults and the settings that need more than a control.
+When something already on screen must follow the setting, do that in `AppController.applySettings`. A view that draws from the settings, as `PinView.updateLayer` does, needs nothing more: reading a setting there makes macOS draw it again when the setting changes. [docs/settings.md](docs/settings.md) explains the defaults and the settings that need more than a control.
 
 ### Change how images leave
 
@@ -119,6 +131,8 @@ func finishCapture() async {
 }
 ```
 
+One case has to be slow on the main thread. When a drag starts, macOS wants the file before it goes on. So `fileForDragging` writes it there, and also makes the image if it is not ready. To keep that rare, `prepareForDragging` makes the image elsewhere as soon as the pointer comes near.
+
 Do not silence these errors with `@unchecked Sendable` or `nonisolated(unsafe)`.
 
 ### Use `struct` and `enum` by default
@@ -168,6 +182,8 @@ public final class AppController {
 }
 ```
 
+There is one exception. The tests see only what is `public`, because they do not use `@testable`. A few declarations of the Editor are `public` just for them: `finishTyping`, `change(_:)`, the setter of `EditorContent.annotations`, and the named choices of shapes and Redactions, such as `.filled`. Add another only when a test cannot do the same as the user does, and list it here.
+
 ### Pass dependencies in
 
 A type receives what it needs through `init`. Do not create your own singletons (`static let shared`). This is what lets the tests use in-memory versions:
@@ -185,7 +201,10 @@ Every warning stops the build. Fix the cause. Strict memory safety is on too, so
 let status = unsafe RegisterEventHotKey(/* ... */)
 ```
 
-Keep such code in one small file per API, and point it out in the review.
+Keep such code in one small file per API, and point it out in the review. Two cases differ:
+
+- Core Graphics: `CGContext.canvas` in `ImageDrawing.swift` makes every ordinary drawing area. Only `ScrollBitmap` and `RedactionBitmap` give it memory of their own, each for its own pixel layout.
+- The compiler also asks for `unsafe` to read a few old AppKit properties, such as `NSView.window`. That is fine where they are used.
 
 ### Add no third-party dependencies
 

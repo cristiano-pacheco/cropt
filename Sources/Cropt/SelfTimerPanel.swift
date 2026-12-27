@@ -22,7 +22,7 @@ final class SelfTimerPanel: SelfTimerPresenting {
   func open(on display: Display, secondsLeft: Int, cancel: @escaping () -> Void) {
     close()
     // When the display was just unplugged, the user can still cancel on another one.
-    let screen = NSScreen.screens.first { $0.displayID == display.id } ?? NSScreen.screens.first
+    let screen = NSScreen.showing(display)
     guard let visible = screen?.visibleFrame else { return }
 
     // Only while the user can see what Escape cancels, because the app in use does not get it.

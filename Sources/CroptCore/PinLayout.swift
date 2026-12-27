@@ -66,7 +66,18 @@ public struct PinLayout: Equatable, Sendable {
 
   /// Where a new Pin appears: in the middle, or beside the middle when another Pin is there.
   public func firstFrame(avoiding others: [CGRect]) -> CGRect {
-    let size = size(at: firstScale)
+    frame(of: size(at: firstScale), avoiding: others)
+  }
+
+  /// Where a Pin of `size` goes when its display was unplugged. It keeps its size when it fits.
+  public func firstFrame(keeping size: CGSize, avoiding others: [CGRect]) -> CGRect {
+    let scale = min(size.width / sizeOnScreen.width, largestScale)
+    var fitting = self.size(at: scale)
+    if isTall { fitting.height = min(fitting.height, size.height) }
+    return frame(of: fitting, avoiding: others)
+  }
+
+  private func frame(of size: CGSize, avoiding others: [CGRect]) -> CGRect {
     // Whole points keep the image sharp.
     let middle = CGRect(
       x: (area.midX - size.width / 2).rounded(.down),
@@ -148,6 +159,7 @@ public struct PinLayout: Equatable, Sendable {
 
 /// A part of a Pin's edge that resizes it.
 public enum PinHandle: CaseIterable, Sendable {
+  /// The four corners and the middle of the four edges, row by row.
   case topLeft, top, topRight, left, right, bottomLeft, bottom, bottomRight
 
   /// How close to an edge the pointer has to be, in points.

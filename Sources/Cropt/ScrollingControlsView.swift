@@ -79,14 +79,7 @@ final class ScrollingControlsView: NSView {
   }
 
   override func draw(_ dirtyRect: NSRect) {
-    let card = NSBezierPath(
-      roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: Self.cornerRadius,
-      yRadius: Self.cornerRadius)
-    NSColor.white.setFill()
-    card.fill()
-    // Keeps the edge visible over a white window.
-    NSColor(white: 0.75, alpha: 1).setStroke()
-    card.stroke()
+    drawCard(cornerRadius: Self.cornerRadius)
   }
 
   private func makeButton(_ title: String, choosing choice: ScrollingChoice) -> NSButton {

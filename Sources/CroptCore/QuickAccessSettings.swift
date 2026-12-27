@@ -19,6 +19,7 @@ extension AppSettings {
 
 /// A corner of a display.
 public enum ScreenCorner: String, CaseIterable, Codable, Sendable {
+  /// The four corners, row by row.
   case topLeft, topRight, bottomLeft, bottomRight
 
   /// The name the user reads.
@@ -37,6 +38,7 @@ public enum ScreenCorner: String, CaseIterable, Codable, Sendable {
 
 /// How large the Thumbnails are.
 public enum ThumbnailSize: String, CaseIterable, Codable, Sendable {
+  /// From the smallest to the largest.
   case small, medium, large
 
   /// The name the user reads.

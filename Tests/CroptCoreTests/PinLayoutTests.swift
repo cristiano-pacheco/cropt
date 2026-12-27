@@ -117,6 +117,21 @@ struct PinLayoutTests {
       pageLayout.firstFrame(avoiding: []) == CGRect(x: 1200, y: 100, width: 400, height: 600))
   }
 
+  @Test("On another display a Pin keeps its size, and gets smaller when it does not fit")
+  func otherDisplay() {
+    let photo = PinLayout(sizeOnScreen: CGSize(width: 500, height: 400), in: area)
+    let moved = { (layout: PinLayout, width: CGFloat, height: CGFloat) in
+      layout.firstFrame(keeping: CGSize(width: width, height: height), avoiding: []).size
+    }
+
+    #expect(moved(photo, 250, 200) == CGSize(width: 250, height: 200))
+    // The whole photo stays visible.
+    #expect(moved(photo, 1000, 800) == CGSize(width: 750, height: 600))
+    // A page goes on showing a part.
+    #expect(moved(pageLayout, 400, 500) == CGSize(width: 400, height: 500))
+    #expect(moved(pageLayout, 500, 900) == CGSize(width: 500, height: 600))
+  }
+
   @Test("A tall image that almost fits is shown whole")
   func almostFits() {
     let layout = PinLayout(sizeOnScreen: CGSize(width: 400, height: 640), in: area)
