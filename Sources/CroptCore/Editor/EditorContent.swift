@@ -20,6 +20,17 @@ public struct EditorContent: Equatable, Sendable {
     annotations.last { $0.contains(point, tolerance: tolerance) }
   }
 
+  /// The Annotation with this `id`, or `nil` when it is not there.
+  func annotation(_ id: AnnotationID?) -> (any Annotation)? {
+    annotations.first { $0.id == id }
+  }
+
+  /// Puts `annotation` in the place of the one with the same `id`.
+  mutating func replace(with annotation: any Annotation) {
+    guard let index = annotations.firstIndex(where: { $0.id == annotation.id }) else { return }
+    annotations[index] = annotation
+  }
+
   /// Whether both give the same Export. The crop's ratio alone changes no pixels.
   func looksSame(as other: EditorContent) -> Bool {
     crop == other.crop && hasSameAnnotations(as: other)

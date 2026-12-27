@@ -57,6 +57,19 @@ struct EditorOpeningTests {
     #expect(cropt.editorWindows.displays[editor.id] == 2)
   }
 
+  @Test(
+    "The Editor that opens after a Capture is on the display of the Capture",
+    arguments: [[.openEditor], [.showThumbnail, .openEditor]] as [Set<AfterCaptureAction>])
+  func openingDisplayAfterCapture(_ actions: Set<AfterCaptureAction>) async throws {
+    cropt.controller.settings[.afterCaptureActions] = actions
+    screen.images[2] = screen.images[1]
+
+    await cropt.capture(on: Display(id: 2, size: CGSize(width: 100, height: 50), scale: 1))
+
+    let editor = try #require(cropt.editorWindows.open.first)
+    #expect(cropt.editorWindows.displays[editor.id] == 2)
+  }
+
   @Test("The Thumbnail gives nothing away while its Capture is in the Editor")
   func hiddenThumbnail() async throws {
     await cropt.capture()

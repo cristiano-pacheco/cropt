@@ -66,7 +66,7 @@ final class OpenEditors {
       return false
     }
     let editor = Editor(
-      id: Editor.ID(number: nextNumber), image: levels, takenAt: capture.takenAt,
+      id: Editor.ID(number: nextNumber), image: levels, info: capture.info,
       thumbnail: thumbnail)
     nextNumber += 1
     editors.append(editor)
@@ -78,8 +78,10 @@ final class OpenEditors {
   func copy(from editor: Editor) async {
     let snapshot = editor.makeSnapshot()
     await run(.copy, of: snapshot, from: editor) { [copier] in
-      let export = await snapshot.exportInBackground()
-      guard await copier.copy(export?.export), let export else { return false }
+      // Drawn inside the copier, so a later copy from elsewhere cannot overtake this one.
+      let drawing = Task { await snapshot.exportInBackground() }
+      let isCopied = await copier.copy(from: .editor(editor.id)) { await drawing.value?.export }
+      guard isCopied, let export = await drawing.value else { return false }
       editor.didExport(export)
       return true
     }
@@ -130,13 +132,17 @@ final class OpenEditors {
     _ = await task.value
   }
 
-  /// Makes what `exportForDragging` needs, away from the main thread.
-  func prepareForDragging(from editor: Editor) async {
-    guard isOpen(editor), currentExport(of: editor) == nil,
+  /// Makes what `exportForDragging` needs, away from the main thread, with the file for `options`.
+  func prepareForDragging(from editor: Editor, with options: ExportOptions) async {
+    let current = currentExport(of: editor)
+    guard isOpen(editor), current?.export.isPrepared(for: options) != true,
       preparing.insert(editor.id).inserted
     else { return }
-    let export = await editor.makeSnapshot().exportInBackground()
-    preparing.remove(editor.id)
+    defer { preparing.remove(editor.id) }
+    let made =
+      if let current { current } else { await editor.makeSnapshot().exportInBackground() }
+    guard var export = made, let ready = await export.export.prepared(for: options) else { return }
+    export.export = ready
     if isOpen(editor) { prepared[editor.id] = export }
   }
 
@@ -188,8 +194,10 @@ final class OpenEditors {
     !running.isEmpty || editors.contains(where: \.hasUnexportedChanges)
   }
 
-  func isOpen(_ editor: Editor) -> Bool {
-    editors.contains { $0.id == editor.id }
+  func isOpen(_ editor: Editor) -> Bool { isOpen(editor.id) }
+
+  func isOpen(_ id: Editor.ID) -> Bool {
+    editors.contains { $0.id == id }
   }
 
   private func mayLoseChanges(of editor: Editor) async -> Bool {
