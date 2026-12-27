@@ -65,6 +65,24 @@ struct EditorStartTests {
     #expect(editor.style.color == .black)
   }
 
+  @Test("The pencil starts as the user chose, and the highlighter keeps its own style")
+  func marking() async throws {
+    let highlighter = try #require(EditorTool.all.first { $0.key == "h" })
+    let settings = InMemoryCropt(settings: store).controller.settings
+    settings.editorStartingTool = highlighter
+    settings[.editorColor] = .black
+    settings[.editorThickness] = 2
+
+    let editor = try await openEditor(in: InMemoryCropt(screen: screen, settings: store))
+
+    #expect(editor.tool == highlighter)
+    #expect(editor.style.color == AnnotationColor.palette.first { $0.name == "Yellow" }?.color)
+    #expect(editor.style.thickness == 28)
+    editor.chooseTool(withKey: "p")
+    #expect(editor.style.color == .black)
+    #expect(editor.style.thickness == 2)
+  }
+
   @Test("What the user changes in one Editor does not change how the next one starts")
   func oneEditorOnly() async throws {
     let cropt = InMemoryCropt(screen: screen)

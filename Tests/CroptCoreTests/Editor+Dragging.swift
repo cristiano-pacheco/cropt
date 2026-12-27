@@ -9,4 +9,11 @@ extension Editor {
     drag(to: end)
     release()
   }
+
+  /// Presses at the first point, goes through all the others and releases.
+  func drag(along points: [CGPoint]) {
+    guard let first = points.first, press(at: first, tolerance: 2) else { return }
+    for point in points.dropFirst() { drag(to: point) }
+    release()
+  }
 }

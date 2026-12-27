@@ -21,6 +21,8 @@ public protocol Annotation: Equatable, Sendable {
   var bounds: CGRect { get }
   /// Whether a click at `point` hits it. `tolerance` is how far a click may miss, in pixels.
   func contains(_ point: CGPoint, tolerance: CGFloat) -> Bool
+  /// Whether the user can see others through it. A click then takes what is beneath it first.
+  var isSeeThrough: Bool { get }
   /// Draws it. The Editor's window and the Export both use this, at any zoom.
   func draw(on canvas: AnnotationCanvas)
 
@@ -72,6 +74,8 @@ extension Annotation {
   public static var ownStyle: AnnotationStyle? { nil }
   /// Most kinds share the thickness too.
   public static var ownSize: CGFloat? { nil }
+  /// Most kinds cover what is beneath them.
+  public var isSeeThrough: Bool { false }
   /// Most kinds show all they draw in their frame.
   public var selectionFrame: CGRect? { bounds }
 }
