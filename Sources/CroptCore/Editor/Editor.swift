@@ -22,6 +22,8 @@ public final class Editor: Identifiable {
   public private(set) var content: EditorContent
   /// What a drag on the image does.
   public private(set) var tool = EditorTool.select
+  /// Set it while the user types into the image, so that letters do not choose tools.
+  public var isTyping = false
 
   /// When the Capture was taken. Files are named after it.
   let takenAt: Date
@@ -36,7 +38,12 @@ public final class Editor: Identifiable {
   private var nextExportNumber = 1
   private var history = EditHistory()
   /// The drag in progress, with the content before it.
-  private var running: (drag: any EditorDrag, before: EditorContent)?
+  private var running: (drag: any EditorDrag, before: EditorContent, selection: AnnotationID?)?
+  /// The Annotation the user chose. It is not part of `content`, so undo does not change it, and the
+  /// Annotation may be gone.
+  private var selection: AnnotationID?
+  /// The style of new Annotations.
+  private var styles = NewAnnotationStyles()
 
   init(id: ID, image: ImageLevels, takenAt: Date, thumbnail: Thumbnail.ID?) {
     self.id = id
@@ -54,18 +61,32 @@ public final class Editor: Identifiable {
     tool.showsWholeImage ? renderer.imageBounds : content.crop
   }
 
-  /// Changes the tool.
+  /// Changes the tool. Only the select tool keeps the selection.
   public func choose(_ tool: EditorTool) {
     cancelDrag()
     self.tool = tool
+    if tool != .select { selection = nil }
   }
 
-  /// Changes the tool to the one with this key. Returns whether there is one.
+  /// Leaves what the user is doing, one thing at a time: the drag, then the tool, then the
+  /// selection.
+  public func stepBack() {
+    if running != nil {
+      cancelDrag()
+    } else if tool != .select {
+      choose(.select)
+    } else {
+      selection = nil
+    }
+  }
+
+  /// Changes the tool to the one with this key. Returns whether it did: there may be no such tool,
+  /// or the user may be typing.
   @discardableResult
   public func chooseTool(withKey key: String) -> Bool {
-    guard let tool = EditorTool.all.first(where: { String($0.key) == key.lowercased() }) else {
-      return false
-    }
+    guard !isTyping,
+      let tool = EditorTool.all.first(where: { String($0.key) == key.lowercased() })
+    else { return false }
     choose(tool)
     return true
   }
@@ -73,6 +94,49 @@ public final class Editor: Identifiable {
   /// What the crop tool would take hold of at `point`.
   public func cropPart(at point: CGPoint, tolerance: CGFloat) -> CropPart {
     CropPart(at: point, of: content.crop, tolerance: tolerance)
+  }
+
+  // MARK: The selection
+
+  /// The Annotation the user chose, or `nil`.
+  public var selectedAnnotation: (any Annotation)? { content.annotation(selection) }
+
+  /// What the pointer would take hold of at `point`, or `nil` when it is no Annotation.
+  public func annotationPart(at point: CGPoint, tolerance: CGFloat) -> AnnotationPart? {
+    if let handle = selectedAnnotation?.handle(at: point, tolerance: tolerance) {
+      return .handle(handle.kind)
+    }
+    guard tool == .select, content.annotation(at: point, tolerance: tolerance) != nil else {
+      return nil
+    }
+    return .body
+  }
+
+  /// Deletes the selected Annotation.
+  public func deleteSelection() {
+    change { [selection] in $0.annotations.removeAll { $0.id == selection } }
+  }
+
+  // MARK: Style
+
+  /// What the user can change about the selected Annotation, or else about the next one.
+  public var styleControls: StyleControls { styledKind?.controls ?? .none }
+
+  /// The style of the selected Annotation, or else of the next one.
+  public var style: AnnotationStyle { selectedAnnotation?.style ?? styles[tool.kind] }
+
+  /// Changes the style of the selected Annotation, as one step to undo, and of the next ones.
+  public func restyle(_ body: (inout AnnotationStyle) -> Void) {
+    cancelDrag()
+    guard let kind = styledKind else { return }
+    body(&styles[kind])
+    guard var annotation = selectedAnnotation else { return }
+    body(&annotation.style)
+    change { $0.replace(with: annotation) }
+  }
+
+  private var styledKind: (any Annotation.Type)? {
+    selectedAnnotation.map { type(of: $0) } ?? tool.kind
   }
 
   // MARK: The pointer
@@ -84,16 +148,20 @@ public final class Editor: Identifiable {
   public func press(at point: CGPoint, tolerance: CGFloat) -> Bool {
     cancelDrag()
     let press = EditorPress(
-      content: content, point: point, tolerance: tolerance, imageSize: renderer.imageBounds.size)
-    guard let drag = tool.makeDrag(press) else { return false }
-    running = (drag, content)
+      content: content, point: point, tolerance: tolerance, imageSize: renderer.imageBounds.size,
+      selected: selectedAnnotation, style: styles[tool.kind])
+    guard let drag = tool.makeDrag(press) else {
+      selection = nil
+      return false
+    }
+    running = (drag, content, selection)
+    selection = drag.annotation
     return true
   }
 
   /// Follows the pointer to `point`.
   public func drag(to point: CGPoint) {
-    guard let running else { return }
-    let new = running.drag.content(at: point)
+    guard let new = running?.drag.content(at: point) else { return }
     if new != content { content = new }
   }
 
@@ -109,6 +177,7 @@ public final class Editor: Identifiable {
     guard let running else { return }
     self.running = nil
     content = running.before
+    selection = running.selection
   }
 
   // MARK: Changes

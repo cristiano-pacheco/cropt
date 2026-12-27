@@ -23,6 +23,52 @@ public protocol Annotation: Equatable, Sendable {
   func contains(_ point: CGPoint, tolerance: CGFloat) -> Bool
   /// Draws it. The Editor's window and the Export both use this, at any zoom.
   func draw(on canvas: AnnotationCanvas)
+
+  /// What the toolbar offers for this kind.
+  static var controls: StyleControls { get }
+  /// The style of a new one, for a kind that does not share the style of the shapes. A highlighter
+  /// is yellow even when arrows are red. `nil` shares it.
+  static var ownStyle: AnnotationStyle? { get }
+  /// How it looks. The toolbar changes only what `controls` offers.
+  var style: AnnotationStyle { get set }
+
+  /// Moves it as a whole. `distance` is in whole pixels.
+  mutating func move(by distance: CGVector)
+  /// Where the user can resize it.
+  var handles: [AnnotationHandle] { get }
+  /// Resizes it so that the handle of this kind is at `point`.
+  mutating func resize(with handle: AnnotationHandle.Kind, to point: CGPoint)
+  /// The frame to show around it while it is selected, or `nil` when its handles are enough.
+  var selectionFrame: CGRect? { get }
+}
+
+/// A place from which the user can resize an Annotation.
+public struct AnnotationHandle: Equatable, Sendable {
+  /// Tells the handles of one Annotation apart.
+  public enum Kind: Equatable, Sendable {
+    /// A corner or an edge of a box.
+    case box(BoxHandle)
+    /// One of the points that make the Annotation, such as the end of a line.
+    case point(Int)
+  }
+
+  /// Which one it is.
+  public let kind: Kind
+  /// Where it is, in pixels of the original image.
+  public let position: CGPoint
+
+  /// Describes a handle.
+  public init(_ kind: Kind, at position: CGPoint) {
+    self.kind = kind
+    self.position = position
+  }
+}
+
+extension Annotation {
+  /// Most kinds share one style.
+  public static var ownStyle: AnnotationStyle? { nil }
+  /// Most kinds show all they draw in their frame.
+  public var selectionFrame: CGRect? { bounds }
 }
 
 extension Annotation {

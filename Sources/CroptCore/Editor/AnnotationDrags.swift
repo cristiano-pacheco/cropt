@@ -1,0 +1,135 @@
+import CoreGraphics
+
+/// What the pointer can take hold of on an Annotation.
+public enum AnnotationPart: Equatable, Sendable {
+  /// A place to resize it from.
+  case handle(AnnotationHandle.Kind)
+  /// The Annotation itself, which moves as a whole.
+  case body
+}
+
+/// An Annotation that one drag draws, from one corner or end to the other.
+protocol DrawnByDragging: Annotation {
+  /// The handle that follows the pointer while the user draws.
+  static var drawingHandle: AnnotationHandle.Kind { get }
+  /// Starts a new one where the user pressed.
+  init(at point: CGPoint, style: AnnotationStyle)
+}
+
+/// Draws a new Annotation.
+struct DrawingDrag<Kind: DrawnByDragging>: EditorDrag {
+  private let press: EditorPress
+  private let new: Kind
+  private var start: DragStart
+
+  init(_ press: EditorPress) {
+    self.press = press
+    new = Kind(at: press.point, style: press.style)
+    // A click with a shaky hand must not draw anything.
+    start = DragStart(tolerance: press.tolerance)
+  }
+
+  var annotation: AnnotationID? { new.id }
+
+  mutating func content(at point: CGPoint) -> EditorContent {
+    var content = press.content
+    guard start.isDrag(over: press.distance(to: point)) else { return content }
+    var annotation = new
+    // Stops at the edge of what the user sees, so every handle stays within reach.
+    let area = content.crop
+    annotation.resize(
+      with: Kind.drawingHandle,
+      to: CGPoint(
+        x: min(max(point.x, area.minX), area.maxX), y: min(max(point.y, area.minY), area.maxY)))
+    content.annotations.append(annotation)
+    return content
+  }
+}
+
+/// Moves or resizes an Annotation that is already there.
+struct SelectionDrag: EditorDrag {
+  private let press: EditorPress
+  private let original: any Annotation
+  private let handle: AnnotationHandle?
+  private var start: DragStart
+
+  /// Takes hold of the topmost Annotation under the pointer, or of a handle of the selected one.
+  /// Returns `nil` when there is neither.
+  init?(_ press: EditorPress) {
+    if let drag = SelectionDrag(handleAt: press) {
+      self = drag
+      return
+    }
+    guard let hit = press.content.annotation(at: press.point, tolerance: press.tolerance) else {
+      return nil
+    }
+    self.init(press, original: hit, handle: nil)
+  }
+
+  /// Takes hold only of a handle of the selected Annotation.
+  init?(handleAt press: EditorPress) {
+    guard let selected = press.selected,
+      let handle = selected.handle(at: press.point, tolerance: press.tolerance)
+    else { return nil }
+    self.init(press, original: selected, handle: handle)
+  }
+
+  private init(_ press: EditorPress, original: any Annotation, handle: AnnotationHandle?) {
+    self.press = press
+    self.original = original
+    self.handle = handle
+    // Smaller than for drawing: small corrections are common, but a click must not move anything.
+    start = DragStart(tolerance: press.tolerance / 3)
+  }
+
+  var annotation: AnnotationID? { original.id }
+
+  mutating func content(at point: CGPoint) -> EditorContent {
+    var content = press.content
+    let distance = press.distance(to: point)
+    guard start.isDrag(over: distance) else { return content }
+    var annotation = original
+    if let handle {
+      // Follows the distance, not the pointer itself, so the edge does not jump at the start.
+      annotation.resize(
+        with: handle.kind,
+        to: CGPoint(x: handle.position.x + distance.dx, y: handle.position.y + distance.dy))
+    } else {
+      annotation.move(by: CGVector(dx: distance.dx.rounded(), dy: distance.dy.rounded()))
+    }
+    content.replace(with: annotation)
+    return content
+  }
+}
+
+/// Tells a drag from a click. Once the pointer has gone far enough, it may also come back.
+private struct DragStart {
+  let tolerance: CGFloat
+  private var hasStarted = false
+
+  init(tolerance: CGFloat) {
+    self.tolerance = tolerance
+  }
+
+  mutating func isDrag(over distance: CGVector) -> Bool {
+    if hypot(distance.dx, distance.dy) > tolerance { hasStarted = true }
+    return hasStarted
+  }
+}
+
+extension Annotation {
+  /// The handle at `point`, or `nil`. In the middle of a small Annotation there is none, although
+  /// its handles are near, so that the user can still move it.
+  func handle(at point: CGPoint, tolerance: CGFloat) -> AnnotationHandle? {
+    func distance(to other: CGPoint) -> CGFloat { hypot(point.x - other.x, point.y - other.y) }
+    let handles = handles
+    guard let nearest = handles.min(by: { distance(to: $0.position) < distance(to: $1.position) })
+    else { return nil }
+    let count = CGFloat(handles.count)
+    let middle = CGPoint(
+      x: handles.reduce(0) { $0 + $1.position.x } / count,
+      y: handles.reduce(0) { $0 + $1.position.y } / count)
+    let gap = distance(to: nearest.position)
+    return gap <= tolerance && gap < distance(to: middle) ? nearest : nil
+  }
+}

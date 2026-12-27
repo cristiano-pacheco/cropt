@@ -2,9 +2,14 @@ import AppKit
 import CroptCore
 import SwiftUI
 
-/// The row above the image: tools on the left, and what to do with the result on the right.
+/// The two rows above the image. The first has the tools and what to do with the result. The second
+/// has what can be changed about the tool or the selected Annotation, and the zoom.
+///
+/// The second row is always there, so the image does not jump when the user chooses another tool.
 struct EditorToolbar: View {
-  static let height: CGFloat = 48
+  private static let toolRowHeight: CGFloat = 46
+  private static let optionRowHeight: CGFloat = 38
+  static let height = toolRowHeight + optionRowHeight
 
   let editor: Editor
   let view: EditorViewState
@@ -12,49 +17,50 @@ struct EditorToolbar: View {
   let zoom: (ZoomChange) -> Void
 
   var body: some View {
-    HStack(spacing: 14) {
-      HStack(spacing: 4) {
-        ForEach(EditorTool.all) { tool in
-          ToolButton(tool: tool, isChosen: editor.tool == tool) { editor.choose(tool) }
+    VStack(spacing: 0) {
+      HStack(spacing: 14) {
+        tools
+        Spacer(minLength: 0)
+        HStack(spacing: 4) {
+          IconButton("Undo (⌘Z)", symbol: "arrow.uturn.backward") { editor.undo() }
+            .disabled(!editor.canUndo)
+          IconButton("Redo (⇧⌘Z)", symbol: "arrow.uturn.forward") { editor.redo() }
+            .disabled(!editor.canRedo)
         }
+        exportControls
       }
-      if editor.tool == .crop { cropOptions }
-      Spacer(minLength: 0)
-      HStack(spacing: 4) {
-        IconButton("Undo (⌘Z)", symbol: "arrow.uturn.backward") { editor.undo() }
-          .disabled(!editor.canUndo)
-        IconButton("Redo (⇧⌘Z)", symbol: "arrow.uturn.forward") { editor.redo() }
-          .disabled(!editor.canRedo)
+      .frame(height: Self.toolRowHeight)
+      Rectangle().fill(Color(white: 0.9)).frame(height: 1)
+      HStack(spacing: 14) {
+        if editor.tool == .crop {
+          CropOptions(editor: editor)
+        } else {
+          StyleOptions(editor: editor)
+        }
+        Spacer(minLength: 0)
+        zoomControls
       }
-      zoomControls
-      exportControls
+      .frame(height: Self.optionRowHeight - 1)
     }
     .padding(.horizontal, 12)
-    .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: Self.height)
+    .frame(maxWidth: .infinity)
     .foregroundStyle(.black)
     .background(.white)
     .overlay(alignment: .bottom) { Rectangle().fill(Color(white: 0.8)).frame(height: 1) }
   }
 
-  private var cropOptions: some View {
-    HStack(spacing: 8) {
-      Picker(
-        "Proportions",
-        selection: Binding(
-          get: { editor.content.cropRatio }, set: { editor.chooseCropRatio($0) })
-      ) {
-        ForEach(CropRatio.allCases) { Text($0.title).tag($0) }
+  /// Every tool, with a line between the groups.
+  private var tools: some View {
+    HStack(spacing: 2) {
+      ForEach(EditorTool.groups, id: \.first?.id) { group in
+        if group != EditorTool.groups.first { ToolbarSeparator() }
+        ForEach(group) { tool in
+          IconButton(
+            "\(tool.title) (\(tool.key.uppercased()))", symbol: tool.symbol,
+            isChosen: editor.tool == tool
+          ) { editor.choose(tool) }
+        }
       }
-      .labelsHidden()
-      .fixedSize()
-      .help("Proportions of the crop")
-      Text(verbatim: "\(Int(editor.content.crop.width)) × \(Int(editor.content.crop.height))")
-        .monospacedDigit()
-        .fixedSize()
-        .accessibilityLabel("Size of the crop in pixels")
-      Button("Reset") { editor.resetCrop() }
-        .help("Show the whole image again")
-        .disabled(editor.content.crop == editor.renderer.imageBounds)
     }
   }
 
@@ -88,48 +94,6 @@ struct EditorToolbar: View {
         .help("Save the image (⌘S)")
     }
     .fixedSize()
-  }
-}
-
-/// Chooses a tool, and shows whether it is the one in use.
-private struct ToolButton: View {
-  let tool: EditorTool
-  let isChosen: Bool
-  let choose: () -> Void
-
-  var body: some View {
-    IconButton("\(tool.title) (\(tool.key.uppercased()))", symbol: tool.symbol, action: choose)
-      .background(
-        isChosen ? Color(white: 0.85) : .clear, in: RoundedRectangle(cornerRadius: 6)
-      )
-      .accessibilityAddTraits(isChosen ? .isSelected : [])
-  }
-}
-
-/// A button with only an icon. `title` is its tooltip, and VoiceOver says it.
-private struct IconButton: View {
-  @Environment(\.isEnabled) private var isEnabled
-  private let title: String
-  private let symbol: String
-  private let action: () -> Void
-
-  init(_ title: String, symbol: String, action: @escaping () -> Void) {
-    self.title = title
-    self.symbol = symbol
-    self.action = action
-  }
-
-  var body: some View {
-    Button(action: action) {
-      Image(systemName: symbol)
-        .font(.system(size: 15))
-        .foregroundStyle(isEnabled ? .black : Color(white: 0.7))
-        .frame(width: 30, height: 28)
-        .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .help(title)
-    .accessibilityLabel(title)
   }
 }
 
