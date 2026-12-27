@@ -22,9 +22,11 @@ public struct Thumbnail: Identifiable, Sendable {
   /// The buttons to show, in reading order.
   public var buttons: [ThumbnailButton] {
     [
-      ThumbnailButton(title: "Copy", action: .copy),
-      ThumbnailButton(title: isSaved ? "Saved" : "Save", action: .save),
-      ThumbnailButton(title: "Close", action: .close),
+      ThumbnailButton(title: "Copy", symbol: "doc.on.doc", action: .copy),
+      isSaved
+        ? ThumbnailButton(title: "Saved", symbol: "checkmark.circle.fill", action: .save)
+        : ThumbnailButton(title: "Save", symbol: "square.and.arrow.down", action: .save),
+      ThumbnailButton(title: "Close", symbol: "xmark", action: .close),
     ]
   }
 }
@@ -41,8 +43,10 @@ public enum ThumbnailAction: Equatable, Sendable {
 
 /// One button of a Thumbnail.
 public struct ThumbnailButton: Equatable, Sendable {
-  /// The text the user reads.
+  /// What the button does, in one word. The user reads it in the tooltip, and VoiceOver says it.
   public let title: String
+  /// The name of the SF Symbol drawn on the button.
+  public let symbol: String
   /// What happens when the user clicks the button.
   public let action: ThumbnailAction
 }
