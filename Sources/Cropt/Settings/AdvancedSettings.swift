@@ -18,7 +18,7 @@ struct AdvancedSettings: View {
           }
         }
       }
-      PinSettings(settings: controller.settings)
+      PinSettingsSection(settings: controller.settings)
     }
   }
 }
