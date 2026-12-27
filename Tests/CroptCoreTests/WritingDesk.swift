@@ -37,11 +37,32 @@ struct WritingDesk {
     return try KnownImage.rows(of: KnownImage.decode(try #require(cropt.clipboard.png)))
   }
 
+  /// Draws the Editor as its window does, at `zoom` screen pixels per image pixel.
+  func screenshot(zoom: CGFloat = 1) throws -> CGImage {
+    let area = editor.shownArea
+    let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+    let context = unsafe CGContext(
+      data: nil, width: Int(area.width * zoom), height: Int(area.height * zoom),
+      bitsPerComponent: 8, bytesPerRow: 0, space: space,
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+    let canvas = try #require(context)
+    canvas.translateBy(x: 0, y: area.height * zoom)
+    canvas.scaleBy(x: zoom, y: -zoom)
+    canvas.translateBy(x: -area.minX, y: -area.minY)
+    editor.renderer.draw(editor.content, showing: area, in: canvas)
+    return try #require(canvas.makeImage())
+  }
+
   /// The smallest rectangle around everything on the paper, or `.null` when it is blank.
   func inkArea() async throws -> CGRect {
+    Self.inkArea(in: try await export())
+  }
+
+  /// The same, in an image with these pixels.
+  static func inkArea(in rows: [[KnownImage.Pixel]]) -> CGRect {
     var area = CGRect.null
-    for (row, pixels) in try await export().enumerated() {
-      for (column, pixel) in pixels.enumerated() where pixel != Self.paper {
+    for (row, pixels) in rows.enumerated() {
+      for (column, pixel) in pixels.enumerated() where pixel != paper {
         area = area.union(CGRect(x: column, y: row, width: 1, height: 1))
       }
     }

@@ -12,7 +12,7 @@ extension EditorTool {
   private static let shapes = [arrow, line, rectangle, ellipse]
 
   /// Tools that explain: text and Counter.
-  private static let writing = [counter]
+  private static let writing = [text, counter]
 
   /// Tools that draw attention: pencil, highlighter and Spotlight.
   private static let marking: [EditorTool] = []

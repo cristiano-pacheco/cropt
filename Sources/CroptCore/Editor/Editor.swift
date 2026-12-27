@@ -22,8 +22,8 @@ public final class Editor: Identifiable {
   public private(set) var content: EditorContent
   /// What a drag on the image does.
   public private(set) var tool = EditorTool.select
-  /// Set it while the user types into the image, so that letters do not choose tools.
-  public var isTyping = false
+  /// Whether the user types into the image. Then letters do not choose tools.
+  public var isTyping: Bool { typing != nil }
 
   /// What Cropt remembers about the Capture. Its Exports keep it.
   let info: CaptureInfo
@@ -39,6 +39,8 @@ public final class Editor: Identifiable {
   private var history = EditHistory()
   /// The drag in progress, with the content before it.
   private var running: (drag: any EditorDrag, before: EditorContent, selection: AnnotationID?)?
+  /// The text being written. `content` always has what was typed so far.
+  private var typing: Typing?
   /// The Annotation the user chose. It is not part of `content`, so undo does not change it, and the
   /// Annotation may be gone.
   private var selection: AnnotationID?
@@ -63,15 +65,18 @@ public final class Editor: Identifiable {
 
   /// Changes the tool. Only the select tool keeps the selection.
   public func choose(_ tool: EditorTool) {
+    finishTyping()
     cancelDrag()
     self.tool = tool
     if tool != .select { selection = nil }
   }
 
-  /// Leaves what the user is doing, one thing at a time: the drag, then the tool, then the
-  /// selection.
+  /// Leaves what the user is doing, one thing at a time: the typing, then the drag, then the tool,
+  /// then the selection. What was typed stays.
   public func stepBack() {
-    if running != nil {
+    if isTyping {
+      finishTyping()
+    } else if running != nil {
       cancelDrag()
     } else if tool != .select {
       choose(.select)
@@ -99,7 +104,9 @@ public final class Editor: Identifiable {
   // MARK: The selection
 
   /// The Annotation the user chose, or `nil`.
-  public var selectedAnnotation: (any Annotation)? { content.annotation(selection) }
+  public var selectedAnnotation: (any Annotation)? {
+    typing?.text ?? content.annotation(selection)
+  }
 
   /// What the pointer would take hold of at `point`, or `nil` when it is no Annotation.
   public func annotationPart(at point: CGPoint, tolerance: CGFloat) -> AnnotationPart? {
@@ -126,6 +133,7 @@ public final class Editor: Identifiable {
     cancelDrag()
     guard let kind = styledKind else { return }
     body(&styles[kind])
+    guard typing == nil else { return changeTyping { body(&$0.style) } }
     guard var annotation = selectedAnnotation else { return }
     body(&annotation.style)
     change { $0.replace(with: annotation) }
@@ -133,6 +141,47 @@ public final class Editor: Identifiable {
 
   private var styledKind: (any Annotation.Type)? {
     selectedAnnotation.map { type(of: $0) } ?? tool.kind
+  }
+
+  // MARK: Typing
+
+  /// The text the user is writing, or `nil`.
+  public var typingField: TypingField? { typing.map { TypingField($0.text) } }
+
+  /// Replaces what is written. Call it after every key, with all of the text.
+  public func write(_ text: String) {
+    changeTyping { $0.text = text }
+  }
+
+  /// Starts typing in the text at `point`. Returns `false` when something else is there.
+  public func editText(at point: CGPoint, tolerance: CGFloat) -> Bool {
+    edit(content.annotation(at: point, tolerance: tolerance))
+  }
+
+  /// Starts typing in the selected text. Returns `false` when no text is selected.
+  public func editSelectedText() -> Bool {
+    edit(selectedAnnotation)
+  }
+
+  /// Ends the typing. All of it is one step to undo. A text without letters is not kept.
+  public func finishTyping() {
+    guard let typing else { return }
+    self.typing = nil
+    if content != typing.before { history.record(typing.before) }
+  }
+
+  private func edit(_ annotation: (any Annotation)?) -> Bool {
+    guard let text = annotation as? TextAnnotation else { return false }
+    finishTyping()
+    cancelDrag()
+    selection = text.id
+    typing = Typing(in: text, of: content)
+    return true
+  }
+
+  private func changeTyping(_ body: (inout TextAnnotation) -> Void) {
+    typing?.change(body)
+    if let new = typing?.content, new != content { content = new }
   }
 
   // MARK: The pointer
@@ -143,6 +192,11 @@ public final class Editor: Identifiable {
   /// `tolerance` is how far the pointer may miss, in the same pixels.
   public func press(at point: CGPoint, tolerance: CGFloat) -> Bool {
     cancelDrag()
+    if let typing {
+      finishTyping()
+      // Beside the text, a click only ends the typing. The next one starts another text.
+      if tool == .text, typing.text.isVisible { return true }
+    }
     let press = EditorPress(
       content: content, point: point, tolerance: tolerance, imageSize: renderer.imageBounds.size,
       selected: selectedAnnotation, style: styles[tool.kind])
@@ -167,6 +221,7 @@ public final class Editor: Identifiable {
     guard let running else { return }
     self.running = nil
     if content != running.before { history.record(running.before) }
+    if let text = running.drag.textToWrite { typing = Typing(in: text, of: content) }
   }
 
   /// Ends the drag and puts everything back as it was before.
@@ -181,6 +236,7 @@ public final class Editor: Identifiable {
 
   /// Makes one change that the user can undo.
   public func change(_ body: (inout EditorContent) -> Void) {
+    finishTyping()
     cancelDrag()
     var new = content
     body(&new)
@@ -207,18 +263,23 @@ public final class Editor: Identifiable {
   }
 
   /// Whether there is a change to undo.
-  public var canUndo: Bool { !history.earlier.isEmpty }
+  public var canUndo: Bool { isTyping || !history.earlier.isEmpty }
   /// Whether there is a change to redo.
   public var canRedo: Bool { !history.later.isEmpty }
 
-  /// Takes the last change back. During a drag, takes back only the drag.
+  /// Takes the last change back. During a drag or while typing, takes back only that.
   public func undo() {
     guard running == nil else { return cancelDrag() }
+    if let typing {
+      finishTyping()
+      if content == typing.before { return }
+    }
     if let previous = history.undo(from: content) { content = previous }
   }
 
   /// Makes the last undone change again.
   public func redo() {
+    finishTyping()
     cancelDrag()
     if let next = history.redo(from: content) { content = next }
   }
