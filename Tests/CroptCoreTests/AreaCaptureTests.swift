@@ -119,11 +119,9 @@ struct AreaCaptureTests {
     let cropt = InMemoryCropt(screen: screen)
     cropt.user.selection = Self.smallSelection
 
-    let shortcut = try #require(
-      cropt.controller.globalShortcuts.first {
-        $0.keys.key == "4" && $0.keys.modifiers == [.option, .shift]
-      })
-    await cropt.controller.perform(shortcut.command)
+    await cropt.controller.start()
+    let command = try #require(cropt.shortcuts.command(for: .optionShift4))
+    await cropt.controller.perform(command)
 
     #expect(cropt.quickAccess.thumbnails.count == 1)
   }

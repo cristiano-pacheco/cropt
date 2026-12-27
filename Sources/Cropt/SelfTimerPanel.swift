@@ -12,7 +12,12 @@ final class SelfTimerPanel: SelfTimerPresenting {
 
   private var panel: NSPanel?
   private var view: SelfTimerView?
-  private var escape: EscapeKey?
+  private let hotKeys: HotKeys
+  private var escape: HotKeys.ID?
+
+  init(hotKeys: HotKeys) {
+    self.hotKeys = hotKeys
+  }
 
   func open(on display: Display, secondsLeft: Int, cancel: @escaping () -> Void) {
     close()
@@ -20,9 +25,9 @@ final class SelfTimerPanel: SelfTimerPresenting {
     let screen = NSScreen.screens.first { $0.displayID == display.id } ?? NSScreen.screens.first
     guard let visible = screen?.visibleFrame else { return }
 
-    let escape = EscapeKey(pressed: cancel)
-    self.escape = escape
-    let view = SelfTimerView(escapeCancels: escape.start(), cancel: cancel)
+    // Only while the user can see what Escape cancels, because the app in use does not get it.
+    escape = hotKeys.listen(for: .escape, pressed: cancel)
+    let view = SelfTimerView(escapeCancels: escape != nil, cancel: cancel)
     self.view = view
     view.show(secondsLeft: secondsLeft)
 
@@ -46,7 +51,7 @@ final class SelfTimerPanel: SelfTimerPresenting {
   }
 
   func close() {
-    escape?.stop()
+    if let escape { hotKeys.stopListening(escape) }
     escape = nil
     panel?.close()
     panel = nil

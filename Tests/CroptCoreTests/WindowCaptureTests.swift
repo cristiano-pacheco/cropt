@@ -74,11 +74,9 @@ struct WindowCaptureTests {
   func startFromShortcut() async throws {
     let cropt = try makeCropt()
 
-    let shortcut = try #require(
-      cropt.controller.globalShortcuts.first {
-        $0.keys.key == "5" && $0.keys.modifiers == [.option, .shift]
-      })
-    await cropt.controller.perform(shortcut.command)
+    await cropt.controller.start()
+    let command = try #require(cropt.shortcuts.command(for: .optionShift5))
+    await cropt.controller.perform(command)
 
     #expect(cropt.quickAccess.thumbnails.count == 1)
   }
