@@ -336,6 +336,7 @@ public final class AppController {
 
   /// Makes what is on screen follow the settings.
   private func applySettings() {
+    menuBar.showsIcon = showsMenuBarIcon
     if quickAccessLayout != settings.quickAccessLayout { showThumbnails() }
   }
 
@@ -350,7 +351,6 @@ public final class AppController {
       settings[.knowsHiddenIcon] = true
     }
     settings[.showsMenuBarIcon] = isShown
-    menuBar.showsIcon = isShown
   }
 
   /// Asks the user where to save captures from now on.

@@ -45,10 +45,15 @@ public struct EditorTool: Identifiable, Sendable {
   }
 }
 
-extension EditorTool: Equatable {
+extension EditorTool: Hashable {
   /// Tools are the same when they have the same name.
   public static func == (one: EditorTool, other: EditorTool) -> Bool {
     one.id == other.id
+  }
+
+  /// Follows `==`.
+  public func hash(into hasher: inout Hasher) {
+    hasher.combine(id)
   }
 }
 
