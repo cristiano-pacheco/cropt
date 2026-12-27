@@ -89,7 +89,7 @@ struct RedactionAttackTests {
   }
 
   @Test(
-    "The same attack does no better than chance on a Redaction", arguments: RedactionTests.methods,
+    "The same attack almost never reads one from a Redaction", arguments: RedactionTests.methods,
     heights)
   func redactionResists(method: AnnotationChoice.Option, height: Int) async throws {
     var hits = [0, 0]
