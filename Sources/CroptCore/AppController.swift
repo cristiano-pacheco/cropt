@@ -451,18 +451,21 @@ public final class AppController {
   /// When something fails, the user was told and Cropt stays open, because its image is nowhere
   /// else.
   public func mayQuit() async -> Bool {
-    guard await running.finishAll(), await editors.mayQuit() else { return false }
+    // Twice, because a save can start while the user reads a question.
+    guard await running.finishAll(), await editors.mayQuit(), await running.finishAll() else {
+      return false
+    }
     let lost = unkeptCaptures
     if lost > 0, await !messages.present(.quittingLosesCaptures(lost)) { return false }
     isQuitting = true
     return true
   }
 
-  /// How many Captures quitting would lose, besides those in an Editor with changes. A Capture can
+  /// How many Captures quitting would lose, besides changes in an Editor. A Capture can
   /// be in several places, such as a Thumbnail and a Pin, and counts once.
   private var unkeptCaptures: Int {
     editors.unkeptCaptures.union(quickAccess.unkeptCaptures).union(pinBoard.unkeptCaptures)
-      .union(files.unkeptCaptures).subtracting(editors.changedCaptures).count
+      .union(files.unkeptCaptures).count
       + (hasNewImage ? 1 : 0)
   }
 

@@ -180,14 +180,9 @@ final class OpenEditors {
 
   var hasUnexportedChanges: Bool { editors.contains(where: \.hasUnexportedChanges) }
 
-  /// The Captures with changes that `mayQuit` asks about.
-  var changedCaptures: Set<CaptureInfo.ID> {
-    Set(editors.filter(\.hasUnexportedChanges).map(\.info.id))
-  }
-
-  /// The Captures in an Editor that quitting would lose.
+  /// The Captures in an Editor that quitting would lose, without those `mayQuit` asks about.
   var unkeptCaptures: Set<CaptureInfo.ID> {
-    Set(editors.filter { !isKept($0) }.map(\.info.id))
+    Set(editors.filter { !isKept($0) && !$0.hasUnexportedChanges }.map(\.info.id))
   }
 
   /// Whether what `editor` shows is still somewhere after Cropt quits.

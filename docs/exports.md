@@ -14,7 +14,7 @@ They run in this order: Thumbnail, copy, pin, save, Editor. The quick ones come 
 - **Quitting** asks once about every image that would be gone afterwards, each Capture counted once. macOS makes logging out wait for the answer too.
   - An image is safe once it was saved, dropped into another app, or copied as an image or as both forms. The clipboard keeps the image itself after Cropt quits.
   - A copied file and a Pin are not safe, because quitting deletes the one and closes the other. Neither is a Scrolling Capture that has its first image, or a Capture that Cropt still prepares.
-  - An exported crop is another image than the original. When the original is still in the Thumbnail, the Editor or a Pin, it needs its own way out.
+  - An exported crop is another image than the original. When the original is what a Thumbnail, an Editor or a Pin shows, it needs its own way out. While the Editor shows the exported crop, Cropt does not ask, just as closing it then keeps only the crop.
 - **No action**: Cropt warns in Settings, and again instead of capturing.
 - **The Editor alone**: closing it without exporting discards the Capture, like closing a Thumbnail. After a copy or save that failed, Cropt asks first.
 
