@@ -26,22 +26,39 @@ struct EditorPage {
     try await user.click(name, in: window, file: file, line: line)
   }
 
-  func drag(from start: CGPoint, to end: CGPoint) async {
+  func drag(
+    from start: CGPoint, to end: CGPoint, file: String = #fileID, line: Int = #line
+  ) async throws {
     user.step("drag on the image from \(start) to \(end)")
+    try checkVisible(start, file: file, line: line)
     await user.drag(from: place(of: start), to: place(of: end), in: window)
   }
 
-  func click(at point: CGPoint, times: Int = 1) async {
+  func click(
+    at point: CGPoint, times: Int = 1, file: String = #fileID, line: Int = #line
+  ) async throws {
     user.step("click the image at \(point)")
+    try checkVisible(point, file: file, line: line)
     await user.click(at: place(of: point), in: window, times: times)
   }
 
   /// Presses the button at `point` and holds it, until `user.release`.
-  func press(at point: CGPoint) { user.press(at: place(of: point), in: window) }
+  func press(at point: CGPoint, file: String = #fileID, line: Int = #line) throws {
+    try checkVisible(point, file: file, line: line)
+    user.press(at: place(of: point), in: window)
+  }
+
   func move(to point: CGPoint) { user.move(to: place(of: point)) }
 
   /// Where a point of the image is on the screen.
   func place(of point: CGPoint) -> CGPoint {
     window.convertPoint(toScreen: canvas.convert(canvas.viewPoint(of: point), to: nil))
+  }
+
+  /// A large image does not fit in the window, and nobody can click what is outside.
+  private func checkVisible(_ point: CGPoint, file: String, line: Int) throws {
+    // A drag may start just outside the image.
+    guard !canvas.visibleRect.contains(canvas.viewPoint(of: point)) else { return }
+    throw Failure("the point \(point) of the image is not in the window", file: file, line: line)
   }
 }

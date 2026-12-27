@@ -18,7 +18,7 @@ extension Scenario {
       _ = try await user.captureArea()
       let editor = try await user.edit()
       try await editor.choose("Counter")
-      await editor.click(at: CGPoint(x: 200, y: 200))
+      try await editor.click(at: CGPoint(x: 200, y: 200))
       let question = "Close without exporting your changes?"
       await user.pressCommand("w")
       try await user.answer(question, .no)
@@ -39,9 +39,9 @@ extension Scenario {
       try check(editor.window.isVisible, "the Editor is still on screen")
 
       // The first click only brings the window back.
-      await editor.click(at: CGPoint(x: 100, y: 100))
+      try await editor.click(at: CGPoint(x: 100, y: 100))
       try check(editor.window.isKeyWindow, "the Editor has the keyboard again")
-      await editor.drag(from: CGPoint(x: 60, y: 80), to: CGPoint(x: 420, y: 300))
+      try await editor.drag(from: CGPoint(x: 60, y: 80), to: CGPoint(x: 420, y: 300))
       await user.clickAnotherApp()
       try await user.chooseFromMenuBar("Show Editor 1 (\(picture.width) × \(picture.height))")
       try check(editor.window.isKeyWindow, "the menu gives the Editor the keyboard")
@@ -65,7 +65,7 @@ extension Scenario {
       try await user.chooseFromMenuBar("Show Editor 2 \(size)")
       try check(middle.window.isKeyWindow, "the menu gives Editor 2 the keyboard")
       try await middle.choose("Line")
-      await middle.drag(from: CGPoint(x: 40, y: 40), to: CGPoint(x: 300, y: 40))
+      try await middle.drag(from: CGPoint(x: 40, y: 40), to: CGPoint(x: 300, y: 40))
       let line = LineAnnotation(
         start: CGPoint(x: 40, y: 40), end: CGPoint(x: 300, y: 40), style: AnnotationStyle())
 

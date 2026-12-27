@@ -1,5 +1,4 @@
 import AppKit
-import SwiftUI
 
 extension Scenario {
   /// These are about the tests and not about Cropt: that they leave this Mac alone, and that the
@@ -42,11 +41,7 @@ extension Scenario {
     },
 
     Scenario("Hover, menus, popovers, sliders and typing work in SwiftUI views") { user in
-      let model = Playground.Model()
-      let window = NSWindow(contentViewController: NSHostingController(rootView: Playground(model)))
-      window.title = "Playground"
-      window.isReleasedWhenClosed = false
-      window.makeKeyAndOrderFront(nil)
+      let (window, model) = Playground.open()
 
       try await user.hover(over: "Hover here", in: window)
       try await user.wait(for: "the hover") { model.isHovered }
@@ -57,9 +52,7 @@ extension Scenario {
       try check(model.chosen, is: "Second", "the choice in the menu")
 
       try await user.click("Open", in: window)
-      let popover = try await user.find("the popover") {
-        user.windows.first { $0 !== window && $0.controls.contains { $0.isCalled("Inside") } }
-      }
+      let popover = try await Playground.popover(of: window, user)
       try await user.click("Inside", in: popover)
       try check(model.isInsideClicked, "a click in the popover arrives")
       try user.checkRealMac()
@@ -96,40 +89,5 @@ extension Scenario {
   /// How many windows of this process are in the menu bar.
   @MainActor private static var menuBarIcons: Int {
     NSApp.windows.count { $0.level == .statusBar && $0.className.contains("StatusBar") }
-  }
-}
-
-/// One of each control that a later screen of Cropt may use.
-private struct Playground: View {
-  @MainActor @Observable
-  final class Model {
-    var isHovered = false
-    var chosen = "First"
-    var isOpen = false
-    var isInsideClicked = false
-    var amount = 0.5
-    var text = ""
-  }
-
-  @Bindable private var model: Model
-
-  init(_ model: Model) { self.model = model }
-
-  var body: some View {
-    VStack(spacing: 20) {
-      Text("Hover here").onHover { model.isHovered = $0 }
-      Menu("Kinds") {
-        Button("First") { model.chosen = "First" }
-        Button("Second") { model.chosen = "Second" }
-      }
-      Button("Open") { model.isOpen = true }
-        .popover(isPresented: $model.isOpen) {
-          Button("Inside") { model.isInsideClicked = true }.padding(20)
-        }
-      Slider(value: $model.amount) { Text("Amount") }.labelsHidden()
-      TextField("Name", text: $model.text)
-    }
-    .padding(20)
-    .frame(width: 300)
   }
 }

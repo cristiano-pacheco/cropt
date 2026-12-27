@@ -10,6 +10,7 @@ You need an Apple Silicon Mac with macOS 26 or newer and the Command Line Tools 
 | --- | --- |
 | `scripts/check.sh` | Checks formatting, builds and runs the tests. It must pass before every merge. GitHub runs it on every push. |
 | `swift format --in-place --recursive Package.swift Sources Tests` | Fixes formatting. |
+| `scripts/e2e.sh` | Uses the whole app from end to end. See [Use the app from end to end](#use-the-app-from-end-to-end). GitHub runs it on every push too. |
 | `scripts/bundle.sh` | Builds, signs and verifies `dist/Cropt.app`. |
 | `scripts/dmg.sh` | Does the same and packs the app in a DMG. See [releasing](docs/releasing.md). |
 | `open dist/Cropt.app` | Starts Cropt. Its icon appears in the menu bar. |
@@ -28,6 +29,7 @@ Swift Package Manager builds the project. `Package.swift` lists the targets and 
 - `Sources/Cropt` only starts CroptApp. A test can import a library, but not an executable.
 - `Sources/CroptProbe` holds [technical checks](docs/technical-checks.md) and is never shipped.
 - `Tests/CroptCoreTests` tests CroptCore through its public interface.
+- `Sources/CroptEndToEnd` uses the whole app as a person does. It is never shipped.
 
 Inside CroptCore, `AppController` receives what the user asks for in menus, buttons and shortcuts. Drawing in an open Editor goes straight to `Editor`. `AppController` takes the Captures itself and hands the rest on:
 
@@ -229,6 +231,49 @@ func cancel() async {
   #expect(clipboard.png == before)
 }
 ```
+
+### Use the app from end to end
+
+The tests above cannot notice a button that does nothing. `scripts/e2e.sh` can. It starts the real app, clicks, drags and types in its real windows, and compares the files that come out, pixel by pixel. Each new screen and each repaired bug needs a scenario.
+
+```sh
+scripts/e2e.sh                  # Every scenario, at 1x and 2x.
+scripts/e2e.sh crop --scale 2   # Those with "crop" in their name, at 2x.
+scripts/e2e.sh --rounds 50      # Every scenario 50 times, to find one that fails sometimes.
+```
+
+You can go on working meanwhile. The windows are invisible, and your clipboard, settings, files, keyboard and pointer are left alone. macOS itself stops a scenario that tries to write in your home folder or change a setting.
+
+A scenario is one entry in a list in `Sources/CroptEndToEnd/Scenarios`:
+
+```swift
+Scenario("Draw an arrow and save it") { user in
+  let picture = try await user.captureArea()
+  let editor = try await user.edit()
+  try await editor.choose("Arrow")
+  try await editor.drag(from: CGPoint(x: 60, y: 80), to: CGPoint(x: 420, y: 300))
+
+  try await user.click("Save", in: editor)
+  let arrow = ArrowAnnotation(
+    start: CGPoint(x: 60, y: 80), end: CGPoint(x: 420, y: 300), style: AnnotationStyle())
+  try check(try await user.savedPicture(), is: try await picture.with([arrow]), "the file")
+}
+```
+
+- `user` is the person at the Mac. `user.mac` is that Mac: its screen, clipboard, folder, clock and menu bar, all in memory. A new list of scenarios goes into `Scenario.all`.
+- Every pixel of the screen has a colour of its own, so an image that is one pixel off fails. Points on the image are its pixels, from the top left corner.
+- Find a control by the name that VoiceOver says. `"Arrow"` also finds "Arrow (A)". A control without a name is a bug in the app.
+- Check what leaves the app: the file, the clipboard, the drop. Check a window only when nothing leaves.
+- Never wait for a fixed time. Every action returns once Cropt has nothing left to do on the main thread. For work that ends later, use `user.wait(for:until:)`. For the clock of the app, use `user.letTimePass`.
+- Never repeat a scenario that failed. One that passes the second time has a bug, or the app has. `--rounds 50` finds out.
+- Choose an item of a menu with `click("100%", in: editor, choosing: "200%")`. For a question of Cropt, use `user.answer("Quit and lose 1 capture?", .no)`.
+- For a bug that another ticket will repair, put the check in `user.knownFailure`. The run names it, and fails once the bug is gone, so somebody removes the mark.
+
+When a scenario fails, the message says what was wrong, what was on screen and what the user had done. `.build/e2e` has the wanted and the actual image and a picture of each window. GitHub keeps the folder for a week.
+
+After every scenario, the app quits and must leave no temporary file behind. A few scenarios have `focus: .real`. They show windows and take the keyboard, to prove what the others only imitate. GitHub runs them with `scripts/e2e.sh --real-focus`. Do not use your Mac while you run them.
+
+This target uses `@testable`, to reach the windows of CroptApp and to draw the wanted image with CroptCore. It is the only one that may.
 
 ## Security and appearance
 

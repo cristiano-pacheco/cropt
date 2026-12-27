@@ -2,7 +2,7 @@
 
 | Workflow | Runs on | What it does |
 | --- | --- | --- |
-| [Check](../.github/workflows/check.yml) | Every push to a branch and every pull request | `scripts/check.sh`, the same command you run on your Mac |
+| [Check](../.github/workflows/check.yml) | Every push to a branch and every pull request | `scripts/check.sh` and `scripts/e2e.sh`, the same commands you run on your Mac |
 | [Release](../.github/workflows/release.yml) | A tag such as `v1.2.3` | Checks, builds and signs the DMG, then publishes it with its SHA-256 |
 | [CodeQL](../.github/workflows/codeql.yml) | Pushes and pull requests to `main` | Security analysis. Skipped until the repository is public |
 
@@ -30,6 +30,26 @@ It writes `dist/Cropt-<version>.dmg` and a `.sha256` file next to it. It mounts 
 The tag must match the version in `Info.plist`. For a test release, add a suffix such as `v1.2.3-beta.1`. GitHub then marks it as a prerelease.
 
 Releases must always use the same certificate, or users have to grant Screen Recording again. `scripts/import-signing-identity.sh` holds its public fingerprint and stops on any other certificate. The build log shows it in the line with `designated =>`.
+
+## Try by hand before a release
+
+`scripts/e2e.sh` replaces the screen, the clipboard, the folders and the keyboard of macOS, and it runs without the App Sandbox. So a person tries these with the finished DMG:
+
+1. On a user account that never had Cropt, install it from the DMG and start it. macOS opens it, and the icon appears in the menu bar.
+2. Capture before giving permission. Cropt explains the Screen Recording permission, and after you give it, a Capture works.
+3. Capture an area with ⌥⇧4 while another app is in front. The image has the size and the colours of the screen.
+4. Capture a window with ⌥⇧5, with and without its shadow, and a long page with ⌥⇧6.
+5. Save for the first time. Cropt asks for a folder, and the file is there. Quit, start Cropt again and save again. It does not ask.
+6. Rename that folder and save. Cropt says what is wrong and offers another folder.
+7. Drag a Thumbnail and an edited image into Finder, Mail, a chat app and a page in a browser.
+8. Copy an image and paste it into the same apps.
+9. With an Editor open, click another app, the wallpaper and Show Desktop, and come back from the menu bar. No change is lost.
+10. Capture over an app in full screen, and in another Space.
+11. With a second display of another scale, capture on each and move an Editor from one to the other.
+12. With the dark theme, look at every window, menu and question. The windows are light with dark text.
+13. Turn on **Start at login**, log out with an unsaved Capture, and log in again. Cropt asks before it quits, and starts by itself.
+14. Turn on VoiceOver, and capture, edit and save without the pointer.
+15. Take the permission away in System Settings and capture. Cropt says what to do.
 
 ## Signing secrets
 

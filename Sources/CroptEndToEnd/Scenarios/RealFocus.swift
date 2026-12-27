@@ -31,6 +31,17 @@ extension Scenario {
       try await user.click("Copy", in: editor)
       try await user.wait(for: "an image on the clipboard") { user.mac.clipboard.picture != nil }
       try check(user.mac.clipboard.picture, is: picture, "the copied image")
-    }
+    },
+
+    Scenario("The first click in a popover counts", focus: .real) { user in
+      NSApp.activate(ignoringOtherApps: true)
+      let (window, model) = Playground.open()
+      try await user.wait(for: "the window with the keyboard") { window.isKeyWindow }
+      try await user.click("Open", in: window)
+      let popover = try await Playground.popover(of: window, user)
+      try await user.click("Inside", in: popover)
+      try check(model.isInsideClicked, "a click in the popover arrives")
+      window.close()
+    },
   ]
 }
