@@ -7,11 +7,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private let application: NSApplication
   private let quickAccess = QuickAccessStack()
   private let pinWindows = PinWindows()
+  private let menuBarIcon = MenuBarIcon()
   private let settingsWindow: SettingsWindow
   private let editorWindows: EditorWindows
   private let globalShortcuts: GlobalShortcuts
   private let controller: AppController
-  private var menuBarIcon: MenuBarIcon?
 
   init(application: NSApplication) {
     self.application = application
@@ -41,7 +41,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       messages: MessageWindow(application: application),
       shortcutRegistrar: globalShortcuts,
       keyboard: Keyboard(),
-      namePrompt: NamePrompt(application: application))
+      namePrompt: NamePrompt(application: application),
+      menuBar: menuBarIcon,
+      sounds: Sounds(),
+      loginItem: LoginItem())
   }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
@@ -64,11 +67,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       fileForDragging: { [weak self] in self?.controller.fileForDragging(from: $0) },
       fileWasDropped: { [weak self] in self?.controller.fileWasDropped(from: $0) })
     pinWindows.controller = controller
-    menuBarIcon = MenuBarIcon(items: { [controller] in controller.menuItems }) { [weak self] in
-      self?.perform($0)
-    }
+    menuBarIcon.items = { [controller] in controller.menuItems }
+    menuBarIcon.perform = { [weak self] in self?.perform($0) }
     globalShortcuts.perform = { [weak self] in self?.perform($0) }
-    Task { await controller.start() }
+    let atLogin = LoginItem.didOpenCropt
+    Task { await controller.start(atLogin: atLogin) }
   }
 
   /// macOS calls this when the user opens Cropt while it is already running.

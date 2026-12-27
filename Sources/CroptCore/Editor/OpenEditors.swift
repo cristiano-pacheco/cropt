@@ -27,6 +27,7 @@ final class OpenEditors {
   private let copier: ExportCopier
   private let saver: ExportSaver
   private let messages: any MessagePresenting
+  private let settings: AppSettings
 
   private var editors: [Editor] = []
   private var nextNumber = 1
@@ -43,12 +44,13 @@ final class OpenEditors {
 
   init(
     windows: any EditorPresenting, copier: ExportCopier, saver: ExportSaver,
-    messages: any MessagePresenting
+    messages: any MessagePresenting, settings: AppSettings
   ) {
     self.windows = windows
     self.copier = copier
     self.saver = saver
     self.messages = messages
+    self.settings = settings
   }
 
   /// Opens an Editor for `capture`, and tells the user when it cannot. Returns whether it worked.
@@ -62,7 +64,7 @@ final class OpenEditors {
     }
     let editor = Editor(
       id: Editor.ID(number: nextNumber), image: levels, info: capture.info,
-      thumbnail: thumbnail)
+      thumbnail: thumbnail, tool: settings.editorStartingTool, style: settings.editorStartingStyle)
     nextNumber += 1
     editors.append(editor)
     windows.show(editor)

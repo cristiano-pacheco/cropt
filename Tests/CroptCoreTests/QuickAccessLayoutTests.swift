@@ -42,4 +42,29 @@ struct QuickAccessLayoutTests {
   func empty() {
     #expect(layout.frames(count: 0, in: area).isEmpty)
   }
+
+  @Test(
+    "From any corner, Thumbnails stack away from it and continue in a column towards the middle",
+    arguments: [
+      (ScreenCorner.bottomLeft, [CGPoint(x: 116, y: 66), CGPoint(x: 116, y: 250)], 348.0),
+      (.bottomRight, [CGPoint(x: 864, y: 66), CGPoint(x: 864, y: 250)], 632),
+      (.topLeft, [CGPoint(x: 116, y: 562), CGPoint(x: 116, y: 378)], 348),
+      (.topRight, [CGPoint(x: 864, y: 562), CGPoint(x: 864, y: 378)], 632),
+    ])
+  func corners(corner: ScreenCorner, first: [CGPoint], nextColumn: CGFloat) {
+    let frames = QuickAccessLayout(corner: corner).frames(count: 4, in: area)
+    #expect(frames.prefix(2).map(\.origin) == first)
+    #expect(frames.last?.origin == CGPoint(x: nextColumn, y: first[0].y))
+  }
+
+  @Test("Larger Thumbnails take more room, and all stay on the display")
+  func sizes() {
+    let widths = ThumbnailSize.allCases.map { size in
+      let frames = QuickAccessLayout(corner: .topRight, size: size).frames(count: 40, in: area)
+      #expect(frames.allSatisfy { area.contains($0) })
+      return frames[0].width
+    }
+    #expect(widths == widths.sorted())
+    #expect(Set(widths).count == 3)
+  }
 }
