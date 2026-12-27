@@ -26,7 +26,7 @@ final class SaveFolders: SaveFolderAccessing {
     panel.level = .floating
     panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
 
-    application.activate()
+    application.takeFocus()
     guard panel.runModal() == .OK, let folder = panel.url else { return nil }
     return try remember(folder)
   }
