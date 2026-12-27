@@ -1,9 +1,13 @@
 import AppKit
 import CroptCore
+import OSLog
 
 /// Covers one display, draws the area and its dimensions, and follows the pointer.
 @MainActor
 final class AreaSelectionView: NSView {
+  private static let log = Logger(
+    subsystem: "io.github.cristiano-pacheco.cropt", category: "Magnifier")
+
   private let display: Display
   /// Called with the chosen area, or with `nil` when the user cancels.
   private let finish: (AreaSelection?) -> Void
@@ -39,8 +43,9 @@ final class AreaSelectionView: NSView {
             self?.magnify(image)
           }
         } catch {
-          // The user can still select without the magnifier. If the screen really cannot be
-          // captured, the capture that follows says so.
+          // The user can still select without the magnifier, and a message now would close the
+          // selection. If the screen cannot be captured at all, the capture that follows says so.
+          Self.log.error("The magnifier stopped: \(error)")
           self?.magnify(nil)
         }
       }
