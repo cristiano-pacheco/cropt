@@ -38,6 +38,41 @@ final class DisplayScreen: ScreenCapturing {
     }
   }
 
+  func image(
+    of window: ScreenWindow, includesShadow: Bool
+  ) async throws(ScreenCaptureError) -> CGImage {
+    do {
+      let content = try await SCShareableContent.excludingDesktopWindows(
+        true, onScreenWindowsOnly: true)
+      guard let target = content.windows.first(where: { $0.windowID == window.id }) else {
+        throw ScreenCaptureError.windowGone
+      }
+      let filter = SCContentFilter(desktopIndependentWindow: target)
+      let configuration = SCStreamConfiguration()
+      configuration.ignoreShadowsSingleWindow = !includesShadow
+      // Also captures the part of the window that is beyond the edge of the display.
+      configuration.ignoreGlobalClipSingleWindow = true
+      // macOS shrinks what does not fit, and the shadow is drawn outside the window. The extra room
+      // keeps every pixel of the window. CroptCore cuts off what stays empty.
+      let margin = includesShadow ? Self.roomForShadow : 0
+      let scale = CGFloat(filter.pointPixelScale)
+      configuration.width = Int(((target.frame.width + 2 * margin) * scale).rounded())
+      configuration.height = Int(((target.frame.height + 2 * margin) * scale).rounded())
+      configuration.scalesToFit = false
+      configuration.captureResolution = .best
+      configuration.showsCursor = false
+      // A sheet or a panel in front is another window.
+      configuration.includeChildWindows = false
+      return try await SCScreenshotManager.captureImage(
+        contentFilter: filter, configuration: configuration)
+    } catch {
+      throw ScreenCaptureError(error)
+    }
+  }
+
+  /// More points than the largest shadow of macOS reaches on any side of a window.
+  private static let roomForShadow: CGFloat = 150
+
   func frames(of area: AreaSelection) -> AsyncThrowingStream<CGImage, any Error> {
     let (frames, continuation) = AsyncThrowingStream.makeStream(
       of: CGImage.self, bufferingPolicy: .bufferingNewest(1))
