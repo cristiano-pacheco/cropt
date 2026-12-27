@@ -85,6 +85,8 @@ public final class AppController {
   /// The Thumbnails whose Capture is in an Editor. They are not on screen until it closes, because
   /// they would give away the unedited image.
   private var beingEdited: Set<Thumbnail.ID> = []
+  /// The Thumbnails whose image is being made ready for a drag.
+  private var preparingForDragging: Set<Thumbnail.ID> = []
   private var runningSaves: [Thumbnail.ID: Task<Bool, Never>] = [:]
   /// The After-Capture Actions that have not ended, and whether all of them worked.
   private var runningActions: [Thumbnail.ID: Task<Bool, Never>] = [:]
@@ -456,10 +458,25 @@ public final class AppController {
     return true
   }
 
+  /// Gets the image ready, because a drag has to start at once and a large image takes a moment.
+  /// Call it when the user is likely to drag.
+  public func prepareForDragging(_ id: Thumbnail.ID) async {
+    let options = settings.exportOptions
+    guard let export = thumbnailOnScreen(id)?.export, !export.isPrepared(for: options),
+      preparingForDragging.insert(id).inserted
+    else { return }
+    defer { preparingForDragging.remove(id) }
+    // The Thumbnail may be gone by then, or hold another image after its Editor closed.
+    guard let ready = await export.prepared(for: options),
+      let index = thumbnails.firstIndex(where: { $0.id == id && $0.export.id == export.id })
+    else { return }
+    thumbnails[index].export = ready
+  }
+
   /// Writes the whole image to a temporary file that the user can drag into another app.
   ///
-  /// The file exists until the Thumbnail closes, or longer if it was also copied. Returns `nil`, and tells the user, when it could
-  /// not be written.
+  /// The file exists until the Thumbnail closes, or longer if it was also copied. Returns `nil`,
+  /// and tells the user, when it could not be written.
   public func fileForDragging(_ id: Thumbnail.ID) -> URL? {
     guard let thumbnail = thumbnailOnScreen(id) else { return nil }
     return fileForDragging(thumbnail.export, from: .thumbnail(id))
@@ -468,13 +485,10 @@ public final class AppController {
   /// `export` is `nil` when it could not be made.
   private func fileForDragging(_ export: Export?, from owner: OutgoingFiles.Owner) -> URL? {
     do {
-      // Written again for every drag, because macOS may clear old temporary files by itself.
-      // Encoded here and now, because macOS wants the file before the drag starts.
-      guard let export, let data = export.data(with: settings.exportOptions) else {
-        throw CocoaError(.fileWriteUnknown)
-      }
-      return try outgoingFiles.write(
-        data, named: names.fileName(for: export.info), for: owner, keeping: clipboard.offers)
+      guard let export else { throw CocoaError(.fileWriteUnknown) }
+      return try outgoingFiles.file(
+        with: export, options: settings.exportOptions, named: names.fileName(for: export.info),
+        for: owner)
     } catch {
       // The drag cannot wait for the user to read a message.
       Task { _ = await messages.present(.dragFailed) }

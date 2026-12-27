@@ -83,7 +83,8 @@ struct FileNameTests {
     let second = try #require(cropt.controller.fileForDragging(ids[1]))
 
     #expect(first.lastPathComponent == "Cropt 2026-12-27 at 14.05.09.png")
-    #expect(second.lastPathComponent == "Cropt 2026-12-27 at 14.05.09 2.png")
+    #expect(second.lastPathComponent == "Cropt 2026-12-27 at 14.05.09.png")
+    #expect(second != first)
     #expect(try KnownImage.decode(try #require(disk.files[first])).width == 10)
     #expect(try KnownImage.decode(try #require(disk.files[second])).width == 20)
     #expect(cropt.controller.fileForDragging(ids[1]) == second, "Dragging again reuses the file")

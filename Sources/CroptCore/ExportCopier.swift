@@ -51,11 +51,11 @@ final class ExportCopier {
     }
     guard mode != .image else { return clipboard.write(ClipboardContent(png: png, file: nil)) }
 
-    let options = settings.exportOptions
-    let name = names.fileName(for: export.info)
-    guard let data = await export.dataInBackground(with: options) else { return false }
+    let file = try? await files.fileInBackground(
+      with: export, options: settings.exportOptions, named: names.fileName(for: export.info),
+      for: owner)
     // Nothing waits from here on. A file that is not on the clipboard yet would look unused.
-    guard let file = try? files.write(data, named: name, for: owner) else { return false }
+    guard let file else { return false }
     return clipboard.write(ClipboardContent(png: png, file: file))
   }
 }

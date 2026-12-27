@@ -1,7 +1,9 @@
-import CryptoKit
 import Foundation
 
 /// The temporary files made for dragging and copying images into other apps.
+///
+/// Another app may read a file long after it got it. So a file never changes, and another version of
+/// the image, perhaps without what the user had hidden, always gets a file of its own.
 @MainActor
 final class OutgoingFiles {
   /// What the user dragged or copied a file out of.
@@ -10,33 +12,55 @@ final class OutgoingFiles {
     case editor(Editor.ID)
   }
 
+  /// Everything that decides what a file holds and what it is called.
+  private struct Version: Hashable {
+    let image: Export.ID
+    let options: ExportOptions
+    let name: String
+
+    init(of export: Export, options: ExportOptions, name: FileName) {
+      image = export.id
+      self.options = options
+      self.name = name.numbered(1)
+    }
+  }
+
   private let temporaryFiles: any TemporaryFileStoring
-  /// The files of each owner, and what identifies their content. An owner has several when their
-  /// name or content changed in between.
-  private var files: [Owner: [URL: SHA256.Digest]] = [:]
+  private var files: [Owner: [Version: URL]] = [:]
 
   init(_ temporaryFiles: any TemporaryFileStoring) {
     self.temporaryFiles = temporaryFiles
   }
 
-  /// Writes a file for `owner`, with a number in its name when another owner has that name.
-  ///
-  /// It replaces an earlier file of the same owner, but never changes one that `isInUse`: the user
-  /// may have hidden something in that version.
-  func write(
-    _ data: Data, named fileName: FileName, for owner: Owner,
-    keeping isInUse: (URL) -> Bool = { _ in false }
+  /// Gives a file with `export` for `owner`, here and now, because macOS wants the file before a drag
+  /// starts. With an Export that is already prepared, only the writing is left to do.
+  func file(
+    with export: Export, options: ExportOptions, named name: FileName, for owner: Owner
   ) throws -> URL {
-    let content = SHA256.hash(data: data)
-    let others = files.filter { $0.key != owner }.values.flatMap(\.keys)
-    let changed = files[owner, default: [:]].filter { isInUse($0.key) && $0.value != content }.keys
-    // Most Macs treat `A.png` and `a.png` as the same file.
-    let taken = Set((others + changed).map { $0.lastPathComponent.lowercased() })
-    var number = 1
-    while taken.contains(fileName.numbered(number).lowercased()) { number += 1 }
-    let file = try temporaryFiles.write(data, named: fileName.numbered(number))
-    files[owner, default: [:]][file] = content
+    let version = Version(of: export, options: options, name: name)
+    if let file = existingFile(version, of: owner) { return file }
+    guard let data = export.data(with: options) else { throw CocoaError(.fileWriteUnknown) }
+    let file = try temporaryFiles.write(data, named: version.name)
+    files[owner, default: [:]][version] = file
     return file
+  }
+
+  /// The same, away from the main thread.
+  func fileInBackground(
+    with export: Export, options: ExportOptions, named name: FileName, for owner: Owner
+  ) async throws -> URL {
+    let version = Version(of: export, options: options, name: name)
+    if let file = existingFile(version, of: owner) { return file }
+    guard let data = await export.dataInBackground(with: options) else {
+      throw CocoaError(.fileWriteUnknown)
+    }
+    let file = try await temporaryFiles.writeInBackground(data, named: version.name)
+    files[owner, default: [:]][version] = file
+    return file
+  }
+
+  private func existingFile(_ version: Version, of owner: Owner) -> URL? {
+    files[owner]?[version].flatMap { temporaryFiles.contains($0) ? $0 : nil }
   }
 
   /// Deletes every file that `isUnused`. When some cannot be deleted, deletes the others first and
@@ -44,11 +68,11 @@ final class OutgoingFiles {
   func remove(where isUnused: (Owner, URL) -> Bool) throws {
     var failure: (any Error)?
     for (owner, owned) in files {
-      let unused = owned.keys.filter { isUnused(owner, $0) }
-      let kept = owned.filter { !unused.contains($0.key) }
+      let unused = owned.filter { isUnused(owner, $0.value) }
+      let kept = owned.filter { unused[$0.key] == nil }
       // Forgotten even after a failure, so the user is told once. `removeAll` tries again.
       files[owner] = kept.isEmpty ? nil : kept
-      for file in unused {
+      for file in unused.values {
         do { try temporaryFiles.remove(file) } catch { failure = error }
       }
     }

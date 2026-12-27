@@ -6,8 +6,13 @@ import Foundation
 /// user's files.
 @MainActor
 public protocol TemporaryFileStoring: AnyObject {
-  /// Writes a file called `name`, replacing an earlier one, and returns where it is.
+  /// Writes a file called `name` in a new folder of its own, and returns where it is. An earlier
+  /// file stays as it was, because another app may still read it.
   func write(_ data: Data, named name: String) throws -> URL
+  /// The same as `write`, away from the main thread.
+  func writeInBackground(_ data: Data, named name: String) async throws -> URL
+  /// Whether a file that `write` returned is still there. macOS may clear temporary files by itself.
+  func contains(_ file: URL) -> Bool
   /// Deletes a file that `write` returned. Does nothing when the file is already gone.
   func remove(_ file: URL) throws
   /// Deletes every file, including those an earlier run of Cropt left behind.
