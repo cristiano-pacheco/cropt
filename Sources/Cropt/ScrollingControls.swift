@@ -1,7 +1,7 @@
 import AppKit
 import CroptCore
 
-/// Shows a frame around the area of a Scrolling Capture, and a panel with the preview and the
+/// Shows a border around the area of a Scrolling Capture, and a panel with the preview and the
 /// buttons beside it.
 @MainActor
 final class ScrollingControls: ScrollingControlsPresenting {
@@ -15,8 +15,8 @@ final class ScrollingControls: ScrollingControlsPresenting {
     close()
     choice = nil
     guard let screen = NSScreen.screens.first(where: { $0.displayID == area.display.id }) else {
-      // The display was just unplugged, so there is nothing to capture.
-      return choose(.cancel)
+      // The display was just unplugged. The capture fails too, and tells the user.
+      return
     }
     // CroptCore measures from the top left of the display, and macOS from the bottom left.
     let rect = CGRect(

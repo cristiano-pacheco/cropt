@@ -1,6 +1,6 @@
 import CroptCore
 
-/// Stands in for the frame and the buttons shown during a Scrolling Capture, and for the user who
+/// Stands in for the border and the buttons shown during a Scrolling Capture, and for the user who
 /// watches them.
 @MainActor
 final class InMemoryScrollingControls: ScrollingControlsPresenting {
@@ -8,7 +8,7 @@ final class InMemoryScrollingControls: ScrollingControlsPresenting {
   var decide: ((ScrollingProgress) -> ScrollingChoice?)?
   /// Everything the user saw, oldest first.
   private(set) var progress: [ScrollingProgress] = []
-  /// The area that has a frame around it, or `nil` when nothing is shown.
+  /// The area that has a border around it, or `nil` when nothing is shown.
   private(set) var openArea: AreaSelection?
   private var choice: ScrollingChoice?
   private var continuation: CheckedContinuation<ScrollingChoice, Never>?

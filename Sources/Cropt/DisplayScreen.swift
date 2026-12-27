@@ -41,7 +41,7 @@ final class DisplayScreen: ScreenCapturing {
   func frames(of area: AreaSelection) -> AsyncThrowingStream<CGImage, any Error> {
     let (frames, continuation) = AsyncThrowingStream.makeStream(
       of: CGImage.self, bufferingPolicy: .bufferingNewest(1))
-    let recording = Task {
+    let streaming = Task {
       do {
         let filter = try await filterWithoutOpenWindows(for: area.display)
         try await AreaStream.run(area, filter: filter, into: continuation)
@@ -49,7 +49,7 @@ final class DisplayScreen: ScreenCapturing {
         continuation.finish(throwing: ScreenCaptureError(error))
       }
     }
-    continuation.onTermination = { _ in recording.cancel() }
+    continuation.onTermination = { _ in streaming.cancel() }
     return frames
   }
 

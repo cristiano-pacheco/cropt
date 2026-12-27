@@ -8,6 +8,9 @@ import Testing
 struct ScrollingCaptureTests {
   private let screen = InMemoryScreen()
   private let cropt: InMemoryCropt
+  private static let area = AreaSelection(
+    display: Display(id: 1, size: CGSize(width: 500, height: 500), scale: 1),
+    rect: CGRect(x: 0, y: 0, width: 160, height: 120))
 
   init() {
     cropt = InMemoryCropt(screen: screen, tallestScrollingCapture: 300)
@@ -23,9 +26,7 @@ struct ScrollingCaptureTests {
     through windows: [ScrollingPage], then choice: ScrollingChoice
   ) async throws {
     screen.scrolling = try windows.map { try $0.image() }
-    cropt.user.selection = AreaSelection(
-      display: Display(id: 1, size: CGSize(width: 500, height: 500), scale: 1),
-      rect: CGRect(x: 0, y: 0, width: 160, height: 120))
+    cropt.user.selection = Self.area
     let controls = cropt.scrollingControls
     controls.decide = { _ in controls.progress.count == windows.count ? choice : nil }
     await cropt.controller.perform(.captureScrolling)
@@ -171,6 +172,70 @@ struct ScrollingCaptureTests {
       result == page.window(at: 0, height: 210).covered(by: button, row: 190, column: 110))
   }
 
+  @Test("A round floating button leaves no pieces behind")
+  func roundButton() async throws {
+    let page = ScrollingPage.text(lines: 30)
+    // Its first rows are narrow, as in a circle.
+    let covered = { (view: ScrollingPage, row: Int) in
+      view.covered(by: .block(0xCC3333, width: 20, height: 2), row: row, column: 100)
+        .covered(by: .block(0xCC3333, width: 60, height: 6), row: row + 2, column: 80)
+    }
+
+    let result = try await join([0, 20, 40, 60].map { covered(page.window(at: $0), 95) })
+
+    #expect(result == covered(page.window(at: 0, height: 180), 155))
+  }
+
+  @Test("A blank footer does not erase the short lines it covered")
+  func blankFooterOverShortLines() async throws {
+    var page = ScrollingPage.block(ScrollingPage.white, height: 540)
+    let marks = ScrollingPage.text(lines: 30, width: 14, seed: 5)
+    page = page.covered(by: marks, row: 0, column: 2)
+    let footer = ScrollingPage.block(ScrollingPage.white, height: 30)
+
+    let result = try await join(
+      stride(from: 0, through: 60, by: 12).map { page.window(at: $0).covered(by: footer, row: 90) })
+
+    #expect(result == page.window(at: 0, height: 180).covered(by: footer, row: 150))
+  }
+
+  @Test("A tall footer is not left in the middle after a large step")
+  func tallFooterWithLargeStep() async throws {
+    let page = ScrollingPage.text(lines: 60)
+    let footer = ScrollingPage.block(0x3366CC, height: 40)
+    let views = [0, 45, 90].map { top in
+      page.window(at: top).covered(by: footer, row: 80)
+    }
+
+    let result = try await join(views)
+
+    #expect(result == page.window(at: 0, height: 210).covered(by: footer, row: 170))
+  }
+
+  @Test("A jump inside a pane between fixed text gives a warning")
+  func jumpBetweenFixedText() async throws {
+    let page = ScrollingPage.text(lines: 60)
+    let top = ScrollingPage.text(lines: 2, seed: 8).window(at: 0, height: 36)
+    let bottom = ScrollingPage.text(lines: 3, seed: 9).window(at: 0, height: 44)
+    let views = [0, 5, 10, 700].map { offset in
+      ScrollingPage(rows: top.rows + page.window(at: offset, height: 40).rows + bottom.rows)
+    }
+
+    _ = try await join(views)
+
+    #expect(isWarningNow)
+  }
+
+  @Test("A very narrow area joins, and warns about a jump")
+  func narrowArea() async throws {
+    let page = ScrollingPage.text(lines: 60, width: 20)
+
+    let result = try await join([0, 20, 60, 700].map { page.window(at: $0) })
+
+    #expect(result == page.window(at: 0, height: 180))
+    #expect(isWarningNow)
+  }
+
   @Test("A blinking cursor does not stop the joining")
   func blinkingCursor() async throws {
     let page = ScrollingPage.text(lines: 30)
@@ -305,9 +370,7 @@ struct ScrollingCaptureTests {
   func oneAtATime() async throws {
     let page = ScrollingPage.text(lines: 30)
     screen.scrolling = [try page.window(at: 0).image(), try page.window(at: 40).image()]
-    cropt.user.selection = AreaSelection(
-      display: Display(id: 1, size: CGSize(width: 500, height: 500), scale: 1),
-      rect: CGRect(x: 0, y: 0, width: 160, height: 120))
+    cropt.user.selection = Self.area
     let controls = cropt.scrollingControls
     let controller = cropt.controller
     controls.decide = { _ in
@@ -334,9 +397,7 @@ struct ScrollingCaptureTests {
     let page = ScrollingPage.text(lines: 30)
     screen.scrollingFailure = .failed
     screen.scrolling = [try page.window(at: 0).image(), try page.window(at: 40).image()]
-    cropt.user.selection = AreaSelection(
-      display: Display(id: 1, size: CGSize(width: 500, height: 500), scale: 1),
-      rect: CGRect(x: 0, y: 0, width: 160, height: 120))
+    cropt.user.selection = Self.area
     cropt.scrollingControls.decide = { $0.message.contains("stopped") ? .finish : nil }
 
     await cropt.controller.perform(.captureScrolling)

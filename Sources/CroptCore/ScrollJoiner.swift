@@ -28,13 +28,14 @@ actor ScrollJoiner {
   /// The image so far, or `nil` before the first frame.
   var image: CGImage? { joined?.image() }
 
-  /// Adds what is new in `frame`. A frame that cannot be joined changes only the status.
-  func add(_ frame: CGImage) -> ScrollingProgress {
+  /// Adds what is new in `frame`. A frame that cannot be joined changes only the status. Throws when
+  /// macOS cannot read the frame.
+  func add(_ frame: CGImage) throws -> ScrollingProgress {
     // Once full, the image is final.
     guard status != .full else { return progress }
     // Frees what macOS used for this frame now. The preview shares the memory of the joined rows,
     // which would be copied if it were still in use for the next frame.
-    status = autoreleasepool { join(frame) }
+    status = try autoreleasepool { try join(frame) }
     return progress
   }
 
@@ -49,24 +50,32 @@ actor ScrollJoiner {
       status: status, width: joined?.width ?? 0, height: joined?.height ?? 0, preview: preview)
   }
 
-  private func join(_ image: CGImage) -> ScrollingProgress.Status {
-    guard let frame = ScrollFrame(image, colorSpace: joined?.colorSpace) else { return .lost }
+  private func join(_ image: CGImage) throws -> ScrollingProgress.Status {
+    guard let frame = ScrollFrame(image, colorSpace: joined?.colorSpace) else {
+      throw ScreenCaptureError.failed
+    }
     guard var joined, let reference else {
       return start(with: frame)
     }
     guard let movement = matcher.movement(from: reference, to: frame) else { return .lost }
     // Keeps the older reference while nothing moves. If a movement was too small to notice, the
     // next frames still show it.
-    guard movement != 0 else { return .joining }
-    self.reference = frame
-    referenceTop += movement
-    guard referenceTop + frame.height > joined.height else { return .joining }
+    guard movement.distance != 0 else { return .joining }
 
-    // Gives up the other copy first, so the rows change in place.
-    self.joined = nil
-    joined.extend(with: frame, at: referenceTop)
-    self.joined = joined
-    preview = joined.preview(fitting: previewSize)
+    let top = referenceTop + movement.distance
+    if top + frame.height > joined.height {
+      guard
+        let end = joined.endOfScrolledRows(
+          comparedWith: frame, at: top, scrollingRows: movement.scrollingRows)
+      else { return .lost }
+      // Gives up the other copy first, so the rows change in place.
+      self.joined = nil
+      joined.replaceRows(from: end, with: frame, at: top)
+      self.joined = joined
+      preview = joined.preview(fitting: previewSize)
+    }
+    self.reference = frame
+    referenceTop = top
     return joined.isFull ? .full : .joining
   }
 
@@ -103,94 +112,85 @@ private struct JoinedRows {
 
   var isFull: Bool { height == limit }
 
-  /// Adds the rows of `frame` below the end. Its first row belongs at row `top`.
-  mutating func extend(with frame: ScrollFrame, at top: Int) {
-    let end = firstOutdatedRow(comparedWith: frame, at: top)
+  /// Replaces everything from row `end` on with rows of `frame`, whose first row belongs at row
+  /// `top`.
+  mutating func replaceRows(from end: Int, with frame: ScrollFrame, at top: Int) {
     bytes.count = end * bytesPerRow
     height = end
     append(frame, from: end - top)
   }
 
-  /// Finds a fixed footer or floating button near the end, which `frame` shows further down.
-  /// Everything from there on comes from `frame`, so the footer ends up only at the very end.
-  private func firstOutdatedRow(comparedWith frame: ScrollFrame, at top: Int) -> Int {
-    let third = frame.height / 3
-    // Never looks at the top third of `frame`, where a fixed header may be.
-    let start = max(height - third, top + third)
-    guard start < height else { return height }
-    // Where the last row joined was on screen, the same thing is there in `frame` if it is fixed.
-    let distanceToBottom = frame.height - height
-    return (start..<height).first {
-      isFixed($0, shownAt: $0 + distanceToBottom, scrolledTo: $0 - top, in: frame)
-    } ?? height
+  /// Finds where a fixed footer or a floating button starts, or the end when there is none.
+  ///
+  /// `frame` shows them further down. When everything from there on comes from `frame`, they end up
+  /// only at the very end. Returns `nil` when a fixed header covers a row that `frame` should give.
+  func endOfScrolledRows(
+    comparedWith frame: ScrollFrame, at top: Int, scrollingRows: Range<Int>
+  ) -> Int? {
+    var end = height - (frame.height - scrollingRows.upperBound)
+    let start = max(height - frame.height / 3, top)
+    if start < height, var row = (start..<height).first(where: { isFixed($0, in: frame, at: top) })
+    {
+      // The round edge or the shadow of a button is too narrow or too faint to notice by itself.
+      while row > start, !changedTiles(inRow: row - 1, comparedWith: frame, at: top).isEmpty {
+        row -= 1
+      }
+      end = min(end, row)
+    }
+    return end >= top + scrollingRows.lowerBound ? end : nil
+  }
+
+  /// The tiles of a joined row that `frame` shows differently.
+  private func changedTiles(
+    inRow row: Int, comparedWith frame: ScrollFrame, at top: Int
+  ) -> [(index: Int, tile: ScrollFrame.Tile)] {
+    let tiles = ScrollBitmap.tiles(
+      in: bytes, from: row * frame.tilesPerRow, count: frame.tilesPerRow)
+    return tiles.enumerated().filter { index, tile in
+      tile.differs(from: frame.tile(index, row: row - top), byMoreThan: ScrollFrame.tolerance)
+    }.map { (index: $0.offset, tile: $0.element) }
   }
 
   /// Whether a joined row holds something that did not scroll: `frame` still shows it at the same
-  /// height, and shows something else where the row should be now.
-  private func isFixed(
-    _ row: Int, shownAt fixedRow: Int, scrolledTo scrolledRow: Int, in frame: ScrollFrame
-  ) -> Bool {
-    let tiles = tiles(ofRow: row, count: frame.tilesPerRow)
-    let changed = tiles.indices.filter {
-      tiles[$0].differs(
-        from: frame.tile($0, row: scrolledRow), byMoreThan: ScrollFrame.tolerance)
-    }
-    // A scroll bar in `frame` also changes the row, but the joined row is the better one.
+  /// height on screen, and shows something else where the row should be now.
+  private func isFixed(_ row: Int, in frame: ScrollFrame, at top: Int) -> Bool {
+    let changed = changedTiles(inRow: row, comparedWith: frame, at: top)
+    // A scroll bar in `frame` also changes the row. Then the joined row is the better one.
     guard let first = changed.first, let last = changed.last,
-      last - first >= ScrollFrame.scrollBarTiles
+      last.index - first.index >= frame.scrollBarTiles
     else { return false }
+    // The last joined row was at the bottom of the area when it was joined.
+    let rowOnScreen = row + frame.height - height
     return changed.contains {
-      !tiles[$0].differs(
-        from: frame.tile($0, row: fixedRow), byMoreThan: ScrollFrame.seeThroughTolerance)
-    }
-  }
-
-  private func tiles(ofRow row: Int, count: Int) -> [ScrollFrame.Tile] {
-    unsafe bytes.withUnsafeBytes { bytes in
-      (0..<count).map { tile in
-        unsafe bytes.loadUnaligned(
-          fromByteOffset: row * bytesPerRow + tile * ScrollFrame.bytesPerTile,
-          as: ScrollFrame.Tile.self)
-      }
+      !$0.tile.differs(
+        from: frame.tile($0.index, row: rowOnScreen),
+        byMoreThan: ScrollFrame.seeThroughTolerance)
     }
   }
 
   private mutating func append(_ frame: ScrollFrame, from firstRow: Int) {
     let end = min(frame.height, firstRow + limit - height)
-    unsafe frame.tiles.withUnsafeBytes { tiles in
-      unsafe bytes.append(contentsOf: tiles[(firstRow * bytesPerRow)..<(end * bytesPerRow)])
-    }
+    ScrollBitmap.append(
+      frame.tiles[(firstRow * frame.tilesPerRow)..<(end * frame.tilesPerRow)], to: &bytes)
     height += end - firstRow
   }
 
   // MARK: Images
 
-  /// The whole image. It shares the memory of the rows, so let go of it before adding more, or the
-  /// rows are copied.
+  /// The whole image. It shares the memory of the rows, so let go of it before adding more.
   func image() -> CGImage? {
-    guard let provider = CGDataProvider(data: bytes as CFData) else { return nil }
-    return unsafe CGImage(
-      width: width, height: height, bitsPerComponent: 8,
-      bitsPerPixel: 8 * ScrollFrame.bytesPerPixel, bytesPerRow: bytesPerRow, space: colorSpace,
-      bitmapInfo: ScrollFrame.bitmapInfo, provider: provider, decode: nil,
-      shouldInterpolate: false, intent: .defaultIntent)
+    ScrollBitmap.image(
+      of: bytes, width: width, height: height, bytesPerRow: bytesPerRow, colorSpace: colorSpace)
   }
 
   /// Draws the end of the image as wide as `size`, so the user sees what was joined last.
   func preview(fitting size: CGSize) -> CGImage? {
     let scale = min(1, size.width / CGFloat(width))
     let rows = min(height, Int(size.height / scale))
-    let canvasWidth = max(1, Int(CGFloat(width) * scale))
-    let canvasHeight = max(1, Int(CGFloat(rows) * scale))
     let end = CGRect(x: 0, y: height - rows, width: width, height: rows)
-    guard
-      let source = image()?.cropping(to: end),
-      let canvas = unsafe CGContext(
-        data: nil, width: canvasWidth, height: canvasHeight, bitsPerComponent: 8, bytesPerRow: 0,
-        space: colorSpace, bitmapInfo: ScrollFrame.bitmapInfo.rawValue)
-    else { return nil }
-    canvas.interpolationQuality = .low
-    canvas.draw(source, in: CGRect(x: 0, y: 0, width: canvasWidth, height: canvasHeight))
-    return canvas.makeImage()
+    guard let source = image()?.cropping(to: end) else { return nil }
+    return ScrollBitmap.resized(
+      source, width: max(1, Int(CGFloat(width) * scale)),
+      height: max(1, Int(CGFloat(rows) * scale)), colorSpace: colorSpace)
   }
 }

@@ -48,6 +48,8 @@ final class AreaStream: NSObject, SCStreamOutput, SCStreamDelegate, Sendable {
     }
     // Fails when macOS stopped the stream first. It is stopped either way.
     try? await stream.stopCapture()
+    // Apple does not say whether the stream keeps the receiver alive, so this does.
+    withExtendedLifetime(receiver) {}
   }
 
   func stream(

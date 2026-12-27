@@ -37,9 +37,10 @@ final class ScrollingControlsView: NSView {
     messageCard.contentViewMargins = CGSize(width: 8, height: 6)
     messageCard.contentView = message
 
-    let buttonRow = NSStackView(views: [
-      makeButton("Cancel", choosing: .cancel), makeButton("Finish", choosing: .finish),
-    ])
+    let finish = makeButton("Finish", choosing: .finish)
+    // There is nothing to keep before the first image. `show` turns it on.
+    finish.isEnabled = false
+    let buttonRow = NSStackView(views: [makeButton("Cancel", choosing: .cancel), finish])
     buttonRow.distribution = .fillEqually
 
     let column = NSStackView(views: [preview, dimensions, messageCard, buttonRow])
