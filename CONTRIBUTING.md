@@ -56,6 +56,16 @@ The app implements the protocol with real macOS calls, and the tests implement i
 
 It is kept across restarts by itself. A new tab is a new file and one line in `SettingsTabs.swift`.
 
+### Add an Annotation
+
+An Annotation is a value the Editor keeps in order, from bottom to top. Undo keeps earlier copies of the whole list, so it needs no code of its own.
+
+1. Write a `struct` that follows `Annotation`, in its own file in `Sources/CroptCore/Editor`. Its positions are pixels of the original image, so they stay right after a crop.
+2. In `draw(on:)`, draw in `canvas.context`. The window and the Export both use it. `canvas.pixelsBeneath(in:)` gives what is under it, and `canvas.annotations` gives all the others.
+3. In the same file, add its tool in an extension of `EditorTool`, with an `EditorDrag` that says what a drag does. Then add the tool to `EditorTool.all`.
+
+Test it through the Export: `editor.press`, `drag` and `release`, then copy and compare pixels, as `EditorRenderingTests` does.
+
 ## Style
 
 Follow the [Swift API Design Guidelines](https://swift.org/documentation/api-design-guidelines/) for names and the [Google Swift Style Guide](https://google.github.io/swift/) for the rest. The most important rule is clarity where the code is used:

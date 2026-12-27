@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private let application: NSApplication
   private let quickAccess = QuickAccessStack()
   private let settingsWindow: SettingsWindow
+  private let editorWindows: EditorWindows
   private let controller: AppController
   private var menuBarIcon: MenuBarIcon?
   private var globalShortcuts: GlobalShortcuts?
@@ -15,6 +16,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     self.application = application
     let settingsWindow = SettingsWindow(application: application)
     self.settingsWindow = settingsWindow
+    let editorWindows = EditorWindows(application: application)
+    self.editorWindows = editorWindows
     self.controller = AppController(
       application: RunningApplication(application),
       screen: DisplayScreen(),
@@ -26,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       saveFolders: SaveFolders(application: application),
       settingsStore: SettingsStore(.standard),
       settingsWindow: settingsWindow,
+      editorWindows: editorWindows,
       clock: SystemClock(),
       messages: MessageWindow(application: application))
   }
@@ -40,6 +44,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await self?.controller.perform(action, on: id) }
       },
       fileForDragging: { [weak self] in self?.controller.fileForDragging($0) })
+    editorWindows.handlers = EditorHandlers(
+      perform: { [weak self] action, editor in
+        Task { await self?.controller.perform(action, in: editor) }
+      },
+      prepareForDragging: { [weak self] editor in
+        Task { await self?.controller.prepareForDragging(from: editor) }
+      },
+      fileForDragging: { [weak self] in self?.controller.fileForDragging(from: $0) },
+      fileWasDropped: { [weak self] in self?.controller.fileWasDropped(from: $0) })
     menuBarIcon = MenuBarIcon(items: controller.menuItems) { [weak self] in self?.perform($0) }
     globalShortcuts = GlobalShortcuts(controller.globalShortcuts) { [weak self] in
       self?.perform($0)

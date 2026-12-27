@@ -11,11 +11,11 @@ public struct Thumbnail: Identifiable, Sendable {
   /// Tells this Thumbnail from the others.
   public let id: ID
   /// A small copy of the Capture, only for showing on screen.
-  public let preview: CGImage
+  public internal(set) var preview: CGImage
   /// How large the Capture was on screen, in points.
-  public let sizeOnScreen: CGSize
+  public internal(set) var sizeOnScreen: CGSize
   /// The whole Capture. This is what leaves the app.
-  let export: Export
+  var export: Export
   /// Whether the user has saved this Capture.
   var isSaved = false
 
@@ -26,6 +26,7 @@ public struct Thumbnail: Identifiable, Sendable {
       isSaved
         ? ThumbnailButton(title: "Saved", symbol: "checkmark.circle.fill", action: .save)
         : ThumbnailButton(title: "Save", symbol: "square.and.arrow.down", action: .save),
+      ThumbnailButton(title: "Edit", symbol: "pencil", action: .edit),
       ThumbnailButton(title: "Close", symbol: "xmark", action: .close),
     ]
   }
@@ -37,6 +38,8 @@ public enum ThumbnailAction: Equatable, Sendable {
   case copy
   /// Write the whole image to a new file in the user's folder.
   case save
+  /// Open the Capture in the Editor.
+  case edit
   /// Take the Thumbnail off the screen and discard its Capture.
   case close
 }
