@@ -22,6 +22,8 @@ final class User {
   private var whenIdle: [(rounds: Int, resume: CheckedContinuation<Void, Never>)] = []
   /// The time of the last event. The user takes a second for each action.
   private var time = ProcessInfo.processInfo.systemUptime
+  /// How often the user pressed a button. The events of one click share it, as on a real Mac.
+  private var clickNumber = 0
   private var modifiers: NSEvent.ModifierFlags = []
   /// The window in which the pointer went down, until it goes up.
   private var pressed: (window: NSWindow, button: MouseButton, count: Int)?
@@ -88,12 +90,18 @@ final class User {
   }
 
   /// Lets `duration` pass for Cropt, and does everything it was waiting to do, in order.
-  func letTimePass(_ duration: Duration) async {
-    step("let \(duration) pass")
-    let limit = mac.clock.now + TimeInterval(duration.components.seconds)
-    repeat { await settle() } while mac.clock.moveToNextEnd(notBeyond: limit)
-    time += TimeInterval(duration.components.seconds)
-    await settle()
+  func letTimePass(
+    _ duration: Duration, file: String = #fileID, line: Int = #line
+  ) async throws {
+    let seconds = duration.components.seconds
+    step("let \(seconds) seconds pass")
+    let limit = mac.clock.now + TimeInterval(seconds)
+    // What waits for the clock can start to wait again, after some work away from the main thread.
+    repeat {
+      try await waitUntilBackgroundRests(file: file, line: line)
+    } while mac.clock.moveToNextEnd(notBeyond: limit)
+    time += TimeInterval(seconds)
+    try await waitUntilBackgroundRests(file: file, line: line)
   }
 
   // MARK: Windows
@@ -133,14 +141,6 @@ final class User {
     windows.filter { $0.title == "Thumbnail" }.sorted { $0.frame.minY < $1.frame.minY }
   }
 
-  /// Waits for the Editor that has the keyboard.
-  func editor(file: String = #fileID, line: Int = #line) async throws -> EditorPage {
-    let window = try await find("an Editor with the keyboard", file: file, line: line) {
-      application.keyWindow as? EditorWindow
-    }
-    return try EditorPage(window, user: self)
-  }
-
   var editorWindows: [NSWindow] { windows.filter { $0 is EditorWindow } }
 
   // MARK: Controls
@@ -151,7 +151,8 @@ final class User {
   ) async throws -> Control {
     var last: CGRect?
     return try await find("“\(name)” in “\(window.title)”", file: file, line: line) {
-      let found = window.controls.filter { $0.isCalled(name) }
+      let all = window.controls.filter { $0.isCalled(name) }
+      let found = all.allSatisfy(\.isText) ? all : all.filter { !$0.isText }
       guard let first = found.first else { return nil }
       // SwiftUI lists some controls twice, one inside the other.
       if let other = found.first(where: { !$0.frame.insetBy(dx: -1, dy: -1).contains(first.center) }
@@ -246,6 +247,7 @@ final class User {
     // A person takes a while between two clicks, but not within a double click.
     time += count == 1 ? 1 : 0.1
     pressed = (window, button, count)
+    clickNumber += 1
     guard !activate(window, at: point) else { return }
     addMouse(button == .left ? .leftMouseDown : .rightMouseDown, at: point)
   }
@@ -283,20 +285,27 @@ final class User {
   private func activate(_ window: NSWindow, at point: CGPoint) -> Bool {
     guard QuietMac.isOn, QuietMac.keyWindow !== window else { return false }
     let view = unsafe window.contentView?.superview?.hitTest(window.convertPoint(fromScreen: point))
-    let takesClick = view?.acceptsFirstMouse(for: nil) == true
+    let event = NSEvent.mouseEvent(
+      with: .leftMouseDown, location: window.convertPoint(fromScreen: point), modifierFlags: [],
+      timestamp: time, windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+      clickCount: 1, pressure: 1)
+    // A popover belongs to its window, so the first click in it already counts.
+    let isPopover = window.parent != nil && window.parent === QuietMac.keyWindow
+    let takesClick = isPopover || view?.acceptsFirstMouse(for: event) == true
     if !window.styleMask.contains(.nonactivatingPanel) {
       QuietMac.activate()
       window.orderFront(nil)
     }
-    if window.canBecomeKey { QuietMac.makeKey(window) }
+    if window.canBecomeKey, !isPopover { QuietMac.makeKey(window) }
     return !takesClick && window.canBecomeKey
   }
 
   private func addMouse(_ type: NSEvent.EventType, at point: CGPoint) {
     guard let pressed else { return }
     lastPlace = point
+    time += 0.01
     let (window, _, count) = pressed
-    let (time, modifiers) = (time, modifiers)
+    let (time, modifiers, clickNumber) = (time, modifiers, clickNumber)
     application.add(
       TestApplication.UserEvent(
         type: type,
@@ -305,7 +314,8 @@ final class User {
           let isUp = [.leftMouseUp, .rightMouseUp].contains(type)
           return NSEvent.mouseEvent(
             with: type, location: window.convertPoint(fromScreen: point), modifierFlags: modifiers,
-            timestamp: time, windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+            timestamp: time, windowNumber: window.windowNumber, context: nil,
+            eventNumber: clickNumber,
             clickCount: count, pressure: isUp ? 0 : 1)
         }, pointer: point))
   }
@@ -335,17 +345,27 @@ final class User {
     await settle()
   }
 
-  /// Presses a letter, usually with ⌘.
-  func press(_ letter: String, _ modifiers: NSEvent.ModifierFlags) async {
-    step("press \(letter) with \(modifiers.rawValue)")
-    addKey(letter, code: 0, modifiers)
+  /// Presses ⌘ and a letter, and also ⇧ when the letter is a capital.
+  func pressCommand(_ letter: String) async {
+    let isCapital = letter != letter.lowercased()
+    let modifiers: NSEvent.ModifierFlags = isCapital ? [.command, .shift] : .command
+    step("press \(modifiers.contains(.shift) ? "⇧" : "")⌘\(letter.uppercased())")
+    addKey(letter, code: Self.code(of: letter), modifiers)
     await settle()
   }
 
   func type(_ text: String) async {
     step("type “\(text)”")
-    for letter in text { addKey(String(letter), code: 0, []) }
+    for letter in text { addKey(String(letter), code: Self.code(of: String(letter)), []) }
     await settle()
+  }
+
+  /// Where a letter is on an American keyboard. Only shortcuts look at this.
+  private static func code(of letter: String) -> UInt16 {
+    let codes: [String: UInt16] = [
+      "a": 0, "s": 1, "z": 6, "x": 7, "c": 8, "v": 9, "w": 13, "=": 24, "9": 25, "-": 27, "0": 29,
+    ]
+    return codes[letter.lowercased()] ?? 0
   }
 
   private func addKey(_ letter: String, code: UInt16, _ modifiers: NSEvent.ModifierFlags) {

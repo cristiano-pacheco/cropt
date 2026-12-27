@@ -10,7 +10,7 @@ extension User {
     }
     if !hasQuit {
       // The files that other apps took stay for 10 minutes.
-      await letTimePass(.seconds(600))
+      try await letTimePass(.seconds(600))
       quit()
       try await wait(for: "Cropt to quit") {
         // Here the scenario is over, so the user agrees to everything.
@@ -35,11 +35,19 @@ extension User {
       }
     }
     guard QuietMac.isOn else { return }
-    if NSRunningApplication.current.isActive {
+    let hasKeyFocus = NSApp.value(forKey: "_hasKeyFocus") as? Bool ?? false
+    if NSRunningApplication.current.isActive || hasKeyFocus {
       throw Failure("the test took the keyboard from the app in front")
     }
     let visible = realWindows.filter { ($0[kCGWindowAlpha] as? Double ?? 1) > 0 }
-    if !visible.isEmpty { throw Failure("\(visible.count) windows of the test can be seen") }
+    guard visible.isEmpty else {
+      let list = visible.map { facts in
+        let number = facts[kCGWindowNumber] as? Int
+        let window = NSApp.windows.first { $0.windowNumber == number }
+        return "\(window.map { "\($0)" } ?? "unknown to AppKit") \(facts)"
+      }
+      throw Failure("the person at this Mac can see: \(list.joined(separator: ", "))")
+    }
   }
 
   /// The windows of this process, as macOS has them.

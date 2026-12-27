@@ -11,12 +11,12 @@ struct ScenarioCommand {
     let output: String
   }
 
-  /// macOS itself keeps the scenario away from the user's things: it cannot write in the home
-  /// folder or change a setting, whatever the code does.
+  /// macOS itself keeps the scenario away from the user's things: whatever the code does, it cannot
+  /// change a setting, or write in the home folder or in the temporary files of other programs.
   private static let rules = """
     (version 1)
     (allow default)
-    (deny file-write* (subpath (param "HOME")))
+    (deny file-write* (subpath (param "HOME")) (subpath (param "ALL_TEMPORARY")))
     (deny user-preference-write)
     (deny network*)
     (allow network* (local unix) (remote unix))
@@ -33,13 +33,12 @@ struct ScenarioCommand {
     process.executableURL = URL(filePath: "/usr/bin/sandbox-exec")
     process.arguments = [
       "-p", Self.rules, "-D", "HOME=\(path(FileManager.default.homeDirectoryForCurrentUser))",
+      "-D", "ALL_TEMPORARY=\(path(FileManager.default.temporaryDirectory))",
       "-D", "EVIDENCE=\(path(evidence))", "-D", "TEMPORARY=\(path(temporaryFolder))",
       program.path(percentEncoded: false),
       "--scenario", job.scenario.name, "--scale", String(job.scale), "--evidence", path(evidence),
+      "--folder", path(temporaryFolder),
     ]
-    process.environment = ProcessInfo.processInfo.environment.merging([
-      "TMPDIR": path(temporaryFolder)
-    ]) { $1 }
     // A file and not a pipe, because a full pipe would stop the scenario.
     let log = temporaryFolder.appending(component: "output.txt")
     try Data().write(to: log)

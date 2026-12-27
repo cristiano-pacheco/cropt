@@ -21,6 +21,16 @@ extension User {
     return mac.screen.picture(at: area)
   }
 
+  /// Clicks Edit in the only Thumbnail, and waits until its Editor has the keyboard.
+  func edit(file: String = #fileID, line: Int = #line) async throws -> EditorPage {
+    let open = editorWindows
+    try await click("Edit", in: thumbnail(file: file, line: line), file: file, line: line)
+    let window = try await find("a new Editor with the keyboard", file: file, line: line) {
+      editorWindows.first { $0.isKeyWindow && !open.contains($0) }
+    }
+    return try EditorPage(window, user: self)
+  }
+
   /// Drags over `area` in the selection that is open.
   func selectArea(_ area: CGRect, file: String = #fileID, line: Int = #line) async throws {
     let panel = try await selectionPanel(file: file, line: line)

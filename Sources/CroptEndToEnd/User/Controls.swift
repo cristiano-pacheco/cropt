@@ -11,13 +11,23 @@ struct Control {
   let frame: CGRect
   let isEnabled: Bool
   let value: Any?
+  /// Whether it is only a text. The text beside a switch has the same name as the switch.
+  let isText: Bool
   fileprivate let element: NSObject
 
   fileprivate init?(_ element: NSObject) {
-    let names = ["accessibilityLabel", "accessibilityTitle"].compactMap {
+    // The picture of a button is not something to click by itself.
+    guard !(element is NSImageCell) else { return nil }
+    isText = element.answer("accessibilityRole") as? String == "AXStaticText"
+    var names = ["accessibilityLabel", "accessibilityTitle", "accessibilityPlaceholderValue"].map {
       element.answer($0) as? String
     }
-    guard let name = names.first(where: { !$0.isEmpty }),
+    if isText { names.append(element.answer("accessibilityValue") as? String) }
+    // The text beside a switch or a menu is what VoiceOver calls it.
+    let title = element.answer("accessibilityTitleUIElement") as? NSObject
+    names.append(title?.answer("accessibilityLabel") as? String)
+    names.append(title?.answer("accessibilityValue") as? String)
+    guard let name = names.lazy.compactMap(\.self).first(where: { !$0.isEmpty }),
       let frame = (element.answer("accessibilityFrame") as? NSValue)?.rectValue,
       frame.width > 0, frame.height > 0
     else { return nil }

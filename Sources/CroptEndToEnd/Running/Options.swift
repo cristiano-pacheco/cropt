@@ -27,7 +27,12 @@ struct Options {
   /// With real focus, the scale is that of the display.
   var scales: [Int] { chosenScale.map { [$0] } ?? (focus == .real ? [1] : [1, 2]) }
   private(set) var rounds = 1
-  private(set) var evidence = URL(filePath: ".build/e2e")
+  /// Where one scenario keeps its files.
+  private(set) var folder = FileManager.default.temporaryDirectory
+  var evidence: URL {
+    chosenEvidence ?? URL(filePath: focus == .real ? ".build/e2e-real-focus" : ".build/e2e")
+  }
+  private var chosenEvidence: URL?
   private var chosenScale: Int?
   private var filter = ""
   private var focus = Scenario.Focus.quiet
@@ -54,7 +59,8 @@ struct Options {
       case "--another-app": command = .beAnotherApp
       case "--rounds": rounds = try number(argument)
       case "--scale": chosenScale = try number(argument)
-      case "--evidence": evidence = URL(filePath: arguments.next() ?? "")
+      case "--evidence": chosenEvidence = URL(filePath: arguments.next() ?? "")
+      case "--folder": folder = URL(filePath: arguments.next() ?? "")
       case "--scenario":
         let name = arguments.next()
         guard let scenario = Scenario.all.first(where: { $0.name == name }) else {

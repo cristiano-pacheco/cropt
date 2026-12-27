@@ -15,12 +15,14 @@ enum ScenarioProcess {
   /// What the user did last, for when the main thread never comes back.
   nonisolated private static let lastStep = Mutex("start Cropt")
 
-  static func run(_ scenario: Scenario, scale: CGFloat, evidence: URL) -> Never {
+  static func run(_ scenario: Scenario, scale: CGFloat, folder: URL, evidence: URL) -> Never {
     // Creates the application, and it has to be this class.
     guard let application = TestApplication.shared as? TestApplication else {
       fatalError("The application was created too early")
     }
     application.setActivationPolicy(.accessory)
+    // The theme of a Mac at night, because Cropt has to be light also then.
+    application.appearance = NSAppearance(named: .darkAqua)
     Evidence.folder = evidence
     var scale = scale
     switch scenario.focus {
@@ -33,7 +35,6 @@ enum ScenarioProcess {
     }
     turnOnAccessibility(of: application)
 
-    let folder = FileManager.default.temporaryDirectory
     let mac: TestMac
     do {
       mac = try TestMac(application: application, folder: folder, scale: scale)
@@ -85,11 +86,21 @@ enum ScenarioProcess {
 
   /// The runner also stops a process that takes too long, but only this one knows the last step.
   private static func stopWhenStuck() {
+    let evidence = Evidence.folder
     Thread.detachNewThread {
-      Thread.sleep(forTimeInterval: Runner.limit - 2)
+      Thread.sleep(forTimeInterval: Runner.limit - 3)
+      // What every thread is doing now.
+      let sample = Process()
+      sample.executableURL = URL(filePath: "/usr/bin/sample")
+      sample.arguments = [
+        "\(getpid())", "1", "-file",
+        evidence.appending(component: "stuck.txt").path(percentEncoded: false),
+      ]
+      try? sample.run()
+      sample.waitUntilExit()
       end(
         .failed,
-        "took longer than \(Int(Runner.limit)) seconds. The last step was: "
+        "took too long. stuck.txt has what it was doing. The last step was: "
           + lastStep.withLock { $0 })
     }
   }

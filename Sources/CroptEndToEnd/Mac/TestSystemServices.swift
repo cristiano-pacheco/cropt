@@ -1,7 +1,7 @@
 import AppKit
-import CroptCore
 
 @testable import CroptApp
+@testable import CroptCore
 
 /// Settings in memory.
 @MainActor
@@ -10,6 +10,12 @@ final class TestSettings: SettingsStoring {
 
   func data(for name: String) -> Data? { values[name] }
   func set(_ data: Data, for name: String) { values[name] = data }
+
+  /// Changes a setting as if the user had done it the last time Cropt ran. Do it before Cropt
+  /// reads it.
+  func set<Value>(_ key: SettingKey<Value>, to value: Value) {
+    values[key.name] = try? JSONEncoder().encode(value)
+  }
 }
 
 /// The keys Cropt listens for while any app is in front.

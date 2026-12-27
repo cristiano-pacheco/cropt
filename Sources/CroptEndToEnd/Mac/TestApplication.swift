@@ -20,6 +20,8 @@ final class TestApplication: NSApplication {
   /// Whether a question is open. A real one is a modal window.
   var hasOpenQuestion = false
   private(set) var hasQuit = false
+  /// `Computing.mainThreadTime` when the last event arrived.
+  private(set) var startOfEvent: TimeInterval = 0
   private var pending: [UserEvent] = []
   private var current: NSEvent?
   private var quitting: ((Bool) -> Void)?
@@ -83,7 +85,7 @@ final class TestApplication: NSApplication {
       else { return nil }
       // The events of the person at this Mac never reach the test.
       let isWanted =
-        !Self.userEvents.contains(event.type)
+        !Self.userEvents.contains(event.type) && !isAboutRealFocus(event)
         && mask.contains(NSEvent.EventTypeMask(type: event.type))
       if isWanted, !dequeue { return event }
       _ = super.nextEvent(matching: wanted, until: .distantPast, inMode: mode, dequeue: true)
@@ -92,6 +94,17 @@ final class TestApplication: NSApplication {
         return event
       }
     }
+  }
+
+  /// Whether macOS says that the app or its window got or lost the keyboard of this Mac. In quiet
+  /// mode only the test decides that. AppKit would believe macOS, and a click on the window with the
+  /// keyboard would then do nothing except bring it to the front.
+  private func isAboutRealFocus(_ event: NSEvent) -> Bool {
+    guard QuietMac.isOn, event.type == .appKitDefined else { return false }
+    // AppKit has no names for the two about a window.
+    let windowFocus: Set<Int16> = [22, 23]
+    return [.applicationActivated, .applicationDeactivated].contains(event.subtype)
+      || windowFocus.contains(event.subtype.rawValue)
   }
 
   private func nextUserEvent(matching mask: NSEvent.EventTypeMask, dequeue: Bool) -> NSEvent? {
@@ -108,16 +121,30 @@ final class TestApplication: NSApplication {
         if !dequeue { pending.remove(at: index) }
         continue
       }
-      if dequeue { current = made }
+      if dequeue {
+        current = made
+        noteButtons(made.type)
+      }
       return made
     }
     return nil
+  }
+
+  private func noteButtons(_ type: NSEvent.EventType) {
+    switch type {
+    case .leftMouseDown: QuietMac.pressedButtons |= 1
+    case .leftMouseUp: QuietMac.pressedButtons &= ~1
+    case .rightMouseDown: QuietMac.pressedButtons |= 2
+    case .rightMouseUp: QuietMac.pressedButtons &= ~2
+    default: break
+    }
   }
 
   override var currentEvent: NSEvent? { current ?? super.currentEvent }
 
   /// `NSApplication` gives plain keys only to the app that macOS has in front.
   override func sendEvent(_ event: NSEvent) {
+    startOfEvent = Computing.mainThreadTime
     if QuietMac.isOn, [.keyDown, .keyUp].contains(event.type),
       !event.modifierFlags.contains(.command), let window = QuietMac.keyWindow
     {
