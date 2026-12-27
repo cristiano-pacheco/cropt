@@ -46,6 +46,25 @@ struct EditorStartTests {
     #expect(drawn.style.thickness == 10)
   }
 
+  @Test("Text and Counters start with the chosen colour, and with sizes of their own")
+  func writing() async throws {
+    let cropt = InMemoryCropt(screen: screen, settings: store)
+    cropt.controller.settings[.editorColor] = .black
+    cropt.controller.settings[.editorThickness] = 2
+
+    let editor = try await openEditor(in: cropt)
+
+    for key in ["t", "n"] {
+      editor.chooseTool(withKey: key)
+      #expect(editor.style.color == .black)
+      #expect(editor.style.thickness > 20)
+    }
+    // From then on, each keeps its own.
+    editor.restyle { $0.color = .red }
+    editor.chooseTool(withKey: "t")
+    #expect(editor.style.color == .black)
+  }
+
   @Test("The pencil starts as the user chose, and the highlighter keeps its own style")
   func marking() async throws {
     let highlighter = try #require(EditorTool.all.first { $0.key == "h" })

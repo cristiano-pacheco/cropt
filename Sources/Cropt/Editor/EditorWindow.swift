@@ -45,6 +45,7 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
     let toolbar = NSHostingView(
       rootView: EditorToolbar(
         editor: editor, view: canvas.viewState, handlers: handlers,
+        undo: { [weak canvas] in canvas?.undo() }, redo: { [weak canvas] in canvas?.redo() },
         zoom: { [weak canvas] in canvas?.zoom($0) }))
     toolbar.sizingOptions = [.minSize]
     let content = NSView()
@@ -108,8 +109,8 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
 
   // MARK: Main menu
 
-  @objc func undo(_ sender: Any?) { editor.undo() }
-  @objc func redo(_ sender: Any?) { editor.redo() }
+  @objc func undo(_ sender: Any?) { canvas.undo() }
+  @objc func redo(_ sender: Any?) { canvas.redo() }
   @objc func copy(_ sender: Any?) { handlers.perform(.copy, editor) }
   @objc func saveDocument(_ sender: Any?) { handlers.perform(.save, editor) }
   @objc func zoomIn(_ sender: Any?) { canvas.zoom(.larger) }
@@ -120,7 +121,7 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
   override func validateMenuItem(_ item: NSMenuItem) -> Bool {
     switch item.action {
     case #selector(undo): editor.canUndo
-    case #selector(redo): editor.canRedo
+    case #selector(redo): canvas.viewState.canRedo(in: editor)
     default: super.validateMenuItem(item)
     }
   }

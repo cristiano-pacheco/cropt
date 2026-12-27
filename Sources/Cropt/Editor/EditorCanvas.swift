@@ -8,6 +8,11 @@ import Observation
 final class EditorViewState {
   /// How many screen pixels each image pixel gets.
   fileprivate(set) var zoom: CGFloat = 1
+  /// Whether some of the typing was undone and can come back.
+  fileprivate(set) var canRedoTyping = false
+
+  /// Whether `EditorCanvas.redo` would do something.
+  func canRedo(in editor: Editor) -> Bool { canRedoTyping || editor.canRedo }
 }
 
 /// A change of zoom the user can ask for.
@@ -46,6 +51,10 @@ final class EditorCanvas: NSView {
   /// The crop, or the handles of the selected Annotation. They are drawn apart from the image: a crop
   /// drag does not redraw the image, and the handles can never be in the Export.
   private let overlay = EditorOverlay()
+  /// Takes the keys while the user writes on the image.
+  private var textView: EditorTextView?
+  /// The style of the text being written, to notice when the toolbar changes it.
+  private var typingStyle = AnnotationStyle()
   /// Whether the zoom follows the size of the window, to keep the whole image visible.
   private var isFitted = true
 
@@ -126,6 +135,7 @@ final class EditorCanvas: NSView {
       CGSize(
         width: area.width * pointsPerPixel + 2 * Self.margin,
         height: area.height * pointsPerPixel + 2 * Self.margin))
+    showTextView()
     needsDisplay = true
     overlay.needsDisplay = true
   }
@@ -154,6 +164,7 @@ final class EditorCanvas: NSView {
         keep(onImage, at: offset)
       }
     }
+    showTextView()
     overlay.needsDisplay = true
     unsafe window?.isDocumentEdited = editor.hasUnexportedChanges
   }
@@ -202,10 +213,88 @@ final class EditorCanvas: NSView {
 
   private var toleranceInPixels: CGFloat { Self.tolerance / pointsPerPixel }
 
+  // MARK: Writing
+
+  /// Shows the view for the keys over the text being written, or removes it.
+  private func showTextView() {
+    let field = editor.typingField
+    if let textView, textView.fieldID != field?.id { remove(textView) }
+    guard let field else { return }
+    let view = textView ?? addTextView(for: field)
+    followTypingStyle(in: view)
+    view.show(field, at: viewPoint(of: field.box.origin), scale: pointsPerPixel)
+  }
+
+  /// Puts a change of colour or size among the letters to undo, in the order they were made.
+  private func followTypingStyle(in view: EditorTextView) {
+    let old = typingStyle
+    guard editor.style != old else { return }
+    typingStyle = editor.style
+    view.breakUndoCoalescing()
+    // Undoing comes back here, and that is what makes it possible to redo.
+    view.undoManager?.registerUndo(withTarget: self) { canvas in
+      canvas.editor.restyle { $0 = old }
+      canvas.showTextView()
+    }
+  }
+
+  private func addTextView(for field: TypingField) -> EditorTextView {
+    let view = EditorTextView(
+      field,
+      handlers: EditorTextView.Handlers(
+        textChanged: { [weak self] in self?.textChanged(to: $0) },
+        escaped: { [weak self] in
+          self?.editor.stepBack()
+          self?.showTextView()  // At once, so the next key already chooses a tool.
+        }))
+    typingStyle = editor.style
+    textView = view
+    addSubview(view, positioned: .below, relativeTo: overlay)
+    unsafe window?.makeFirstResponder(view)
+    return view
+  }
+
+  private func remove(_ view: EditorTextView) {
+    textView = nil
+    viewState.canRedoTyping = false
+    view.inputContext?.discardMarkedText()
+    if unsafe window?.firstResponder === view { unsafe window?.makeFirstResponder(self) }
+    view.removeFromSuperview()
+  }
+
+  private func textChanged(to text: String) {
+    editor.write(text)
+    updateRedo()
+    // At once, so the letters are never behind the insertion point.
+    editorChanged()
+  }
+
+  /// While the user types, takes back the last letters or their style, and then the typing as a whole.
+  func undo() {
+    if let typing = textView?.undoManager, typing.canUndo { typing.undo() } else { editor.undo() }
+    updateRedo()
+  }
+
+  /// Makes the last undone change again.
+  func redo() {
+    if let typing = textView?.undoManager, typing.canRedo { typing.redo() } else { editor.redo() }
+    updateRedo()
+  }
+
+  private func updateRedo() {
+    viewState.canRedoTyping = textView?.undoManager?.canRedo == true
+  }
+
   // MARK: Pointer
 
   override func mouseDown(with event: NSEvent) {
     let point = location(of: event)
+    defer { showTextView() }
+    if event.clickCount == 2, editor.tool == .select,
+      editor.editText(at: imagePoint(at: point), tolerance: toleranceInPixels)
+    {
+      return
+    }
     if editor.press(at: imagePoint(at: point), tolerance: toleranceInPixels) {
       press = .tool
     } else {
@@ -233,6 +322,7 @@ final class EditorCanvas: NSView {
   override func mouseUp(with event: NSEvent) {
     if case .tool = press { editor.release() }
     press = nil
+    showTextView()  // A click with the text tool starts the typing.
     updateCursor(at: location(of: event))
   }
 
@@ -245,6 +335,7 @@ final class EditorCanvas: NSView {
   }
 
   private func updateCursor(at point: CGPoint) {
+    if let textView, textView.frame.contains(point) { return NSCursor.iBeam.set() }
     let point = imagePoint(at: point)
     guard editor.tool != .crop else { return updateCropCursor(at: point) }
     switch editor.annotationPart(at: point, tolerance: toleranceInPixels) {
@@ -296,6 +387,8 @@ final class EditorCanvas: NSView {
     case #selector(insertNewline) where editor.tool == .crop:
       // Leaves the crop as it is and shows the result.
       editor.choose(.select)
+    case #selector(insertNewline):
+      _ = editor.editSelectedText()
     case #selector(deleteBackward), #selector(deleteForward):
       editor.deleteSelection()
     default:
@@ -332,7 +425,11 @@ final class EditorCanvas: NSView {
     if editor.tool == .crop {
       drawCrop()
     } else if let annotation = editor.selectedAnnotation {
-      if let frame = annotation.selectionFrame { drawFrame(viewRect(of: frame)) }
+      if let frame = annotation.selectionFrame {
+        drawFrame(viewRect(of: frame).insetBy(dx: -3, dy: -3))  // Beside it, not over it.
+      }
+      // While typing, the pointer places the insertion point.
+      guard !editor.isTyping else { return }
       for handle in annotation.handles { drawHandle(at: handle.position) }
     }
   }
