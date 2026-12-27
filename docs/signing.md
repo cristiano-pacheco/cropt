@@ -18,15 +18,18 @@ Only the owner of the Mac should do this. No script in this repository creates o
 2. In the menu bar, choose **Keychain Access > Certificate Assistant > Create a Certificate**.
 3. Name: `Cropt Signing`. Identity Type: **Self Signed Root**. Certificate Type: **Code Signing**.
 4. Select **Let me override defaults** and set a long validity, such as 3650 days. The default is one year, and a replacement certificate is a new identity.
-5. Accept the other defaults and create it in the **login** keychain.
-6. Check that `security find-identity -p codesigning` lists `Cropt Signing`. It may say the certificate is not trusted. Signing is expected to work anyway, so do not change the trust settings.
-7. Run `scripts/bundle.sh`. When macOS asks whether `codesign` may use the key, choose **Always Allow**. If the script stops with a trust error, such as `CSSMERR_TP_NOT_TRUSTED`, use `CROPT_SIGNING_IDENTITY=- scripts/bundle.sh` for now and report it.
+5. **Leave the email field empty.** The assistant fills it in for you, so clear it. Every signed app carries a copy of the certificate, and anyone who downloads Cropt can read its fields. Put nothing personal in the others either.
+6. Accept the other defaults and create it in the **login** keychain.
+7. Check that `security find-identity -p codesigning` lists `Cropt Signing`. It says `CSSMERR_TP_NOT_TRUSTED`. Signing works anyway, so do not change the trust settings.
+8. Run `scripts/bundle.sh`. When macOS asks whether `codesign` may use the key, choose **Always Allow**.
 
 To confirm it worked, run `codesign --display --requirements - dist/Cropt.app`. The output must name a certificate, not a `cdhash`, and must stay the same after a code change and a rebuild.
 
 Then grant Screen Recording once more, because the identity changed from ad-hoc to the certificate.
 
-These steps have not been run on a Mac yet. No signing identity existed when they were written (2026-12-27).
+On 2026-12-27 these steps worked on the maintainer's Mac, with the certificate left untrusted. The signature named the certificate and had no `cdhash`. Nobody has yet confirmed that the permission survives a rebuild.
+
+GitHub signs releases with the same certificate. See [Signing secrets](releasing.md#signing-secrets).
 
 ## Keep the key safe
 

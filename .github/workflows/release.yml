@@ -1,0 +1,118 @@
+# A tag such as v1.2.3 builds the DMG and publishes it. See docs/releasing.md.
+# "Run workflow" on a branch is a rehearsal: it builds and signs the DMG but publishes nothing.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-26 # arm64
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      label: ${{ steps.preflight.outputs.label }}
+      identity: ${{ steps.preflight.outputs.identity }}
+      prerelease: ${{ steps.preflight.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the tag and the signing secrets
+        id: preflight
+        env:
+          # Only whether each secret exists. The values stay out of this step.
+          HAS_CERTIFICATE: ${{ secrets.CROPT_SIGNING_P12_BASE64 != '' }}
+          HAS_CERTIFICATE_PASSWORD: ${{ secrets.CROPT_SIGNING_P12_PASSWORD != '' }}
+        run: scripts/release-preflight.sh >>"$GITHUB_OUTPUT"
+
+      - run: swift --version
+      - run: scripts/check.sh
+
+      # The only step that receives the secrets.
+      - name: Import the signing certificate
+        if: steps.preflight.outputs.identity != '-'
+        env:
+          CROPT_SIGNING_P12_BASE64: ${{ secrets.CROPT_SIGNING_P12_BASE64 }}
+          CROPT_SIGNING_P12_PASSWORD: ${{ secrets.CROPT_SIGNING_P12_PASSWORD }}
+        run: scripts/import-signing-identity.sh
+
+      - name: Build and verify the DMG
+        env:
+          CROPT_SIGNING_IDENTITY: ${{ steps.preflight.outputs.identity }}
+          LABEL: ${{ steps.preflight.outputs.label }}
+        run: scripts/dmg.sh "$LABEL"
+
+      - name: Delete the signing keychain
+        if: always() && steps.preflight.outputs.identity != '-'
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dmg
+          path: |
+            dist/*.dmg
+            dist/*.dmg.sha256
+          if-no-files-found: error
+          retention-days: 1
+
+  # Separate from the build, so the code being built never holds a token that can write.
+  publish:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # Create the release.
+      id-token: write # Sign the attestation.
+      attestations: write # Store the attestation.
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dmg
+          path: dist
+
+      - name: Check the SHA-256
+        working-directory: dist
+        run: sha256sum --check --strict ./*.sha256
+
+      # Free, Pro and Team plans have attestations only in public repositories.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        if: github.event.repository.visibility == 'public'
+        with:
+          subject-path: dist/*.dmg
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          LABEL: ${{ needs.build.outputs.label }}
+          IDENTITY: ${{ needs.build.outputs.identity }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
+        run: |
+          {
+            echo "For Apple Silicon Macs with macOS 26 or newer. This app is not notarized."
+            echo
+            echo "SHA-256:"
+            echo
+            echo '```'
+            cat dist/*.sha256
+            echo '```'
+            if [[ "$IDENTITY" == "-" ]]; then
+              echo
+              echo "This test build is signed ad-hoc. macOS will ask for Screen Recording again after an update."
+            fi
+          } >notes.md
+          gh release create "$TAG" --verify-tag --prerelease="$PRERELEASE" \
+            --title "Cropt $LABEL" --notes-file notes.md dist/*.dmg dist/*.sha256
