@@ -12,7 +12,7 @@ struct AnnotateSettings: View {
           ForEach(EditorTool.startingGroups, id: \.first?.id) { group in
             Section {
               ForEach(group) { tool in
-                Label(tool.title, systemImage: tool.symbol).tag(tool.id)
+                Label(tool.title, systemImage: tool.symbol).tag(tool)
               }
             }
           }
@@ -32,12 +32,7 @@ struct AnnotateSettings: View {
     }
   }
 
-  private var startingTool: Binding<EditorTool.ID> {
-    Binding(
-      get: { settings.editorStartingTool.id },
-      set: { id in
-        guard let tool = EditorTool.all.first(where: { $0.id == id }) else { return }
-        settings.editorStartingTool = tool
-      })
+  private var startingTool: Binding<EditorTool> {
+    Binding(get: { settings.editorStartingTool }, set: { settings.editorStartingTool = $0 })
   }
 }

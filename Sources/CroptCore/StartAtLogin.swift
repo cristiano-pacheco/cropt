@@ -45,11 +45,9 @@ public final class StartAtLogin {
 
   /// Turns starting at login on or off. When only the user can turn it on, opens the place for it.
   public func change(isOn: Bool) async {
-    do {
-      if isOn { try loginItem.register() } else { try loginItem.unregister() }
-    } catch {
-      // Not every error matters: it may be on or off already. The new state tells.
-    }
+    // The new state tells whether it worked. An error does not: macOS also gives one when it was on
+    // or off already.
+    if isOn { try? loginItem.register() } else { try? loginItem.unregister() }
     refresh()
     if isOn, state == .needsApproval {
       loginItem.openSystemSettings()
