@@ -18,7 +18,7 @@ It writes `dist/Cropt-<version>.dmg` and a `.sha256` file next to it. It mounts 
 
 ## Publish a release
 
-1. Set `CFBundleShortVersionString` in `Support/Info.plist` and raise `CFBundleVersion` by one. Commit, merge into `main` and wait for the check to pass.
+1. Set `CFBundleShortVersionString` in `Support/Info.plist` and raise `CFBundleVersion` by one. For the first release, also remove the sentences in `README.md` and `SECURITY.md` that say there is none yet. Commit, merge into `main` and wait for the check to pass.
 2. Rehearse: `gh workflow run release.yml --ref main`. It builds and signs the DMG and keeps it on the run's page for one day. It publishes nothing.
 3. Tag the commit and push the tag:
 
@@ -73,17 +73,18 @@ These depend on a public repository on the Free plan. Making it public is the ow
 Before:
 
 - [ ] Look for secrets and personal data in the whole git history. It becomes public too.
+- [ ] Remove the sentence in `README.md` that says only people with access can clone the repository.
 
 Works by itself afterwards. Confirm each one:
 
-- [ ] Artifact attestation. The next release is attested. Check it with `gh attestation verify Cropt-1.2.3.dmg -R cristiano-pacheco/cropt`.
-- [ ] CodeQL. Start it with `gh workflow run codeql.yml` and look at **Security**. Do not also turn on CodeQL's default setup.
+- [ ] Artifact attestation. The next release is attested. Check it with `gh attestation verify Cropt-1.2.3.dmg -R cristiano-pacheco/cropt --signer-workflow cristiano-pacheco/cropt/.github/workflows/release.yml`.
+- [ ] CodeQL. Start it with `gh workflow run codeql.yml` and look at **Security and quality**. Do not also turn on CodeQL's default setup.
 - [ ] Secret scanning. GitHub turns it on for public repositories.
 
 Turn on in **Settings**:
 
 - [ ] Secret scanning push protection, which blocks a push that contains a secret.
-- [ ] Private vulnerability reporting.
+- [ ] Private vulnerability reporting, in **Security and quality > Advanced Security**. [SECURITY.md](../SECURITY.md) sends people to its form, so turn it on right after the repository becomes public. Then check that the **Report a vulnerability** button shows, and that GitHub notifies you about new reports.
 - [ ] Approval before workflows run for pull requests from outside contributors.
 - [ ] A ruleset for `main` that blocks force pushes and requires the `check` job.
 - [ ] A ruleset for `v*` tags that stops anyone from moving or deleting them.
