@@ -5,7 +5,7 @@ import Foundation
 struct EditorSnapshot: Sendable {
   let content: EditorContent
   let renderer: EditorRenderer
-  let takenAt: Date
+  let info: CaptureInfo
   /// Grows with each snapshot of the same Editor, so the newest is known whichever is ready first.
   let number: Int
 
@@ -13,7 +13,7 @@ struct EditorSnapshot: Sendable {
   func export() -> EditorExport? {
     guard let image = renderer.flatImage(of: content),
       let preview = image.redrawn(fitting: Thumbnail.previewLimit, in: CGColorSpace.sRGB),
-      let export = Export(encoding: image, takenAt: takenAt)
+      let export = Export(encoding: image, info: info)
     else { return nil }
     return EditorExport(
       content: content, number: number, export: export, preview: preview,
@@ -32,7 +32,7 @@ struct EditorExport: Sendable {
   let content: EditorContent
   /// See `EditorSnapshot.number`.
   let number: Int
-  let export: Export
+  var export: Export
   let preview: CGImage
   /// In pixels.
   let size: CGSize

@@ -26,7 +26,8 @@ extension CGImage {
     }
   }
 
-  private func makeCanvas(width: Int, height: Int, in colorSpace: CGColorSpace) -> CGContext? {
+  /// The same, with the colours of `colorSpace`.
+  func makeCanvas(width: Int, height: Int, in colorSpace: CGColorSpace) -> CGContext? {
     let isOpaque = [.none, .noneSkipFirst, .noneSkipLast].contains(alphaInfo)
     let alpha: CGImageAlphaInfo = isOpaque ? .noneSkipLast : .premultipliedLast
     return unsafe CGContext(
