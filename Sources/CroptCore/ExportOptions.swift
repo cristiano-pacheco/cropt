@@ -1,11 +1,18 @@
 import CoreGraphics
 
-/// How the user wants images to leave Cropt. It is the same for copying, saving and dragging.
+/// How the user wants images to leave Cropt. It is the same for copying, saving and dragging, except
+/// that the image form of a copy is always a PNG.
 struct ExportOptions: Equatable, Sendable {
   let format: ImageFormat
   let scalesTo1x: Bool
   let convertsToSRGB: Bool
   let addsBorder: Bool
+
+  /// How much smaller an image with `pixelsPerPoint` gets. Never larger than 1: a capture from a
+  /// standard display is already 1x.
+  func scale(for pixelsPerPoint: CGFloat) -> CGFloat {
+    scalesTo1x ? min(1, 1 / pixelsPerPoint) : 1
+  }
 }
 
 extension AppSettings {
@@ -27,17 +34,15 @@ extension CGImage {
   /// change in the same step, so the image is drawn only once. The encoder comes last, and puts
   /// white behind what is transparent in a JPG.
   func applying(_ options: ExportOptions, pixelsPerPoint: CGFloat) -> CGImage? {
-    // Never enlarged: a capture from a standard display is already 1x.
-    let scale = options.scalesTo1x ? min(1, 1 / pixelsPerPoint) : 1
+    let scale = options.scale(for: pixelsPerPoint)
     let changesColours = options.convertsToSRGB && colorSpace?.name != CGColorSpace.sRGB
     guard scale < 1 || changesColours || options.addsBorder else { return self }
 
     let border = options.addsBorder ? 1 : 0
     // Around the image, not over it, so the outer pixels of the Capture stay visible.
-    let area = CGRect(
-      x: border, y: border, width: max(1, Int((CGFloat(width) * scale).rounded())),
-      height: max(1, Int((CGFloat(height) * scale).rounded())))
-    let size = (width: Int(area.width) + 2 * border, height: Int(area.height) + 2 * border)
+    let scaled = scaledSize(by: scale)
+    let area = CGRect(x: border, y: border, width: scaled.width, height: scaled.height)
+    let size = (width: scaled.width + 2 * border, height: scaled.height + 2 * border)
     let canvas =
       changesColours
       ? CGColorSpace(name: CGColorSpace.sRGB).flatMap {

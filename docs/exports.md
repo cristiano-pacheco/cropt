@@ -10,6 +10,7 @@ They run in this order: Thumbnail, copy, pin, save, Editor. The quick ones come 
 
 - **Thumbnail and Editor together** work like a click on Edit. The Thumbnail stays hidden while the Editor is open, because it would give away the unedited image. It returns when the Editor closes, with the last exported image.
 - **An action that fails** does not stop the others. The user is told, and the Thumbnail appears even when it is off, so the Capture is not lost. This also happens when the user cancels the question about the folder.
+- **Closing the Thumbnail or quitting** while the actions run waits for them. When one failed, the Thumbnail and Cropt stay.
 - **No action**: Cropt warns in Settings, and again instead of capturing.
 - **The Editor alone**: closing it without exporting discards the Capture, like closing a Thumbnail.
 
@@ -35,4 +36,6 @@ A copied file has to exist when the user pastes it, perhaps after closing the Th
 - the Thumbnail or Editor it came from is closed;
 - the clipboard no longer offers it.
 
-Cropt checks this when a Thumbnail or Editor closes, and after every copy and Capture. It does not watch the clipboard, so a file can stay until the next of those. Quitting and starting delete every temporary file, so a copied file cannot be pasted after Cropt quits.
+A file on the clipboard never changes. Dragging another version of the image makes a second file, because the user may have hidden something in the first one.
+
+Cropt checks when to delete when a Thumbnail or Editor closes, and after every copy and Capture. It does not watch the clipboard, so a file can stay until the next of those. Quitting and starting delete every temporary file, so a copied file cannot be pasted after Cropt quits.

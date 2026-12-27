@@ -21,7 +21,11 @@ final class Clipboard: ClipboardWriting {
     if let png = content.png {
       // Part of the same item: two items would paste the image twice.
       pasteboard.addTypes([.png], owner: nil)
-      guard pasteboard.setData(png, forType: .png) else { return false }
+      guard pasteboard.setData(png, forType: .png) else {
+        // Half of it would offer a file that Cropt is about to delete.
+        pasteboard.clearContents()
+        return false
+      }
     }
     written = content.file.map { ($0, pasteboard.changeCount) }
     return true

@@ -22,15 +22,17 @@ final class ExportCopier {
     self.messages = messages
   }
 
-  /// Copies `export`, which comes from `owner`, and tells the user when it cannot or when there is
-  /// none. Returns whether it worked.
+  /// Copies what `makeExport` gives, which comes from `owner`, and tells the user when it cannot or
+  /// when there is nothing. Returns whether it worked.
   ///
   /// Copies one after another, so the clipboard ends with what the user copied last.
-  func copy(_ export: Export?, from owner: OutgoingFiles.Owner) async -> Bool {
+  func copy(
+    from owner: OutgoingFiles.Owner, _ makeExport: @escaping @MainActor () async -> Export?
+  ) async -> Bool {
     let earlier = last
     let copy = Task {
       _ = await earlier?.value
-      return await write(export, from: owner)
+      return await write(makeExport(), from: owner)
     }
     last = copy
     if await copy.value { return true }

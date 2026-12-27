@@ -73,10 +73,10 @@ final class OpenEditors {
   func copy(from editor: Editor) async {
     let snapshot = editor.makeSnapshot()
     await run(.copy, of: snapshot, from: editor) { [copier] in
-      let export = await snapshot.exportInBackground()
-      guard await copier.copy(export?.export, from: .editor(editor.id)), let export else {
-        return false
-      }
+      // Drawn inside the copier, so a later copy from elsewhere cannot overtake this one.
+      let drawing = Task { await snapshot.exportInBackground() }
+      let isCopied = await copier.copy(from: .editor(editor.id)) { await drawing.value?.export }
+      guard isCopied, let export = await drawing.value else { return false }
       editor.didExport(export)
       return true
     }

@@ -7,12 +7,15 @@ final class InMemoryClipboard: ClipboardWriting {
   private(set) var png: Data?
   private(set) var file: URL?
   var refusesWrites = false
+  /// Runs when Cropt writes, just before the content changes.
+  var whileWriting: (() -> Void)?
 
   init(png: Data? = nil) {
     self.png = png
   }
 
   func write(_ content: ClipboardContent) -> Bool {
+    whileWriting?()
     guard !refusesWrites else { return false }
     png = content.png
     file = content.file
