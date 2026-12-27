@@ -29,6 +29,7 @@ final class DisplayScreen: ScreenCapturing {
       guard let target = content.displays.first(where: { $0.displayID == display.id }) else {
         throw ScreenCaptureError.failed
       }
+      // macOS may not list Cropt while it has no windows. Then there is nothing to leave out.
       let cropt = content.applications.filter { $0.processID == getpid() }
       let filter = SCContentFilter(
         display: target, excludingApplications: cropt, exceptingWindows: [])
