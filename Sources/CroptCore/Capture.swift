@@ -4,6 +4,11 @@ import CoreGraphics
 struct Capture: Sendable {
   let image: CGImage
 
+  /// Wraps an image that is already complete.
+  init(image: CGImage) {
+    self.image = image
+  }
+
   /// Cuts the selected area out of an image of the whole display.
   ///
   /// Returns `nil` when the area is outside the image.

@@ -8,6 +8,10 @@ final class InMemoryScreen: ScreenCapturing {
   /// Makes the next captures fail, as when macOS refuses them.
   var failure: ScreenCaptureError?
   private(set) var isPermissionSettingsOpen = false
+  /// What the selected area shows, one image after another, while the user scrolls.
+  var scrolling: [CGImage] = []
+  /// Ends the scrolling with an error after the last image, as when a display is unplugged.
+  var scrollingFailure: ScreenCaptureError?
   private let images: [Display.ID: CGImage]
 
   init(images: [Display.ID: CGImage] = [:]) {
@@ -22,5 +26,13 @@ final class InMemoryScreen: ScreenCapturing {
     if let failure { throw failure }
     guard let image = images[display.id] else { throw .failed }
     return image
+  }
+
+  func frames(of area: AreaSelection) -> AsyncThrowingStream<CGImage, any Error> {
+    AsyncThrowingStream { continuation in
+      for image in scrolling { continuation.yield(image) }
+      // Without a failure the stream stays open, as the real one does while nothing moves.
+      if let scrollingFailure { continuation.finish(throwing: scrollingFailure) }
+    }
   }
 }
