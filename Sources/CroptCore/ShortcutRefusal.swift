@@ -17,7 +17,7 @@ enum ShortcutRefusal: Equatable {
     case .needsModifier:
       "Hold ⌘, ⌥ or ⌃ too. Without one of them you could no longer type with that key."
     case .usedByApps:
-      "The app in front uses \(keys). Add ⌥ or ⌃, or press other keys."
+      "\(keys) is for the menus of the app in front. Add ⌥ or ⌃, or press other keys."
     case .usedByMacOS:
       "macOS uses \(keys). Press other keys."
     case .usedBy(let mode):

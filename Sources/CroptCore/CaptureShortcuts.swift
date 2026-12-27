@@ -29,15 +29,16 @@ public final class CaptureShortcuts {
   func start() -> AppMessage? {
     let known = settings[.knownRefusedShortcuts]
     register()
-    let news = CaptureMode.allCases.filter { mode in
+    let newlyRefused = CaptureMode.allCases.filter { mode in
       guard notWorking.contains(mode), let keys = settings[.shortcut(for: mode)] else {
         return false
       }
       return !known.contains(keys)
     }
-    guard !news.isEmpty else { return nil }
+    guard !newlyRefused.isEmpty else { return nil }
+    markRefusalsAsKnown()
     return .shortcutsNotWorking(
-      news.map { mode in "\(mode.title) (\(name(for: mode) ?? ""))" })
+      newlyRefused.map { mode in "\(mode.title) (\(name(for: mode) ?? ""))" })
   }
 
   /// Waits for the new keys of `mode`. Until then no shortcut works, so the user can press the keys
@@ -45,7 +46,7 @@ public final class CaptureShortcuts {
   public func startRecording(_ mode: CaptureMode) {
     recordingMode = mode
     refused = nil
-    _ = registrar.register([])
+    silenceShortcuts()
   }
 
   /// Stops waiting and keeps the shortcuts as they are.
@@ -71,18 +72,21 @@ public final class CaptureShortcuts {
     }
     settings[.shortcut(for: mode)] = keys
     finishRecording()
+    markRefusalsAsKnown()
   }
 
   /// Leaves `mode` without a shortcut. The menu still starts it.
   public func remove(_ mode: CaptureMode) {
     settings[.shortcut(for: mode)] = nil
     finishRecording()
+    markRefusalsAsKnown()
   }
 
   /// Gives every Capture Mode the shortcut it had before the user changed anything.
   public func restoreDefaults() {
     for mode in CaptureMode.allCases { settings.reset(.shortcut(for: mode)) }
     finishRecording()
+    markRefusalsAsKnown()
   }
 
   // MARK: What the user reads
@@ -98,7 +102,10 @@ public final class CaptureShortcuts {
     if mode == recordingMode, let refused {
       return refused.reason.text(keys: name(of: refused.keys))
     }
-    guard notWorking.contains(mode) else { return nil }
+    guard notWorking.contains(mode), let keys = settings[.shortcut(for: mode)] else { return nil }
+    if let other = otherMode(with: keys, than: mode) {
+      return ShortcutRefusal.usedBy(other).text(keys: name(of: keys))
+    }
     return "This shortcut does not work: macOS did not accept it. Choose other keys or remove it."
   }
 
@@ -132,17 +139,20 @@ public final class CaptureShortcuts {
     if keyboard.systemShortcuts.contains(keys) || isAlwaysUsedByMacOS(keys) { return .usedByMacOS }
     // ⌘ with one key is how every app writes its own shortcuts, such as ⌘C.
     if keys.modifiers == [.command] || isRedo(keys) { return .usedByApps }
-    let other = CaptureMode.allCases.first { $0 != mode && settings[.shortcut(for: $0)] == keys }
-    return other.map { .usedBy($0) }
+    return otherMode(with: keys, than: mode).map { .usedBy($0) }
+  }
+
+  private func otherMode(with keys: KeyCombination, than mode: CaptureMode) -> CaptureMode? {
+    CaptureMode.allCases.first { $0 != mode && settings[.shortcut(for: $0)] == keys }
   }
 
   /// Whether `keys` lock the screen, log out, force apps to quit or switch apps. macOS does not
   /// list these among its shortcuts.
   private func isAlwaysUsedByMacOS(_ keys: KeyCombination) -> Bool {
     switch keys.keyCode {
-    case KeyCombination.escape.keyCode:
+    case SpecialKey.escapeCode:
       return keys.modifiers.isSuperset(of: [.command, .option])
-    case KeyCombination.tabKeyCode:
+    case SpecialKey.tabCode:
       return keys.modifiers == [.command] || keys.modifiers == [.command, .shift]
     default:
       let locksOrLogsOut: Set<Set<Shortcut.Modifier>> = [
@@ -164,9 +174,13 @@ public final class CaptureShortcuts {
     register()
   }
 
+  private func silenceShortcuts() {
+    _ = registrar.register([])
+  }
+
   /// Tries `keys` alone and lets go of them again, because the user is still recording.
   private func canRegister(_ keys: KeyCombination, for mode: CaptureMode) -> Bool {
-    defer { _ = registrar.register([]) }
+    defer { silenceShortcuts() }
     return registrar.register([GlobalShortcut(keys: keys, command: mode.command)]).isEmpty
   }
 
@@ -174,15 +188,30 @@ public final class CaptureShortcuts {
     let shortcuts = CaptureMode.allCases.compactMap { mode in
       settings[.shortcut(for: mode)].map { GlobalShortcut(keys: $0, command: mode.command) }
     }
-    let refused = registrar.register(shortcuts)
+    // The settings window never allows it, but a damaged setting can bring back a default that
+    // another Capture Mode has.
+    let duplicates = shortcuts.enumerated().filter { index, shortcut in
+      shortcuts[..<index].contains { $0.keys == shortcut.keys }
+    }.map(\.element)
+    let refused = registrar.register(shortcuts.filter { !duplicates.contains($0) })
     notWorking = Set(
-      CaptureMode.allCases.filter { mode in refused.contains { $0.command == mode.command } })
-    // The start tells the user, and so does the window for any later change.
-    settings[.knownRefusedShortcuts] = refused.map(\.keys)
+      CaptureMode.allCases.filter { mode in
+        (refused + duplicates).contains { $0.command == mode.command }
+      })
+    // A shortcut that works again is news if it stops working later.
+    settings[.knownRefusedShortcuts].removeAll { !keysNotWorking.contains($0) }
+  }
+
+  private var keysNotWorking: [KeyCombination] {
+    CaptureMode.allCases.filter(notWorking.contains).compactMap { settings[.shortcut(for: $0)] }
+  }
+
+  /// Remembers that the user knows which shortcuts do not work, so the next start is quiet.
+  private func markRefusalsAsKnown() {
+    settings[.knownRefusedShortcuts] = keysNotWorking
   }
 }
 
 extension KeyCombination {
-  fileprivate static let escape = Self(keyCode: 53, modifiers: [])
-  fileprivate static let tabKeyCode: UInt16 = 48
+  fileprivate static let escape = Self(keyCode: SpecialKey.escapeCode, modifiers: [])
 }

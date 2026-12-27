@@ -36,20 +36,11 @@ final class GlobalShortcuts: GlobalShortcutRegistering {
   }
 
   private func register(_ shortcut: GlobalShortcut) -> Bool {
-    var modifiers = 0
-    for modifier in shortcut.keys.modifiers {
-      switch modifier {
-      case .command: modifiers |= cmdKey
-      case .control: modifiers |= controlKey
-      case .option: modifiers |= optionKey
-      case .shift: modifiers |= shiftKey
-      }
-    }
     let id = nextID
     nextID += 1
     var reference: EventHotKeyRef?
     let status = unsafe RegisterEventHotKey(
-      UInt32(shortcut.keys.keyCode), UInt32(modifiers),
+      UInt32(shortcut.keys.keyCode), UInt32(shortcut.keys.modifiers.carbonFlags),
       EventHotKeyID(signature: Self.signature, id: id), GetApplicationEventTarget(), 0, &reference)
     guard status == noErr, let reference = unsafe reference else {
       Logger().error("Could not register a global shortcut: \(status)")
@@ -74,7 +65,10 @@ final class GlobalShortcuts: GlobalShortcutRegistering {
         let status = unsafe GetEventParameter(
           event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
           MemoryLayout<EventHotKeyID>.size, nil, &hotKey)
-        guard status == noErr else { return status }
+        // Other parts of Cropt can listen for keys too, each with its own signature.
+        guard status == noErr, hotKey.signature == GlobalShortcuts.signature else {
+          return OSStatus(eventNotHandledErr)
+        }
         let id = hotKey.id
         let shortcuts = unsafe Unmanaged<GlobalShortcuts>.fromOpaque(address).takeUnretainedValue()
         // Carbon calls application handlers on the main thread.
@@ -93,7 +87,8 @@ final class GlobalShortcuts: GlobalShortcutRegistering {
 
 /// One shortcut Carbon listens for.
 ///
-/// `@safe`, because the reference is private and only goes back to Carbon, once.
+/// `@safe`, because the reference is private and only goes back to Carbon. `unregisterAll` calls
+/// `remove` once and then forgets the registration.
 @safe
 private struct Registration {
   let command: AppCommand

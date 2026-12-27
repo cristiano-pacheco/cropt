@@ -12,7 +12,9 @@ final class KeyRecorder {
   func start(_ record: @escaping (KeyCombination) -> Void) {
     stop()
     monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-      if !event.isARepeat { record(KeyCombination(event)) }
+      if !event.isARepeat {
+        record(KeyCombination(keyCode: event.keyCode, modifiers: Set(event.modifierFlags)))
+      }
       return nil
     }
   }
@@ -20,17 +22,5 @@ final class KeyRecorder {
   func stop() {
     if let monitor { NSEvent.removeMonitor(monitor) }
     monitor = nil
-  }
-}
-
-extension KeyCombination {
-  /// The keys of a key press. Caps Lock and Fn do not count.
-  fileprivate init(_ event: NSEvent) {
-    var modifiers: Set<Shortcut.Modifier> = []
-    if event.modifierFlags.contains(.command) { modifiers.insert(.command) }
-    if event.modifierFlags.contains(.control) { modifiers.insert(.control) }
-    if event.modifierFlags.contains(.option) { modifiers.insert(.option) }
-    if event.modifierFlags.contains(.shift) { modifiers.insert(.shift) }
-    self.init(keyCode: event.keyCode, modifiers: modifiers)
   }
 }

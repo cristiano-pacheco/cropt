@@ -1,4 +1,5 @@
 import CroptCore
+import Foundation
 import Testing
 
 @MainActor
@@ -117,8 +118,8 @@ struct ShortcutTests {
     arguments: [
       (KeyCombination(keyCode: 0, modifiers: []), "Hold ⌘, ⌥ or ⌃ too"),
       (KeyCombination(keyCode: 0, modifiers: [.shift]), "Hold ⌘, ⌥ or ⌃ too"),
-      (KeyCombination(keyCode: 8, modifiers: [.command]), "The app in front uses ⌘C"),
-      (KeyCombination(keyCode: 6, modifiers: [.command, .shift]), "The app in front uses ⇧⌘Z"),
+      (KeyCombination(keyCode: 8, modifiers: [.command]), "⌘C is for the menus"),
+      (KeyCombination(keyCode: 6, modifiers: [.command, .shift]), "⇧⌘Z is for the menus"),
       (KeyCombination(keyCode: 12, modifiers: [.command, .control]), "macOS uses ⌃⌘Q"),
       (KeyCombination(keyCode: 53, modifiers: [.command, .option]), "macOS uses ⌥⌘Esc"),
       (KeyCombination(keyCode: 49, modifiers: [.control, .option]), "macOS uses ⌃⌥Space"),
@@ -261,5 +262,32 @@ struct ShortcutTests {
 
     #expect(cropt.controller.shortcuts.note(for: .area) != nil)
     #expect(await openCropt(refusing: [.optionShift4]).user.messages.isEmpty)
+  }
+
+  @Test("A refusal that appears when the user leaves the window is told at the next start")
+  func refusedAfterLeaving() async {
+    let cropt = await openCropt()
+    cropt.controller.shortcuts.startRecording(.window)
+    cropt.shortcuts.refused = [.optionShift4]
+
+    cropt.controller.shortcuts.stopRecording()
+
+    #expect(await openCropt(refusing: [.optionShift4]).user.messages.count == 1)
+  }
+
+  @Test("When a damaged setting gives two Capture Modes the same keys, only the first has them")
+  func duplicateFromDamagedSetting() async throws {
+    let cropt = await openCropt()
+    record(.controlOption7, for: .area, in: cropt)
+    record(.optionShift4, for: .scrolling, in: cropt)
+    settings.set(Data("damaged".utf8), for: "captureAreaShortcut")
+
+    let next = await openCropt()
+
+    #expect(next.shortcuts.command(for: .optionShift4) == .captureArea)
+    #expect(next.controller.shortcuts.note(for: .area) == nil)
+    let note = try #require(next.controller.shortcuts.note(for: .scrolling))
+    #expect(note.contains("Capture Area already uses ⌥⇧4"))
+    #expect(next.user.messages.count == 1)
   }
 }
