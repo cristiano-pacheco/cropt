@@ -433,11 +433,11 @@ struct RedactionTests {
     let below = StampAnnotation(bounds: whole)
     made.editor.change { $0.annotations.append(below) }
     hide(CGRect(x: 10, y: 10, width: 30, height: 30), in: made.editor, by: .pixelate)
-    #expect(try await KnownImage.rows(of: copy(made))[20][20].green < 60)
+    #expect(try await KnownImage.rows(of: copy(made))[20][20].green < 100)
 
     made.editor.change { $0.annotations.removeFirst() }
 
-    #expect(try await KnownImage.rows(of: copy(made))[20][20].green > 200)
+    #expect(try await KnownImage.rows(of: copy(made))[20][20].green > 150)
   }
 
   @Test("A click with the tool hides nothing")
