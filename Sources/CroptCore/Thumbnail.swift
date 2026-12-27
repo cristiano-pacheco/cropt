@@ -14,14 +14,27 @@ public struct Thumbnail: Identifiable, Sendable {
   public let preview: CGImage
   /// How large the Capture was on screen, in points.
   public let sizeOnScreen: CGSize
-  /// The whole Capture at full resolution. This is what leaves the app.
-  let png: Data
+  /// The whole Capture. This is what leaves the app.
+  let export: Export
+  /// Whether the user has saved this Capture.
+  var isSaved = false
+
+  /// The buttons to show, in reading order.
+  public var buttons: [ThumbnailButton] {
+    [
+      ThumbnailButton(title: "Copy", action: .copy),
+      ThumbnailButton(title: isSaved ? "Saved" : "Save", action: .save),
+      ThumbnailButton(title: "Close", action: .close),
+    ]
+  }
 }
 
 /// Something the user can do with a Thumbnail.
 public enum ThumbnailAction: Equatable, Sendable {
   /// Put the whole image on the clipboard.
   case copy
+  /// Write the whole image to a new file in the user's folder.
+  case save
   /// Take the Thumbnail off the screen and discard its Capture.
   case close
 }
@@ -38,6 +51,6 @@ public struct ThumbnailButton: Equatable, Sendable {
 @MainActor
 public protocol QuickAccessPresenting: AnyObject {
   /// Shows exactly these Thumbnails, oldest first, on `display`. The ones that are no longer in the
-  /// list disappear.
+  /// list disappear, and the others may have changed.
   func show(_ thumbnails: [Thumbnail], on display: Display)
 }

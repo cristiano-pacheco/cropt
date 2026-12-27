@@ -43,6 +43,7 @@ final class QuickAccessStack: QuickAccessPresenting {
 
     for (thumbnail, frame) in zip(thumbnails, layout.frames(count: thumbnails.count, in: area)) {
       if let panel = panels[thumbnail.id] {
+        panel.show(thumbnail.buttons)
         panel.move(to: frame)
       } else {
         let panel = ThumbnailPanel(showing: thumbnail, in: frame, handlers: handlers)
@@ -59,10 +60,12 @@ final class QuickAccessStack: QuickAccessPresenting {
 
 /// A floating window that never takes the keyboard, so the app in use stays in front.
 private final class ThumbnailPanel: NSPanel {
+  private let thumbnailView: ThumbnailView
   /// When the panel last moved, in seconds since the Mac started, as in `NSEvent.timestamp`.
   private var lastMove: TimeInterval?
 
   init(showing thumbnail: Thumbnail, in frame: CGRect, handlers: ThumbnailHandlers) {
+    thumbnailView = ThumbnailView(thumbnail: thumbnail, size: frame.size, handlers: handlers)
     super.init(
       contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
       defer: false)
@@ -77,7 +80,11 @@ private final class ThumbnailPanel: NSPanel {
     hidesOnDeactivate = false
     animationBehavior = .none
     title = "Thumbnail"
-    contentView = ThumbnailView(thumbnail: thumbnail, size: frame.size, handlers: handlers)
+    contentView = thumbnailView
+  }
+
+  func show(_ buttons: [ThumbnailButton]) {
+    thumbnailView.show(buttons)
   }
 
   func move(to frame: CGRect) {

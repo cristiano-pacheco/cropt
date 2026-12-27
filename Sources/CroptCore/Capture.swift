@@ -1,7 +1,4 @@
 import CoreGraphics
-import Foundation
-import ImageIO
-import UniformTypeIdentifiers
 
 /// The still image produced by one use of a Capture Mode, before any editing.
 struct Capture: Sendable {
@@ -21,16 +18,5 @@ struct Capture: Sendable {
       width: (rect.maxX * scale).rounded() - left, height: (rect.maxY * scale).rounded() - top)
     guard let image = displayImage.cropping(to: pixels) else { return nil }
     self.image = image
-  }
-
-  /// Turns the image into a PNG file, away from the main thread because large images take a while.
-  @concurrent
-  func pngData() async -> Data? {
-    let data = NSMutableData()
-    let type = UTType.png.identifier as CFString
-    guard let destination = CGImageDestinationCreateWithData(data, type, 1, nil) else { return nil }
-    CGImageDestinationAddImage(destination, image, nil)
-    guard CGImageDestinationFinalize(destination) else { return nil }
-    return data as Data
   }
 }

@@ -23,7 +23,7 @@ struct TemporaryFileTests {
     let file = try #require(cropt.controller.fileForDragging(thumbnail.id))
 
     #expect(file.pathExtension == "png")
-    let rows = try KnownImage.rows(of: KnownImage.decode(png: try #require(disk.files[file])))
+    let rows = try KnownImage.rows(of: KnownImage.decode(try #require(disk.files[file])))
     #expect(rows.count == 10)
     #expect(rows.first?.count == 40)
     #expect(rows.first?.first == KnownImage.Pixel(red: 30, green: 20, blue: 0))
