@@ -146,9 +146,10 @@ Tests use [Swift Testing](https://developer.apple.com/documentation/testing). Wr
 func cancel() async {
   let before = Data("copied earlier".utf8)
   let clipboard = InMemoryClipboard(png: before)
-  user.selection = nil  // `user` is an in-memory person. This one presses Escape.
+  let cropt = InMemoryCropt(clipboard: clipboard)  // A whole Cropt without macOS.
+  cropt.user.selection = nil  // This user presses Escape.
 
-  await makeController(screen: InMemoryScreen(), clipboard: clipboard).perform(.captureArea)
+  await cropt.controller.perform(.captureArea)
 
   #expect(clipboard.png == before)
 }

@@ -6,27 +6,17 @@ import Testing
 @MainActor
 @Suite("Area Capture")
 struct AreaCaptureTests {
-  private let user = ScriptedUser()
-  private let clipboard = InMemoryClipboard()
-
-  private func makeController(screen: InMemoryScreen, clipboard: InMemoryClipboard? = nil)
-    -> AppController
-  {
-    AppController(
-      application: InMemoryApplication(), screen: screen, areaSelector: user,
-      clipboard: clipboard ?? self.clipboard, messages: user)
-  }
-
-  @Test("The selected area of a Retina display reaches the clipboard pixel for pixel")
+  @Test("The selected area of a Retina display is captured pixel for pixel")
   func captureOnRetinaDisplay() async throws {
     let display = Display(id: 1, size: CGSize(width: 100, height: 50), scale: 2)
     let screen = InMemoryScreen(images: [1: try KnownImage.make(width: 200, height: 100)])
-    user.selection = AreaSelection(
+    let cropt = InMemoryCropt(screen: screen)
+    cropt.user.selection = AreaSelection(
       display: display, rect: CGRect(x: 10, y: 5, width: 20.5, height: 8))
 
-    await makeController(screen: screen).perform(.captureArea)
+    await cropt.controller.perform(.captureArea)
 
-    let image = try KnownImage.decode(png: try #require(clipboard.png))
+    let image = try await cropt.copyNewestThumbnail()
     #expect(image.width == 41)
     #expect(image.height == 16)
     let rows = try KnownImage.rows(of: image)
@@ -40,19 +30,19 @@ struct AreaCaptureTests {
       1: try KnownImage.make(width: 200, height: 100, blue: 100),
       2: try KnownImage.make(width: 100, height: 50, blue: 200),
     ])
-    let controller = makeController(screen: screen)
+    let cropt = InMemoryCropt(screen: screen)
     let size = CGSize(width: 100, height: 50)
     let rect = CGRect(x: 10, y: 5, width: 20, height: 8)
 
-    user.selection = AreaSelection(display: Display(id: 1, size: size, scale: 2), rect: rect)
-    await controller.perform(.captureArea)
+    cropt.user.selection = AreaSelection(display: Display(id: 1, size: size, scale: 2), rect: rect)
+    await cropt.controller.perform(.captureArea)
     let retina = try KnownImage.rows(
-      of: KnownImage.decode(png: try #require(clipboard.png)))
+      of: await cropt.copyNewestThumbnail())
 
-    user.selection = AreaSelection(display: Display(id: 2, size: size, scale: 1), rect: rect)
-    await controller.perform(.captureArea)
+    cropt.user.selection = AreaSelection(display: Display(id: 2, size: size, scale: 1), rect: rect)
+    await cropt.controller.perform(.captureArea)
     let standard = try KnownImage.rows(
-      of: KnownImage.decode(png: try #require(clipboard.png)))
+      of: await cropt.copyNewestThumbnail())
 
     #expect(retina.count == 16)
     #expect(retina.first?.count == 40)
@@ -62,48 +52,51 @@ struct AreaCaptureTests {
     #expect(standard.first?.first == KnownImage.Pixel(red: 10, green: 5, blue: 200))
   }
 
-  @Test("The clipboard gets nothing from outside the selected area")
+  @Test("The capture has nothing from outside the selected area")
   func leavesOutUnselectedPixels() async throws {
     let display = Display(id: 1, size: CGSize(width: 100, height: 50), scale: 1)
     let screen = InMemoryScreen(images: [1: try KnownImage.make(width: 100, height: 50)])
-    user.selection = AreaSelection(
+    let cropt = InMemoryCropt(screen: screen)
+    cropt.user.selection = AreaSelection(
       display: display, rect: CGRect(x: 30, y: 20, width: 10, height: 10))
 
-    await makeController(screen: screen).perform(.captureArea)
+    await cropt.controller.perform(.captureArea)
 
-    let image = try KnownImage.decode(png: try #require(clipboard.png))
+    let image = try await cropt.copyNewestThumbnail()
     let pixels = try KnownImage.rows(of: image).joined()
     #expect(pixels.allSatisfy { (30..<40).contains($0.red) && (20..<30).contains($0.green) })
   }
 
-  @Test("Escape leaves the clipboard as it was")
+  @Test("Escape gives no Thumbnail and leaves the clipboard as it was")
   func cancel() async {
     let before = Data("copied earlier".utf8)
     let clipboard = InMemoryClipboard(png: before)
-    user.selection = nil
+    let cropt = InMemoryCropt(clipboard: clipboard)
+    cropt.user.selection = nil
 
-    await makeController(screen: InMemoryScreen(), clipboard: clipboard).perform(.captureArea)
+    await cropt.controller.perform(.captureArea)
 
-    #expect(user.timesAskedToSelect == 1)
+    #expect(cropt.user.timesAskedToSelect == 1)
     #expect(clipboard.png == before)
-    #expect(user.messages.isEmpty)
+    #expect(cropt.quickAccess.thumbnails.isEmpty)
+    #expect(cropt.user.messages.isEmpty)
   }
 
   @Test("Asking for a capture during another one does not start a second selection")
   func ignoresSecondRequest() async throws {
     let screen = InMemoryScreen(images: [1: try KnownImage.make(width: 100, height: 50)])
-    let controller = makeController(screen: screen)
-    user.selection = Self.smallSelection
-    user.whileSelecting = { [weak user] in
+    let cropt = InMemoryCropt(screen: screen)
+    cropt.user.selection = Self.smallSelection
+    cropt.user.whileSelecting = { [weak user = cropt.user] in
       user?.whileSelecting = nil
-      await controller.perform(.captureArea)
+      await cropt.controller.perform(.captureArea)
     }
 
-    await controller.perform(.captureArea)
-    #expect(user.timesAskedToSelect == 1)
+    await cropt.controller.perform(.captureArea)
+    #expect(cropt.user.timesAskedToSelect == 1)
 
-    await controller.perform(.captureArea)
-    #expect(user.timesAskedToSelect == 2)
+    await cropt.controller.perform(.captureArea)
+    #expect(cropt.user.timesAskedToSelect == 2)
   }
 
   // MARK: Starting
@@ -111,28 +104,28 @@ struct AreaCaptureTests {
   @Test("The menu starts an Area Capture")
   func startFromMenu() async throws {
     let screen = InMemoryScreen(images: [1: try KnownImage.make(width: 100, height: 50)])
-    let controller = makeController(screen: screen)
-    user.selection = Self.smallSelection
+    let cropt = InMemoryCropt(screen: screen)
+    cropt.user.selection = Self.smallSelection
 
-    let item = try #require(controller.menuItems.first { $0.title == "Capture Area" })
-    await controller.perform(item.command)
+    let item = try #require(cropt.controller.menuItems.first { $0.title == "Capture Area" })
+    await cropt.controller.perform(item.command)
 
-    #expect(clipboard.png != nil)
+    #expect(cropt.quickAccess.thumbnails.count == 1)
   }
 
   @Test("Option+Shift+4 starts an Area Capture")
   func startFromShortcut() async throws {
     let screen = InMemoryScreen(images: [1: try KnownImage.make(width: 100, height: 50)])
-    let controller = makeController(screen: screen)
-    user.selection = Self.smallSelection
+    let cropt = InMemoryCropt(screen: screen)
+    cropt.user.selection = Self.smallSelection
 
     let shortcut = try #require(
-      controller.globalShortcuts.first {
+      cropt.controller.globalShortcuts.first {
         $0.keys.key == "4" && $0.keys.modifiers == [.option, .shift]
       })
-    await controller.perform(shortcut.command)
+    await cropt.controller.perform(shortcut.command)
 
-    #expect(clipboard.png != nil)
+    #expect(cropt.quickAccess.thumbnails.count == 1)
   }
 
   // MARK: Permission and failures
@@ -141,18 +134,19 @@ struct AreaCaptureTests {
   func missingPermission() async throws {
     let screen = InMemoryScreen()
     screen.hasPermission = false
-    user.acceptsMessages = true
+    let cropt = InMemoryCropt(screen: screen)
+    cropt.user.acceptsMessages = true
 
-    await makeController(screen: screen).perform(.captureArea)
+    await cropt.controller.perform(.captureArea)
 
-    let message = try #require(user.messages.first)
+    let message = try #require(cropt.user.messages.first)
     #expect(message.title.contains("permission"))
     #expect(
       message.text.contains(
         "System Settings > Privacy & Security > Screen & System Audio Recording"))
     #expect(screen.isPermissionSettingsOpen)
-    #expect(user.timesAskedToSelect == 0)
-    #expect(clipboard.png == nil)
+    #expect(cropt.user.timesAskedToSelect == 0)
+    #expect(cropt.quickAccess.thumbnails.isEmpty)
   }
 
   @Test("The user can close the permission message without opening System Settings")
@@ -160,9 +154,10 @@ struct AreaCaptureTests {
     let screen = InMemoryScreen()
     screen.hasPermission = false
 
-    await makeController(screen: screen).perform(.captureArea)
+    let cropt = InMemoryCropt(screen: screen)
+    await cropt.controller.perform(.captureArea)
 
-    #expect(user.messages.count == 1)
+    #expect(cropt.user.messages.count == 1)
     #expect(!screen.isPermissionSettingsOpen)
   }
 
@@ -170,15 +165,16 @@ struct AreaCaptureTests {
   func revokedPermission() async {
     let screen = InMemoryScreen()
     screen.failure = .permissionDenied
-    user.selection = Self.smallSelection
-    user.acceptsMessages = true
+    let cropt = InMemoryCropt(screen: screen)
+    cropt.user.selection = Self.smallSelection
+    cropt.user.acceptsMessages = true
 
-    await makeController(screen: screen).perform(.captureArea)
+    await cropt.controller.perform(.captureArea)
 
-    #expect(user.messages.count == 1)
-    #expect(user.messages.first?.title.contains("permission") == true)
+    #expect(cropt.user.messages.count == 1)
+    #expect(cropt.user.messages.first?.title.contains("permission") == true)
     #expect(screen.isPermissionSettingsOpen)
-    #expect(clipboard.png == nil)
+    #expect(cropt.quickAccess.thumbnails.isEmpty)
   }
 
   @Test("A failed capture tells the user and leaves the clipboard as it was")
@@ -187,23 +183,14 @@ struct AreaCaptureTests {
     let clipboard = InMemoryClipboard(png: before)
     let screen = InMemoryScreen()
     screen.failure = .failed
-    user.selection = Self.smallSelection
+    let cropt = InMemoryCropt(screen: screen, clipboard: clipboard)
+    cropt.user.selection = Self.smallSelection
 
-    await makeController(screen: screen, clipboard: clipboard).perform(.captureArea)
+    await cropt.controller.perform(.captureArea)
 
-    #expect(user.messages.map(\.title) == ["Cropt could not capture the screen"])
+    #expect(cropt.user.messages.map(\.title) == ["Cropt could not capture the screen"])
     #expect(clipboard.png == before)
-  }
-
-  @Test("The user is told when the clipboard refuses the image")
-  func failedCopy() async throws {
-    let screen = InMemoryScreen(images: [1: try KnownImage.make(width: 100, height: 50)])
-    clipboard.refusesWrites = true
-    user.selection = Self.smallSelection
-
-    await makeController(screen: screen).perform(.captureArea)
-
-    #expect(user.messages.map(\.title) == ["Cropt could not copy the capture"])
+    #expect(cropt.quickAccess.thumbnails.isEmpty)
   }
 
   private static let smallSelection = AreaSelection(

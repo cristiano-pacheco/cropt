@@ -6,17 +6,13 @@ import Testing
 struct AppMenuTests {
   @Test("The user can quit Cropt from the menu")
   func quitFromMenu() async throws {
-    let user = ScriptedUser()
-    let application = InMemoryApplication()
-    let controller = AppController(
-      application: application, screen: InMemoryScreen(), areaSelector: user,
-      clipboard: InMemoryClipboard(), messages: user)
+    let cropt = InMemoryCropt()
 
-    let quit = try #require(controller.menuItems.first { $0.title == "Quit Cropt" })
-    #expect(application.isRunning)
+    let quit = try #require(cropt.controller.menuItems.first { $0.title == "Quit Cropt" })
+    #expect(cropt.application.isRunning)
 
-    await controller.perform(quit.command)
+    await cropt.controller.perform(quit.command)
 
-    #expect(!application.isRunning)
+    #expect(!cropt.application.isRunning)
   }
 }
