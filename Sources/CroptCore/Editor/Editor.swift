@@ -71,8 +71,7 @@ public final class Editor: Identifiable {
 
   /// Changes the tool. Only the select tool keeps the selection.
   public func choose(_ tool: EditorTool) {
-    finishTyping()
-    cancelDrag()
+    endAction()
     self.tool = tool
     if tool != .select { selection = nil }
   }
@@ -176,10 +175,15 @@ public final class Editor: Identifiable {
     if content != typing.before { history.record(typing.before) }
   }
 
-  private func edit(_ annotation: (any Annotation)?) -> Bool {
-    guard let text = annotation as? TextAnnotation else { return false }
+  /// Ends what the user is in the middle of: typed text stays, and a drag is undone.
+  private func endAction() {
     finishTyping()
     cancelDrag()
+  }
+
+  private func edit(_ annotation: (any Annotation)?) -> Bool {
+    guard let text = annotation as? TextAnnotation else { return false }
+    endAction()
     selection = text.id
     typing = Typing(in: text, of: content)
     return true
@@ -242,8 +246,7 @@ public final class Editor: Identifiable {
 
   /// Makes one change that the user can undo.
   public func change(_ body: (inout EditorContent) -> Void) {
-    finishTyping()
-    cancelDrag()
+    endAction()
     var new = content
     body(&new)
     guard new != content else { return }
@@ -285,8 +288,7 @@ public final class Editor: Identifiable {
 
   /// Makes the last undone change again.
   public func redo() {
-    finishTyping()
-    cancelDrag()
+    endAction()
     if let next = history.redo(from: content) { content = next }
   }
 

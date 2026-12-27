@@ -19,7 +19,7 @@ final class EditorTextView: NSTextView {
   }
 
   /// The text it writes in.
-  let field: AnnotationID
+  let fieldID: AnnotationID
   private let handlers: Handlers
   // The text view keeps only a weak link to it.
   private let storage: NSTextStorage
@@ -27,7 +27,7 @@ final class EditorTextView: NSTextView {
   private var attributes: [NSAttributedString.Key: Any] = [:]
 
   init(_ field: TypingField, handlers: Handlers) {
-    self.field = field.id
+    fieldID = field.id
     self.handlers = handlers
     storage = NSTextStorage(string: field.text)
     let layout = LayoutWithoutLetters()
