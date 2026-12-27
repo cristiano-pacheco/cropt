@@ -16,8 +16,8 @@ struct EditorSelectionTests {
   /// Text and Counter.
   private nonisolated static let writingKeys: [String] = []
 
-  /// Pencil, highlighter and Spotlight.
-  private nonisolated static let markingKeys: [String] = []
+  /// Pencil and highlighter. A Spotlight changes the whole image, so `EditorSpotlightTests` has it.
+  private nonisolated static let markingKeys = ["p", "h"]
 
   /// Redaction.
   private nonisolated static let hidingKeys: [String] = []
@@ -43,7 +43,10 @@ struct EditorSelectionTests {
   private func open(drawing key: String) async throws -> Editor {
     let editor = try await open()
     #expect(editor.chooseTool(withKey: key))
-    editor.restyle { $0[.fill] = .filled }
+    editor.restyle {
+      $0[.fill] = .filled
+      $0.thickness = 6
+    }
     editor.drag(from: start, to: end)
     editor.chooseTool(withKey: key)  // Clears the selection.
     editor.choose(.select)
@@ -116,7 +119,10 @@ struct EditorSelectionTests {
     #expect(try await changedArea(editor) == before)
   }
 
-  @Test("Any Annotation can get another colour, in one step to undo", arguments: drawingKeys)
+  // Nothing is black under a highlighter, so `EditorHighlighterTests` has its own test.
+  @Test(
+    "Any Annotation can get another colour, in one step to undo",
+    arguments: drawingKeys.filter { $0 != "h" })
   func recolor(key: String) async throws {
     let editor = try await open(drawing: key)
     let before = try await export(editor)
