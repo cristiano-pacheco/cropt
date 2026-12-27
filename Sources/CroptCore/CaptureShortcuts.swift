@@ -30,7 +30,7 @@ public final class CaptureShortcuts {
     let known = settings[.knownRefusedShortcuts]
     register()
     let newlyRefused = CaptureMode.allCases.filter { mode in
-      guard notWorking.contains(mode), let keys = settings[.shortcut(for: mode)] else {
+      guard notWorking.contains(mode), let keys = currentKeys(for: mode) else {
         return false
       }
       return !known.contains(keys)
@@ -94,7 +94,7 @@ public final class CaptureShortcuts {
   /// The keys of a Capture Mode in the user's keyboard layout, such as `⌥⇧4`, or `nil` when it has
   /// no shortcut.
   public func name(for mode: CaptureMode) -> String? {
-    settings[.shortcut(for: mode)].map(name)
+    currentKeys(for: mode).map(name)
   }
 
   /// What the user should know about the shortcut of a Capture Mode, or `nil`.
@@ -102,7 +102,7 @@ public final class CaptureShortcuts {
     if mode == recordingMode, let refused {
       return refused.reason.text(keys: name(of: refused.keys))
     }
-    guard notWorking.contains(mode), let keys = settings[.shortcut(for: mode)] else { return nil }
+    guard notWorking.contains(mode), let keys = currentKeys(for: mode) else { return nil }
     if let other = otherMode(with: keys, than: mode) {
       return ShortcutRefusal.usedBy(other).text(keys: name(of: keys))
     }
@@ -111,7 +111,7 @@ public final class CaptureShortcuts {
 
   /// The shortcut as a menu shows it, or `nil` when the user removed it.
   func menuShortcut(for mode: CaptureMode) -> Shortcut? {
-    guard let keys = settings[.shortcut(for: mode)],
+    guard let keys = currentKeys(for: mode),
       let character = SpecialKey.byKeyCode[keys.keyCode]?.character
         ?? keyboard.character(for: keys.keyCode)
     else { return nil }
@@ -132,10 +132,15 @@ public final class CaptureShortcuts {
 
   // MARK: Rules
 
+  /// The shortcut of a Capture Mode, or `nil` when it has none. A damaged setting cannot claim a
+  /// key alone, such as Escape, because no other app would get that key.
+  private func currentKeys(for mode: CaptureMode) -> KeyCombination? {
+    guard let keys = settings[.shortcut(for: mode)], keys.leavesTypingAlone else { return nil }
+    return keys
+  }
+
   private func refusal(of keys: KeyCombination, for mode: CaptureMode) -> ShortcutRefusal? {
-    guard !keys.modifiers.isDisjoint(with: [.command, .option, .control]) else {
-      return .needsModifier
-    }
+    guard keys.leavesTypingAlone else { return .needsModifier }
     if keyboard.systemShortcuts.contains(keys) || isAlwaysUsedByMacOS(keys) { return .usedByMacOS }
     // ⌘ with one key is how every app writes its own shortcuts, such as ⌘C.
     if keys.modifiers == [.command] || isRedo(keys) { return .usedByApps }
@@ -143,7 +148,7 @@ public final class CaptureShortcuts {
   }
 
   private func otherMode(with keys: KeyCombination, than mode: CaptureMode) -> CaptureMode? {
-    CaptureMode.allCases.first { $0 != mode && settings[.shortcut(for: $0)] == keys }
+    CaptureMode.allCases.first { $0 != mode && currentKeys(for: $0) == keys }
   }
 
   /// Whether `keys` lock the screen, log out, force apps to quit or switch apps. macOS does not
@@ -186,7 +191,7 @@ public final class CaptureShortcuts {
 
   private func register() {
     let shortcuts = CaptureMode.allCases.compactMap { mode in
-      settings[.shortcut(for: mode)].map { GlobalShortcut(keys: $0, command: mode.command) }
+      currentKeys(for: mode).map { GlobalShortcut(keys: $0, command: mode.command) }
     }
     // The settings window never allows it, but a damaged setting can bring back a default that
     // another Capture Mode has.
@@ -203,15 +208,11 @@ public final class CaptureShortcuts {
   }
 
   private var keysNotWorking: [KeyCombination] {
-    CaptureMode.allCases.filter(notWorking.contains).compactMap { settings[.shortcut(for: $0)] }
+    CaptureMode.allCases.filter(notWorking.contains).compactMap { currentKeys(for: $0) }
   }
 
   /// Remembers that the user knows which shortcuts do not work, so the next start is quiet.
   private func markRefusalsAsKnown() {
     settings[.knownRefusedShortcuts] = keysNotWorking
   }
-}
-
-extension KeyCombination {
-  fileprivate static let escape = Self(keyCode: SpecialKey.escapeCode, modifiers: [])
 }

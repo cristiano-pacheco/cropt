@@ -1,3 +1,4 @@
+import CoreGraphics
 import CroptCore
 import Foundation
 import Testing
@@ -289,5 +290,33 @@ struct ShortcutTests {
     let note = try #require(next.controller.shortcuts.note(for: .scrolling))
     #expect(note.contains("Capture Area already uses ⌥⇧4"))
     #expect(next.user.messages.count == 1)
+  }
+
+  @Test("Escape alone can never be a shortcut, even when a damaged setting says so")
+  func escapeFromDamagedSetting() async throws {
+    let escape = KeyCombination(keyCode: 53, modifiers: [])
+    settings.set(try JSONEncoder().encode(escape), for: "captureAreaShortcut")
+
+    let cropt = await openCropt()
+
+    #expect(cropt.shortcuts.command(for: escape) == nil)
+    #expect(cropt.controller.shortcuts.name(for: .area) == nil)
+    #expect(cropt.shortcuts.command(for: .optionShift5) == .captureWindow)
+  }
+
+  @Test("Recording keys during a Self-Timer changes neither the countdown nor the new shortcut")
+  func recordDuringSelfTimer() async throws {
+    let screen = InMemoryScreen(images: [1: try KnownImage.make(width: 100, height: 50)])
+    let cropt = InMemoryCropt(screen: screen, settings: settings)
+    await cropt.controller.start()
+    cropt.user.selection = AreaSelection(
+      display: Display(id: 1, size: CGSize(width: 100, height: 50), scale: 1),
+      rect: CGRect(x: 0, y: 0, width: 10, height: 10))
+    cropt.clock.whileWaiting = { record(.controlOption7, for: .window, in: cropt) }
+
+    await cropt.controller.perform(.captureAreaWithSelfTimer)
+
+    #expect(cropt.quickAccess.thumbnails.count == 1)
+    #expect(cropt.shortcuts.command(for: .controlOption7) == .captureWindow)
   }
 }
