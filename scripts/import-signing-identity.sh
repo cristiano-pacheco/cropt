@@ -5,6 +5,10 @@
 # Reads CROPT_SIGNING_P12_BASE64 and CROPT_SIGNING_P12_PASSWORD. Never add `set -x` here.
 set -euo pipefail
 
+# The public SHA-1 fingerprint of the release certificate. macOS ties the Screen Recording
+# permission to it, so another certificate with the same name must not sign a release.
+expected="2A541369EDDE2264589D4248987B8D59055FB50C"
+
 if [[ "${GITHUB_ACTIONS:-}" != "true" || "${RUNNER_ENVIRONMENT:-}" != "github-hosted" ]]; then
   echo "error: this script only runs on a GitHub-hosted runner" >&2
   exit 1
@@ -29,8 +33,8 @@ security set-key-partition-list -S apple-tool:,apple:,codesign: -s \
   -k "$keychain_password" "$keychain" >/dev/null
 security list-keychains -d user -s "$keychain" login.keychain-db
 
-grep -qF '"Cropt Signing"' <<<"$(security find-identity -p codesigning "$keychain")" || {
-  echo "error: the secret does not hold an identity called Cropt Signing" >&2
+grep -qF "$expected \"Cropt Signing\"" <<<"$(security find-identity -p codesigning "$keychain")" || {
+  echo "error: the secret does not hold the release certificate and its key" >&2
   exit 1
 }
 echo "ok: the signing identity is ready"

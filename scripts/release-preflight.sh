@@ -13,7 +13,7 @@ fail() {
 }
 
 number='(0|[1-9][0-9]*)'
-version="$(sed -n '/CFBundleShortVersionString/{n;s|.*<string>\(.*\)</string>.*|\1|p;}' Support/Info.plist)"
+version="$(plutil -extract CFBundleShortVersionString raw Support/Info.plist)"
 [[ "$version" =~ ^$number\.$number\.$number$ ]] || fail "Info.plist has no version such as 1.2.3"
 
 # Without a tag this is a rehearsal: it builds a DMG and publishes nothing.

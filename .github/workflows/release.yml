@@ -1,5 +1,5 @@
 # A tag such as v1.2.3 builds the DMG and publishes it. See docs/releasing.md.
-# "Run workflow" on a branch is a rehearsal: it builds and signs the DMG but publishes nothing.
+# "Run workflow" is a rehearsal: it builds and signs the DMG but publishes nothing.
 name: Release
 
 on:
@@ -69,7 +69,7 @@ jobs:
   # Separate from the build, so the code being built never holds a token that can write.
   publish:
     needs: build
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

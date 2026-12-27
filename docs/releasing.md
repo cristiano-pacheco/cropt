@@ -29,7 +29,7 @@ It writes `dist/Cropt-<version>.dmg` and a `.sha256` file next to it. It mounts 
 
 The tag must match the version in `Info.plist`. For a test release, add a suffix such as `v1.2.3-beta.1`. GitHub then marks it as a prerelease.
 
-Look for the line that starts with `# designated =>` or `designated =>` in the build log. It names the certificate and must be the same in every release. If it changes, users have to grant Screen Recording again.
+Releases must always use the same certificate, or users have to grant Screen Recording again. `scripts/import-signing-identity.sh` holds its public fingerprint and stops on any other certificate. The build log shows it in the line with `designated =>`.
 
 ## Signing secrets
 
