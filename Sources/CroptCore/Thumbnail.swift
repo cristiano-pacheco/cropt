@@ -19,9 +19,10 @@ public struct Thumbnail: Identifiable, Sendable {
   /// Whether the user has saved this Capture.
   var isSaved = false
 
-  /// The largest preview, in pixels: sharp on a Retina display, which has 2 pixels per point.
+  /// The largest preview, in pixels: sharp on a Retina display, which has 2 pixels per point, even
+  /// when the user makes the Thumbnails larger later.
   static let previewLimit: CGSize = {
-    let size = QuickAccessLayout().thumbnailSize
+    let size = ThumbnailSize.large.points
     return CGSize(width: size.width * 2, height: size.height * 2)
   }()
 
@@ -66,7 +67,7 @@ public struct ThumbnailButton: Equatable, Sendable {
 /// What Cropt needs to show Quick Access, the stack of Thumbnails in a corner of the screen.
 @MainActor
 public protocol QuickAccessPresenting: AnyObject {
-  /// Shows exactly these Thumbnails, oldest first, on `display`. The ones that are no longer in the
-  /// list disappear, and the others may have changed.
-  func show(_ thumbnails: [Thumbnail], on display: Display)
+  /// Shows exactly these Thumbnails, oldest first, on `display`, where `layout` puts them. The ones
+  /// that are no longer in the list disappear, and the others may have changed.
+  func show(_ thumbnails: [Thumbnail], on display: Display, layout: QuickAccessLayout)
 }

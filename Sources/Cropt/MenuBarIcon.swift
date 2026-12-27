@@ -3,21 +3,32 @@ import CroptCore
 
 /// The Cropt icon in the menu bar and the menu it opens.
 @MainActor
-final class MenuBarIcon: NSObject, NSMenuDelegate {
-  private let items: () -> [AppMenuItem]
-  private let perform: (AppCommand) -> Void
-  private let statusItem: NSStatusItem
+final class MenuBarIcon: NSObject, MenuBarPresenting, NSMenuDelegate {
+  /// Gives the lines of the menu, each time it opens. Set it before the icon shows.
+  var items: () -> [AppMenuItem] = { [] }
+  /// Called with the command of the line the user chooses.
+  var perform: (AppCommand) -> Void = { _ in }
 
-  /// Shows a menu with `items`, read again each time it opens, and calls `perform` with the command
-  /// of the one the user chooses.
-  init(items: @escaping () -> [AppMenuItem], perform: @escaping (AppCommand) -> Void) {
-    self.items = items
-    self.perform = perform
-    self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-    super.init()
+  private var statusItem: NSStatusItem?
 
-    statusItem.button?.image = NSImage(systemSymbolName: "crop", accessibilityDescription: "Cropt")
-    statusItem.menu = makeMenu()
+  var showsIcon: Bool {
+    get { statusItem != nil }
+    set {
+      guard newValue != showsIcon else { return }
+      if let statusItem {
+        NSStatusBar.system.removeStatusItem(statusItem)
+        self.statusItem = nil
+      } else {
+        statusItem = makeStatusItem()
+      }
+    }
+  }
+
+  private func makeStatusItem() -> NSStatusItem {
+    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    item.button?.image = NSImage(systemSymbolName: "crop", accessibilityDescription: "Cropt")
+    item.menu = makeMenu()
+    return item
   }
 
   private func makeMenu() -> NSMenu {
