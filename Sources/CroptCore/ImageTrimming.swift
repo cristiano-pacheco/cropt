@@ -7,9 +7,9 @@ extension CGImage {
   @concurrent
   func trimmed() async -> CGImage? {
     guard
-      let canvas = unsafe CGContext(
-        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-        space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue)
+      let canvas = CGContext.canvas(
+        width: width, height: height, in: CGColorSpaceCreateDeviceGray(),
+        layout: CGImageAlphaInfo.alphaOnly.rawValue)
     else { return nil }
     canvas.draw(self, in: CGRect(x: 0, y: 0, width: width, height: height))
     guard let alphas = canvas.makeImage()?.dataProvider?.data as Data? else { return nil }

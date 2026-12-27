@@ -2,7 +2,10 @@ import Observation
 
 /// Whether macOS opens Cropt when the user logs in.
 public enum LoginItemState: Equatable, Sendable {
-  case on, off
+  /// macOS opens Cropt at login.
+  case on
+  /// macOS does not, and Cropt can turn it on.
+  case off
   /// Off, and only the user can turn it on, in System Settings.
   case needsApproval
 }

@@ -34,10 +34,9 @@ public struct Magnifier: Sendable {
     // The colours of the display itself, or converting them could change the pixels.
     let colorSpace = displayImage.colorSpace.flatMap { $0.model == .rgb ? $0 : nil }
     guard
-      let canvas = unsafe CGContext(
-        data: nil, width: across, height: across, bitsPerComponent: 8, bytesPerRow: 0,
-        space: colorSpace ?? CGColorSpaceCreateDeviceRGB(),
-        bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+      let canvas = CGContext.canvas(
+        width: across, height: across, in: colorSpace ?? CGColorSpaceCreateDeviceRGB(),
+        layout: CGImageAlphaInfo.noneSkipLast.rawValue)
     else { return nil }
     canvas.setFillColor(red: 0.85, green: 0.85, blue: 0.85, alpha: 1)
     canvas.fill(CGRect(x: 0, y: 0, width: across, height: across))

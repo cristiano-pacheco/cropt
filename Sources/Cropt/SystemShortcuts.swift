@@ -13,7 +13,7 @@ enum SystemShortcuts {
     var list: Unmanaged<CFArray>?
     let status = unsafe CopySymbolicHotKeys(&list)
     guard status == noErr, let entries = unsafe list?.takeRetainedValue() as? [[String: Any]] else {
-      Logger().error("Could not read the shortcuts of macOS: \(status)")
+      Logger(category: "Shortcuts").error("Could not read the shortcuts of macOS: \(status)")
       return []
     }
     return Set(entries.compactMap(enabledShortcut))

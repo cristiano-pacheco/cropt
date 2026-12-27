@@ -27,6 +27,14 @@ public struct AppMessage: Equatable, Sendable {
     text: "Nothing was captured. Try again.",
     actionTitle: nil)
 
+  static let captureWouldBeLost = AppMessage(
+    title: "This capture would be lost",
+    text: """
+      Nothing is set to happen after a capture. Choose at least one action, such as showing the \
+      thumbnail, in Settings > General. Then capture again.
+      """,
+    actionTitle: "Open Settings")
+
   static let windowGone = AppMessage(
     title: "That window is no longer on screen",
     text: "It was closed, hidden or minimised before Cropt captured it. Choose a window again.",
@@ -58,6 +66,11 @@ public struct AppMessage: Equatable, Sendable {
       The capture is still open in Cropt. The disk may be full or may not accept the file name. \
       Free some space, or choose another folder or name in Settings, and save again.
       """,
+    actionTitle: nil)
+
+  static let pinFailed = AppMessage(
+    title: "Cropt could not pin the capture",
+    text: "Your Mac may be low on memory. Close some windows and try again.",
     actionTitle: nil)
 
   static let editorFailed = AppMessage(

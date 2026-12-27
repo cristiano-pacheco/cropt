@@ -1,5 +1,20 @@
 import CoreGraphics
 
+extension CGContext {
+  /// An empty drawing area with 8 bits for each colour, or `nil` when macOS cannot make one.
+  /// `layout` is a `CGImageAlphaInfo` or `CGBitmapInfo` value.
+  ///
+  /// This is safe, because Core Graphics makes and frees the memory. Code that brings its own
+  /// memory is in `ScrollBitmap` and `RedactionBitmap`.
+  static func canvas(
+    width: Int, height: Int, in colorSpace: CGColorSpace, layout: UInt32
+  ) -> CGContext? {
+    unsafe CGContext(
+      data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+      space: colorSpace, bitmapInfo: layout)
+  }
+}
+
 extension CGImage {
   /// Draws a new image of `width` x `height` pixels with standard colours. Colours look the same.
   ///
@@ -30,9 +45,7 @@ extension CGImage {
   func makeCanvas(width: Int, height: Int, in colorSpace: CGColorSpace) -> CGContext? {
     let isOpaque = [.none, .noneSkipFirst, .noneSkipLast].contains(alphaInfo)
     let alpha: CGImageAlphaInfo = isOpaque ? .noneSkipLast : .premultipliedLast
-    return unsafe CGContext(
-      data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-      space: colorSpace, bitmapInfo: alpha.rawValue)
+    return .canvas(width: width, height: height, in: colorSpace, layout: alpha.rawValue)
   }
 
   private func redrawn(on canvas: CGContext?) -> CGImage? {

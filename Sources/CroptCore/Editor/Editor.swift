@@ -242,7 +242,7 @@ public final class Editor: Identifiable {
   }
 
   /// Ends the drag and puts everything back as it was before.
-  public func cancelDrag() {
+  private func cancelDrag() {
     guard let running else { return }
     self.running = nil
     content = running.before

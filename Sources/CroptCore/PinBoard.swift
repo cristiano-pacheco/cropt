@@ -40,13 +40,6 @@ final class PinBoard {
   }
 }
 
-extension AppMessage {
-  static let pinFailed = AppMessage(
-    title: "Cropt could not pin the capture",
-    text: "Your Mac may be low on memory. Close some windows and try again.",
-    actionTitle: nil)
-}
-
 extension Export {
   /// Draws the image with its own colours, away from the main thread.
   ///

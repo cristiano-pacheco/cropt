@@ -24,9 +24,13 @@ public struct Pin: Identifiable, Sendable {
 
 /// How solid a Pin is. Even the lowest one is easy to find on the screen.
 public enum PinOpacity: Int, CaseIterable, Sendable {
+  /// Nothing shows through.
   case full = 100
+  /// Hides most of what is behind it.
   case high = 80
+  /// Lets the user read what is behind it.
   case low = 60
+  /// Mostly see-through.
   case lowest = 40
 
   /// The text the user reads.

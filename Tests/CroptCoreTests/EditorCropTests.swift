@@ -259,7 +259,7 @@ struct EditorCropTests {
     let editor = try await cropEditor()
     #expect(editor.press(at: CGPoint(x: 10, y: 10), tolerance: 2))
     editor.drag(to: CGPoint(x: 40, y: 30))
-    editor.cancelDrag()
+    editor.stepBack()
     editor.drag(to: CGPoint(x: 45, y: 35))
     editor.release()
     #expect(editor.content.crop == Self.whole)
