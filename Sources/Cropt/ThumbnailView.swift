@@ -27,7 +27,7 @@ final class ThumbnailView: NSView {
     self.handlers = handlers
     super.init(frame: CGRect(origin: .zero, size: size))
 
-    let preview = DraggablePreview(image: thumbnail.preview) {
+    let preview = DraggablePreview(of: thumbnail) {
       handlers.fileForDragging(thumbnail.id)
     }
     preview.frame = CGRect(
@@ -85,16 +85,16 @@ private final class ActionButton: NSButton {
 
 /// The preview image, which the user can drag into another app.
 @MainActor
-final class DraggablePreview: NSImageView, NSDraggingSource {
+private final class DraggablePreview: NSImageView, NSDraggingSource {
   private let fileForDragging: () -> URL?
   /// Where the pointer went down, until a drag starts or the pointer goes up.
   private var press: NSEvent?
 
-  init(image: CGImage, fileForDragging: @escaping () -> URL?) {
+  init(of thumbnail: Thumbnail, fileForDragging: @escaping () -> URL?) {
     self.fileForDragging = fileForDragging
     super.init(frame: .zero)
-    // A size in pixels. A small Capture is not enlarged.
-    self.image = NSImage(cgImage: image, size: CGSize(width: image.width, height: image.height))
+    // Never larger than it was on screen, so a small Capture is not enlarged.
+    image = NSImage(cgImage: thumbnail.preview, size: thumbnail.sizeOnScreen)
     imageScaling = .scaleProportionallyDown
     setAccessibilityLabel("Capture. Drag it into another app.")
   }
@@ -125,7 +125,7 @@ final class DraggablePreview: NSImageView, NSDraggingSource {
   }
 
   /// The file with the whole image, shown as the preview while it is dragged.
-  func makeDraggingItem() -> NSDraggingItem? {
+  private func makeDraggingItem() -> NSDraggingItem? {
     guard let file = fileForDragging(), let image else { return nil }
     let item = NSDraggingItem(pasteboardWriter: file as NSURL)
     let scale = min(1, bounds.width / image.size.width, bounds.height / image.size.height)

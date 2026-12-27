@@ -6,6 +6,7 @@ import Testing
 @MainActor
 @Suite("Quick Access")
 struct QuickAccessTests {
+  private static let retina = Display(id: 2, size: CGSize(width: 100, height: 50), scale: 2)
   private let cropt: InMemoryCropt
 
   init() throws {
@@ -33,13 +34,20 @@ struct QuickAccessTests {
     await cropt.capture()
     #expect(cropt.quickAccess.display?.id == 1)
 
-    let retina = Display(id: 2, size: CGSize(width: 100, height: 50), scale: 2)
-    cropt.user.selection = AreaSelection(
-      display: retina, rect: CGRect(x: 0, y: 0, width: 10, height: 10))
-    await cropt.controller.perform(.captureArea)
+    await cropt.capture(on: Self.retina)
 
-    #expect(cropt.quickAccess.display == retina)
+    #expect(cropt.quickAccess.display == Self.retina)
     #expect(cropt.quickAccess.thumbnails.count == 2)
+  }
+
+  @Test("The Thumbnail knows how large the Capture was on screen")
+  func sizeOnScreen() async {
+    await cropt.capture(CGRect(x: 0, y: 0, width: 30, height: 20))
+    await cropt.capture(CGRect(x: 0, y: 0, width: 30, height: 20), on: Self.retina)
+
+    #expect(cropt.quickAccess.thumbnails.map(\.preview.width) == [30, 60])
+    let size = CGSize(width: 30, height: 20)
+    #expect(cropt.quickAccess.thumbnails.map(\.sizeOnScreen) == [size, size])
   }
 
   // MARK: Copying
@@ -96,16 +104,13 @@ struct QuickAccessTests {
 
   @Test("Closing the newest Thumbnail leaves the stack on its display")
   func closeKeepsTheDisplay() async throws {
-    let retina = Display(id: 2, size: CGSize(width: 100, height: 50), scale: 2)
     await cropt.capture()
-    cropt.user.selection = AreaSelection(
-      display: retina, rect: CGRect(x: 0, y: 0, width: 10, height: 10))
-    await cropt.controller.perform(.captureArea)
+    await cropt.capture(on: Self.retina)
 
     let newest = try #require(cropt.quickAccess.thumbnails.last)
     await cropt.controller.perform(.close, on: newest.id)
 
-    #expect(cropt.quickAccess.display == retina)
+    #expect(cropt.quickAccess.display == Self.retina)
     #expect(cropt.quickAccess.thumbnails.count == 1)
   }
 

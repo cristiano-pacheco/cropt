@@ -194,7 +194,11 @@ public final class AppController {
     }
     let id = Thumbnail.ID(number: nextThumbnailNumber)
     nextThumbnailNumber += 1
-    thumbnails.append(Thumbnail(id: id, preview: preview, png: png))
+    let sizeOnScreen = CGSize(
+      width: CGFloat(capture.image.width) / display.scale,
+      height: CGFloat(capture.image.height) / display.scale)
+    thumbnails.append(
+      Thumbnail(id: id, preview: preview, sizeOnScreen: sizeOnScreen, png: png))
     quickAccessDisplay = display
     showThumbnails()
   }
