@@ -206,6 +206,22 @@ final class OpenEditors {
     editors.contains { $0.thumbnail == thumbnail }
   }
 
+  /// One line of the menu for each Editor. An Editor behind other windows has no other way back,
+  /// because Cropt is neither in the Dock nor in the app switcher.
+  var menuItems: [AppMenuItem] {
+    editors.map {
+      AppMenuItem(title: "Show \($0.title)", shortcut: nil, command: .showEditor($0.id))
+    }
+  }
+
+  func bringToFront(_ id: Editor.ID) {
+    if let editor = editors.first(where: { $0.id == id }) { windows.bringToFront(editor) }
+  }
+
+  func bringAllToFront() {
+    editors.forEach(windows.bringToFront)
+  }
+
   func isOpen(_ editor: Editor) -> Bool { isOpen(editor.id) }
 
   func isOpen(_ id: Editor.ID) -> Bool {

@@ -42,6 +42,7 @@ Cropt keeps no history. If you close a thumbnail before you copy, save or drag t
 - Crop freely or to a fixed ratio.
 - Add arrows, lines, rectangles, ellipses, text, numbered counters, pencil and highlighter strokes, and spotlights that darken everything else.
 - Hide an area by pixelating or blurring it. Read [Hide sensitive data](#hide-sensitive-data) first.
+- If an editor ends up behind other windows, choose it in the menu of the Cropt icon, or open Cropt again.
 - Move, change, delete, undo and redo until you close the editor. After that, you cannot edit the annotations.
 
 ### Export
