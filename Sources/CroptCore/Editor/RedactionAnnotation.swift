@@ -52,11 +52,11 @@ extension AnnotationChoice.Option {
   public static let blur = Self(title: "Blur", symbol: "drop")
 
   /// The usual strength, and the least there is.
-  public static let strong = Self(title: "Strong", symbol: "aqi.low")
+  public static let strong = Self(title: "Strong", symbol: "circle.grid.3x3.fill")
   /// Twice as coarse.
-  public static let stronger = Self(title: "Stronger", symbol: "aqi.medium")
+  public static let stronger = Self(title: "Stronger", symbol: "circle.grid.2x2.fill")
   /// Four times as coarse.
-  public static let strongest = Self(title: "Strongest", symbol: "aqi.high")
+  public static let strongest = Self(title: "Strongest", symbol: "circle.fill")
 }
 
 extension EditorTool {

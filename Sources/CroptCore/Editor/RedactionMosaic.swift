@@ -80,7 +80,10 @@ struct RedactionMosaic {
           random = (block, source.random(for: [1, cellSize, block, firstRow + row]))
         }
         let change = (random?.numbers[position & 15] ?? 0) * Self.shift
-        tiles.append(upper * (1 - down.part) + lower * down.part + Color(repeating: change))
+        let color = upper * (1 - down.part) + lower * down.part
+        // A little greyer, so there is room for the change and tiles on white can be seen.
+        let room = 255 - 2 * Self.shift
+        tiles.append(color * (room / 255) + Color(repeating: Self.shift + change))
       }
     }
     self.tiles = tiles
