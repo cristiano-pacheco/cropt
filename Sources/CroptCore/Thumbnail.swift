@@ -26,6 +26,7 @@ public struct Thumbnail: Identifiable, Sendable {
       isSaved
         ? ThumbnailButton(title: "Saved", symbol: "checkmark.circle.fill", action: .save)
         : ThumbnailButton(title: "Save", symbol: "square.and.arrow.down", action: .save),
+      ThumbnailButton(title: "Pin", symbol: "pin", action: .pin),
       ThumbnailButton(title: "Close", symbol: "xmark", action: .close),
     ]
   }
@@ -37,6 +38,8 @@ public enum ThumbnailAction: Equatable, Sendable {
   case copy
   /// Write the whole image to a new file in the user's folder.
   case save
+  /// Keep the image floating above other windows. The Thumbnail stays, as after Copy and Save.
+  case pin
   /// Take the Thumbnail off the screen and discard its Capture.
   case close
 }
