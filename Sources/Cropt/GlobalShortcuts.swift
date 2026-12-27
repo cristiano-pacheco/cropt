@@ -40,6 +40,10 @@ final class GlobalShortcuts {
           event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
           MemoryLayout<EventHotKeyID>.size, nil, &hotKey)
         guard status == noErr else { return status }
+        // `EscapeKey` has its own signature. Its last key press can arrive after it stopped.
+        guard hotKey.signature == GlobalShortcuts.signature else {
+          return OSStatus(eventNotHandledErr)
+        }
         let id = Int(hotKey.id)
         let shortcuts = unsafe Unmanaged<GlobalShortcuts>.fromOpaque(address).takeUnretainedValue()
         // Carbon calls application handlers on the main thread.

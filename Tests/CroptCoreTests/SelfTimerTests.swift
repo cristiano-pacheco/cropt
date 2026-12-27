@@ -160,7 +160,9 @@ struct SelfTimerTests {
 
   @Test(
     "Another capture asked for during a Self-Timer is ignored, and the Self-Timer goes on",
-    arguments: [AppCommand.captureArea, .captureWindow, .captureAreaWithSelfTimer])
+    arguments: [
+      AppCommand.captureArea, .captureWindow, .captureScrolling, .captureAreaWithSelfTimer,
+    ])
   func secondCapture(command: AppCommand) async throws {
     let cropt = try makeCropt()
     try offerWindow(to: cropt)

@@ -8,7 +8,8 @@ import Carbon.HIToolbox
 ///
 /// Carbon is a C API, so every `unsafe` call this needs stays in this file.
 ///
-/// `@safe` because the two Carbon references below never leave this class.
+/// `@safe` because the two Carbon references below never leave this class, and Carbon forgets the
+/// address of this object before the object goes away.
 @MainActor
 @safe
 final class EscapeKey {
@@ -23,10 +24,13 @@ final class EscapeKey {
     self.pressed = pressed
   }
 
+  isolated deinit {
+    stop()
+  }
+
   /// Starts listening. Returns `false` when macOS refuses, and then Escape works as usual.
-  ///
-  /// Call `stop` before letting go of this object, because Carbon keeps its address.
   func start() -> Bool {
+    stop()
     var eventType = EventTypeSpec(
       eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
     let address = unsafe Unmanaged.passUnretained(self).toOpaque()

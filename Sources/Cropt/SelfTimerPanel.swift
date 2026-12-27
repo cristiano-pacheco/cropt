@@ -16,15 +16,16 @@ final class SelfTimerPanel: SelfTimerPresenting {
 
   func open(on display: Display, secondsLeft: Int, cancel: @escaping () -> Void) {
     close()
+    // When the display was just unplugged, the user can still cancel on another one.
+    let screen = NSScreen.screens.first { $0.displayID == display.id } ?? NSScreen.screens.first
+    guard let visible = screen?.visibleFrame else { return }
+
     let escape = EscapeKey(pressed: cancel)
     self.escape = escape
     let view = SelfTimerView(escapeCancels: escape.start(), cancel: cancel)
     self.view = view
     view.show(secondsLeft: secondsLeft)
 
-    // When the display was just unplugged, the user can still cancel on another one.
-    let screen = NSScreen.screens.first { $0.displayID == display.id } ?? NSScreen.screens.first
-    guard let visible = screen?.visibleFrame else { return }
     let size = view.fittingSize
     // The bottom left belongs to Quick Access, and menus open from the top.
     let frame = CGRect(
