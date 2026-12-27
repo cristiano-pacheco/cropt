@@ -4,8 +4,10 @@ import CroptCore
 @MainActor
 final class InMemoryApplication: ApplicationControlling {
   private(set) var isRunning = true
+  var whenQuitting: (() -> Void)?
 
   func quit() {
+    whenQuitting?()
     isRunning = false
   }
 }

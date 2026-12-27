@@ -114,6 +114,18 @@ struct ExportNameTests {
     #expect(savedNames == ["Cropt 2026-12-27 at 14.05.09.png"])
   }
 
+  @Test("Confirming the suggestion unchanged keeps following the pattern")
+  func confirmedSuggestion() async throws {
+    settings[.asksForName] = true
+    cropt.namePrompt.answer = "Cropt 2026-12-27 at 14.05.09"
+    await cropt.capture()
+    settings[.fileNamePattern] = "new"
+
+    try await cropt.saveNewestThumbnail()
+
+    #expect(savedNames == ["new.png"])
+  }
+
   @Test(
     "An asked name is as safe as a pattern",
     arguments: [

@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// The temporary files made for dragging and copying images into other apps.
@@ -10,22 +11,31 @@ final class OutgoingFiles {
   }
 
   private let temporaryFiles: any TemporaryFileStoring
-  /// An owner has several when the user changed how files are named between two drags.
-  private var files: [Owner: Set<URL>] = [:]
+  /// The files of each owner, and what identifies their content. An owner has several when their
+  /// name or content changed in between.
+  private var files: [Owner: [URL: SHA256.Digest]] = [:]
 
   init(_ temporaryFiles: any TemporaryFileStoring) {
     self.temporaryFiles = temporaryFiles
   }
 
   /// Writes a file for `owner`, with a number in its name when another owner has that name.
-  func write(_ data: Data, named fileName: FileName, for owner: Owner) throws -> URL {
-    let others = files.filter { $0.key != owner }.values.joined()
+  ///
+  /// It replaces an earlier file of the same owner, but never changes one that `isInUse`: the user
+  /// may have hidden something in that version.
+  func write(
+    _ data: Data, named fileName: FileName, for owner: Owner,
+    keeping isInUse: (URL) -> Bool = { _ in false }
+  ) throws -> URL {
+    let content = SHA256.hash(data: data)
+    let others = files.filter { $0.key != owner }.values.flatMap(\.keys)
+    let changed = files[owner, default: [:]].filter { isInUse($0.key) && $0.value != content }.keys
     // Most Macs treat `A.png` and `a.png` as the same file.
-    let taken = Set(others.map { $0.lastPathComponent.lowercased() })
+    let taken = Set((others + changed).map { $0.lastPathComponent.lowercased() })
     var number = 1
     while taken.contains(fileName.numbered(number).lowercased()) { number += 1 }
     let file = try temporaryFiles.write(data, named: fileName.numbered(number))
-    files[owner, default: []].insert(file)
+    files[owner, default: [:]][file] = content
     return file
   }
 
@@ -34,8 +44,8 @@ final class OutgoingFiles {
   func remove(where isUnused: (Owner, URL) -> Bool) throws {
     var failure: (any Error)?
     for (owner, owned) in files {
-      let unused = owned.filter { isUnused(owner, $0) }
-      let kept = owned.subtracting(unused)
+      let unused = owned.keys.filter { isUnused(owner, $0) }
+      let kept = owned.filter { !unused.contains($0.key) }
       // Forgotten even after a failure, so the user is told once. `removeAll` tries again.
       files[owner] = kept.isEmpty ? nil : kept
       for file in unused {

@@ -174,4 +174,24 @@ struct CopyModeTests {
       #expect(try KnownImage.decode(try #require(cropt.clipboard.png)).width == 5)
     }
   }
+
+  @Test("Dragging another version out does not change the file already copied")
+  func dragAfterCopy() async throws {
+    settings[.copyMode] = .file
+    await cropt.capture(CGRect(x: 0, y: 0, width: 40, height: 40))
+    let editor = try await cropt.editNewestThumbnail()
+    editor.chooseCropRatio(.wide)
+    await cropt.controller.perform(.copy, in: editor)
+    let copied = try #require(cropt.clipboard.file)
+    let content = try #require(disk.files[copied])
+    #expect(cropt.controller.fileForDragging(from: editor) == copied, "The same image, one file")
+
+    // The user takes back what hid something, and drags that version.
+    editor.undo()
+    let dragged = try #require(cropt.controller.fileForDragging(from: editor))
+
+    #expect(dragged != copied)
+    #expect(disk.files[copied] == content)
+    #expect(try KnownImage.decode(try #require(disk.files[dragged])).height == 40)
+  }
 }

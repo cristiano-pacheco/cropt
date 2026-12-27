@@ -58,7 +58,7 @@ It is kept across restarts by itself. A new tab is a new file and one line in `S
 
 ### Change how images leave
 
-[docs/exports.md](docs/exports.md) explains the After-Capture Actions, the Export options and their order, and how long temporary files exist. A new option is a property of `ExportOptions` and a step in `applying(_:pixelsPerPoint:)`.
+[docs/exports.md](docs/exports.md) explains the After-Capture Actions, the Export options and their order, and how long temporary files exist. For a new option, add a setting as above, a property of `ExportOptions` that reads it, and a step in `applying(_:pixelsPerPoint:)`.
 
 ### Add an Annotation
 

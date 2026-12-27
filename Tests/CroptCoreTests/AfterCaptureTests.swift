@@ -275,4 +275,99 @@ struct AfterCaptureTests {
     #expect(folders.files.count == 1)
     #expect(cropt.quickAccess.thumbnails.isEmpty)
   }
+
+  // MARK: Before the save starts
+
+  @Test("Quitting while the copy runs waits for the copy and for the save after it")
+  func quitDuringCopy() async throws {
+    settings[.afterCaptureActions] = [.copy, .save]
+    var quitting: Task<Void, Never>?
+    cropt.clipboard.whileWriting = {
+      #expect(cropt.controller.needsTimeToQuit)
+      quitting = Task { await cropt.controller.perform(.quit) }
+    }
+
+    await cropt.capture()
+    await quitting?.value
+
+    #expect(folders.files.count == 1)
+    #expect(!cropt.application.isRunning)
+    #expect(!cropt.controller.needsTimeToQuit)
+  }
+
+  @Test("Quitting also waits for a save that starts while it waits for another")
+  func quitDuringTwoSaves() async throws {
+    settings[.afterCaptureActions] = [.showThumbnail]
+    await cropt.capture()
+    await cropt.capture()
+    let ids = cropt.quickAccess.thumbnails.map(\.id)
+    var others: [Task<Void, Never>] = []
+    folders.whileWriting = { [weak folders] in
+      folders?.whileWriting = { for _ in 0..<20 { await Task.yield() } }
+      others.append(Task { await cropt.controller.perform(.quit) })
+      for _ in 0..<10 { await Task.yield() }
+      others.append(Task { await cropt.controller.perform(.save, on: ids[1]) })
+      for _ in 0..<10 { await Task.yield() }
+    }
+    var filesAtQuit = 0
+    cropt.application.whenQuitting = { filesAtQuit = folders.files.count }
+
+    await cropt.controller.perform(.save, on: ids[0])
+    for other in others { await other.value }
+
+    #expect(filesAtQuit == 2)
+  }
+
+  @Test("Closing the Thumbnail while the copy runs keeps it when the save then fails")
+  func closeDuringCopy() async throws {
+    settings[.afterCaptureActions] = [.showThumbnail, .copy, .save]
+    folders.isFull = true
+    let closing = closeDuringCopying()
+
+    await cropt.capture()
+    await closing.task?.value
+
+    #expect(cropt.quickAccess.thumbnails.count == 1)
+    #expect(cropt.user.messages.map(\.title) == ["Cropt could not save the capture"])
+  }
+
+  @Test("Closing the Thumbnail while the copy runs closes it when everything worked")
+  func closeDuringCopyThatWorks() async throws {
+    settings[.afterCaptureActions] = [.showThumbnail, .copy]
+    let closing = closeDuringCopying()
+
+    await cropt.capture()
+    await closing.task?.value
+
+    #expect(cropt.quickAccess.thumbnails.isEmpty)
+    #expect(cropt.clipboard.png != nil)
+  }
+
+  private final class Closing { var task: Task<Void, Never>? }
+
+  /// The user clicks Close while the copy runs.
+  private func closeDuringCopying() -> Closing {
+    let closing = Closing()
+    cropt.clipboard.whileWriting = {
+      guard let id = cropt.quickAccess.thumbnails.first?.id else { return }
+      closing.task = Task { await cropt.controller.perform(.close, on: id) }
+    }
+    return closing
+  }
+
+  @Test("A click on Save while the copy runs does not write a second file")
+  func saveDuringCopy() async throws {
+    settings[.afterCaptureActions] = [.showThumbnail, .copy, .save]
+    var saving: Task<Void, Never>?
+    cropt.clipboard.whileWriting = {
+      guard let id = cropt.quickAccess.thumbnails.first?.id else { return }
+      saving = Task { await cropt.controller.perform(.save, on: id) }
+    }
+
+    await cropt.capture()
+    await saving?.value
+
+    #expect(folders.files.count == 1)
+    #expect(newestButtons.contains("Saved"))
+  }
 }
