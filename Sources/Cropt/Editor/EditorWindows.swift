@@ -44,6 +44,14 @@ final class EditorWindows: EditorPresenting {
     application.bringToFront(window)
   }
 
+  func bringAllToFront() {
+    // `orderedWindows` starts with the one in front, which has to come last.
+    for window in application.orderedWindows.reversed()
+    where window is EditorWindow && !window.isMiniaturized {
+      application.bringToFront(window)
+    }
+  }
+
   func close(_ editor: Editor) {
     windows.removeValue(forKey: editor.id)?.close()
   }

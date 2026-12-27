@@ -59,14 +59,7 @@ final class SelfTimerView: NSView {
   }
 
   override func draw(_ dirtyRect: NSRect) {
-    let card = NSBezierPath(
-      roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: Self.cornerRadius,
-      yRadius: Self.cornerRadius)
-    NSColor.white.setFill()
-    card.fill()
-    // Keeps the edge visible over a white window.
-    NSColor(white: 0.6, alpha: 1).setStroke()
-    card.stroke()
+    drawCard(cornerRadius: Self.cornerRadius, edge: 0.6)
   }
 
   // The labels must not keep a click for themselves.

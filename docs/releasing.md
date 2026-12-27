@@ -87,6 +87,10 @@ Turn on in **Settings**:
 - [ ] Private vulnerability reporting, in **Security and quality > Advanced Security**. [SECURITY.md](../SECURITY.md) sends people to its form, so turn it on right after the repository becomes public. Then check that the **Report a vulnerability** button shows, and that GitHub notifies you about new reports.
 - [ ] Approval before workflows run for pull requests from outside contributors.
 - [ ] A ruleset for `main` that blocks force pushes and requires the `check` job.
-- [ ] A ruleset for `v*` tags that stops anyone from moving or deleting them.
+- [ ] A ruleset for `v*` tags that stops anyone from moving or deleting them, and lets only the maintainer create them. A `v*` tag on any commit starts a signed release, so do this before the first public one.
 - [ ] An environment called `release`, limited to `v*` tags. Move the two signing secrets there and add `environment: release` to the `build` job. Rehearsals from a branch will then need a tag, or their own rule.
-- [ ] Require actions to be pinned to a full commit SHA. This one is available now too.
+- [ ] Require actions to be pinned to a full commit SHA, in **Actions > General**. This one is available now too.
+
+Add to the repository:
+
+- [ ] `.github/dependabot.yml` with the `github-actions` ecosystem and a weekly schedule. Pinned actions get no security fixes by themselves. Dependabot proposes each new version as a pull request, with its SHA. This works in a private repository too, but every proposal runs the macOS check, which costs money until the repository is public.

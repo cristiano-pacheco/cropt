@@ -1,8 +1,8 @@
 /// Arithmetic on many small numbers at once.
 ///
-/// Each `UInt64` holds 8 separate bytes, and the vector holds 8 of those. One operation on the vector
-/// works on all 64 bytes together. Comparing whole frames byte by byte takes far longer, which is
-/// too slow to follow a user who scrolls.
+/// Each `UInt64` holds 8 separate bytes, and the vector holds 8 of those. One operation on the
+/// vector works on all 64 bytes together. Comparing whole frames byte by byte takes far longer,
+/// which is too slow to follow a user who scrolls.
 ///
 /// Swift can also compare `SIMD64<UInt8>` directly, but Swift 6.3 does that one byte at a time.
 typealias PackedBytes = SIMD8<UInt64>

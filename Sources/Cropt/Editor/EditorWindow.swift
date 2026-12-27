@@ -29,11 +29,13 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
     // macOS moves a new window to the main display when the other one is on its left. The canvas
     // reads the scale of the display below, so the window has to be there by then.
     setFrameOrigin(contentFrame.origin)
-    title = "Editor"
+    title = editor.title
     // Always light with dark text, whatever the system theme.
     appearance = NSAppearance(named: .aqua)
     backgroundColor = .white
     isReleasedWhenClosed = false
+    // macOS would keep a picture of the window on disk to open it again after a crash.
+    isRestorable = false
     contentMinSize = Self.smallestSize
     delegate = self
     layOutContent()

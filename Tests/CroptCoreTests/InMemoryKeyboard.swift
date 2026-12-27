@@ -19,4 +19,5 @@ extension KeyCombination {
   static let optionShift5 = KeyCombination(keyCode: 23, modifiers: [.option, .shift])
   static let optionShift6 = KeyCombination(keyCode: 22, modifiers: [.option, .shift])
   static let controlOption7 = KeyCombination(keyCode: 26, modifiers: [.control, .option])
+  static let controlOption8 = KeyCombination(keyCode: 28, modifiers: [.control, .option])
 }

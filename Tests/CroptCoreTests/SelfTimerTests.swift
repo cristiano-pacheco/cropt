@@ -70,6 +70,34 @@ struct SelfTimerTests {
     #expect(try KnownImage.rows(of: image).joined().allSatisfy { $0.blue == 2 })
   }
 
+  @Test("A window moved to another display during the Self-Timer has the scale of that display")
+  func windowMoved() async throws {
+    let cropt = try makeCropt()
+    try offerWindow(to: cropt)
+    cropt.controller.settings[.scalesTo1x] = true
+    let onRetina = try KnownImage.make(width: 40, height: 20)
+    cropt.clock.whileWaiting = { [screen] in
+      screen.windows[7] = InMemoryWindow(
+        withShadow: onRetina, withoutShadow: onRetina, pixelsPerPoint: 2)
+    }
+
+    try await choose("Capture Window with Self-Timer", in: cropt)
+
+    #expect(cropt.quickAccess.thumbnails.first?.sizeOnScreen == CGSize(width: 20, height: 10))
+    #expect(try await cropt.copyNewestThumbnail().width == 20)
+  }
+
+  @Test("A display that changes its resolution during the Self-Timer decides the scale")
+  func displayChanged() async throws {
+    let cropt = try makeCropt()
+    let sharper = try KnownImage.make(width: 200, height: 100)
+    cropt.clock.whileWaiting = { [screen] in screen.images[1] = sharper }
+
+    try await choose("Capture Area with Self-Timer", in: cropt)
+
+    #expect(cropt.quickAccess.thumbnails.first?.sizeOnScreen == CGSize(width: 10, height: 10))
+  }
+
   @Test("A window that closes during the Self-Timer gives a message that says so")
   func windowGone() async throws {
     let cropt = try makeCropt()

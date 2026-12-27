@@ -85,8 +85,8 @@ final class EditorTextView: NSTextView {
     needsDisplay = true
   }
 
-  /// Adds the line under letters that an input method can still change, such as an accent that waits
-  /// for its letter.
+  /// Adds the line under letters that an input method can still change, such as an accent that
+  /// waits for its letter.
   override func draw(_ dirtyRect: NSRect) {
     super.draw(dirtyRect)
     guard hasMarkedText(), let layoutManager = unsafe layoutManager,

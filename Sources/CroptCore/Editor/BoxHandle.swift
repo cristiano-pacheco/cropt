@@ -31,8 +31,9 @@ public enum BoxHandle: CaseIterable, Equatable, Sendable {
       x: box.midX + horizontal * box.width / 2, y: box.midY + vertical * box.height / 2)
   }
 
-  /// Resizes `box` so that this handle is at `point`. What is opposite stays where it is. The result
-  /// covers whole pixels and has at least one, also when the pointer crosses to the other side.
+  /// Resizes `box` so that this handle is at `point`. What is opposite stays where it is. The
+  /// result covers whole pixels and has at least one, also when the pointer crosses to the other
+  /// side.
   func resizing(_ box: CGRect, to point: CGPoint) -> CGRect {
     func side(_ direction: CGFloat, _ low: CGFloat, _ high: CGFloat, _ pointer: CGFloat)
       -> (start: CGFloat, length: CGFloat)

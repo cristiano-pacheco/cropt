@@ -5,8 +5,7 @@ import OSLog
 /// Covers one display, draws the area and its dimensions, and follows the pointer.
 @MainActor
 final class AreaSelectionView: NSView {
-  private static let log = Logger(
-    subsystem: "io.github.cristiano-pacheco.cropt", category: "Magnifier")
+  private static let log = Logger(category: "Magnifier")
 
   private let display: Display
   /// Called with the chosen area, or with `nil` when the user cancels.

@@ -56,7 +56,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       perform: { [weak self] action, id in
         Task { await self?.controller.perform(action, on: id) }
       },
-      fileForDragging: { [weak self] in self?.controller.fileForDragging($0) })
+      prepareForDragging: { [weak self] id in
+        Task { await self?.controller.prepareForDragging(id) }
+      },
+      fileForDragging: { [weak self] in self?.controller.fileForDragging($0) },
+      fileWasDropped: { [weak self] in self?.controller.fileWasDropped($0) })
     editorWindows.handlers = EditorHandlers(
       perform: { [weak self] action, editor in
         Task { await self?.controller.perform(action, in: editor) }
@@ -78,7 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   func applicationShouldHandleReopen(
     _ application: NSApplication, hasVisibleWindows: Bool
   ) -> Bool {
-    perform(.openSettings)
+    perform(.openAgain)
     return false
   }
 

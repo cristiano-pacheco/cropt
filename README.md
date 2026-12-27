@@ -22,7 +22,7 @@ It is native, open source and works offline. It takes still images only and does
 | Scrolling content: choose an area and scroll down slowly while Cropt joins the image | ⌥⇧6 |
 
 - You can change or remove each shortcut. The menu bar icon starts the same captures.
-- A self-timer of 1 to 60 seconds works for areas and windows. Start it from the menu.
+- A self-timer of 1 to 60 seconds works for areas and windows. Start it from the menu, or give it shortcuts in Settings.
 - A crosshair, a magnifier and a frozen screen can help you select an area. All three are off until you turn them on in Settings.
 - A window capture can include the window's shadow or leave it out.
 
@@ -33,15 +33,16 @@ Scrolling captures only join content from top to bottom, and you do the scrollin
 - Thumbnails stack in the corner you choose, in one of three sizes.
 - After each capture, Cropt can show the thumbnail, copy, save, open the editor or pin the image. Only the thumbnail is on at first.
 - Saving takes one click and never replaces an existing file. The first time, Cropt asks you to confirm the folder, starting at the Desktop.
-- A pin keeps an image above other windows. You can move it, resize it and change its opacity.
+- A pin keeps an image above other windows. You can move it, resize it and change its opacity. A tall scrolling capture opens at a size you can read, and you scroll over the pin to see the rest.
 
-Cropt keeps no history. If you close a thumbnail or quit Cropt before you copy, save or drag the image out, the capture is gone. Quitting closes pins too, and a file you copied can no longer be pasted.
+Cropt keeps no history. If you close a thumbnail before you copy, save or drag the image out, the capture is gone. Before it quits, Cropt asks about captures you have not copied, saved, pinned or dragged out. Quitting closes pins too, and a file you copied can no longer be pasted.
 
 ### Edit
 
 - Crop freely or to a fixed ratio.
 - Add arrows, lines, rectangles, ellipses, text, numbered counters, pencil and highlighter strokes, and spotlights that darken everything else.
 - Hide an area by pixelating or blurring it. Read [Hide sensitive data](#hide-sensitive-data) first.
+- If an editor ends up behind other windows, choose it in the menu of the Cropt icon, or open Cropt again.
 - Move, change, delete, undo and redo until you close the editor. After that, you cannot edit the annotations.
 
 ### Export
@@ -62,6 +63,7 @@ Copies made before you edited the image do not change. If Cropt copies or saves 
 
 - Cropt asks for one privacy permission, Screen Recording. macOS needs it for any app that captures the screen.
 - Cropt has no network access. It runs in the macOS App Sandbox without the network entitlement, so macOS blocks connections. The link in the About tab opens in your browser.
+- If you use Universal Clipboard, macOS may offer an image you copy to your other Apple devices nearby.
 - It uses only Apple frameworks, with no third-party packages.
 - Temporary copies stay in Cropt's private folder. Cropt deletes them when it no longer needs them, and deletes any that are left when it quits or starts.
 

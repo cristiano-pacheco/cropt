@@ -9,8 +9,7 @@ final class DisplayScreen: ScreenCapturing {
   private static let permissionSettings = URL(
     string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
 
-  private static let log = Logger(
-    subsystem: "io.github.cristiano-pacheco.cropt", category: "FrozenScreen")
+  private static let log = Logger(category: "FrozenScreen")
 
   var hasPermission: Bool {
     CGPreflightScreenCaptureAccess()
@@ -60,7 +59,7 @@ final class DisplayScreen: ScreenCapturing {
 
   func image(
     of window: ScreenWindow, includesShadow: Bool
-  ) async throws(ScreenCaptureError) -> CGImage {
+  ) async throws(ScreenCaptureError) -> WindowImage {
     do {
       let content = try await SCShareableContent.excludingDesktopWindows(
         true, onScreenWindowsOnly: true)
@@ -83,8 +82,9 @@ final class DisplayScreen: ScreenCapturing {
       configuration.showsCursor = false
       // A sheet or a panel in front is another window.
       configuration.includeChildWindows = false
-      return try await SCScreenshotManager.captureImage(
+      let image = try await SCScreenshotManager.captureImage(
         contentFilter: filter, configuration: configuration)
+      return WindowImage(image: image, pixelsPerPoint: scale)
     } catch {
       throw ScreenCaptureError(error)
     }

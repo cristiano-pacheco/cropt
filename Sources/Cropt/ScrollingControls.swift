@@ -25,6 +25,8 @@ final class ScrollingControls: ScrollingControlsPresenting {
 
     let border = FloatingPanel(
       frame: rect.insetBy(dx: -AreaBorderView.thickness, dy: -AreaBorderView.thickness))
+    // The border of an area at the top of the display must not move.
+    border.canCoverMenuBar = true
     border.title = "Scrolling Capture area"
     border.contentView = AreaBorderView()
     // Scrolling and clicks go to the app underneath.

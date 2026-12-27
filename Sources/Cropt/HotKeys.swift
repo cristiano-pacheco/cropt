@@ -35,7 +35,7 @@ final class HotKeys {
       EventHotKeyID(signature: Self.signature, id: id.number), GetApplicationEventTarget(), 0,
       &reference)
     guard status == noErr, let reference = unsafe reference else {
-      Logger().error("Could not listen for a key: \(status)")
+      Logger(category: "Shortcuts").error("Could not listen for a key: \(status)")
       return nil
     }
     registered[id] = unsafe Registration(reference: reference, pressed: pressed)
@@ -45,7 +45,7 @@ final class HotKeys {
   /// Gives the keys back to the app in use.
   func stopListening(_ id: ID) {
     guard let status = registered.removeValue(forKey: id)?.remove(), status != noErr else { return }
-    Logger().error("Could not stop listening for a key: \(status)")
+    Logger(category: "Shortcuts").error("Could not stop listening for a key: \(status)")
   }
 
   /// Returns whether Carbon tells this object about key presses.
@@ -74,7 +74,9 @@ final class HotKeys {
         return noErr
       }, 1, &eventType, address, nil)
     hasHandler = status == noErr
-    if !hasHandler { Logger().error("Could not listen for key presses: \(status)") }
+    if !hasHandler {
+      Logger(category: "Shortcuts").error("Could not listen for key presses: \(status)")
+    }
     return hasHandler
   }
 }

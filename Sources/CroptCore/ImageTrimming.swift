@@ -2,14 +2,14 @@ import CoreGraphics
 import Foundation
 
 extension CGImage {
-  /// Cuts off the fully transparent rows and columns at the edges, away from the main thread because
-  /// large images take a while. Returns `nil` when nothing is left.
+  /// Cuts off the fully transparent rows and columns at the edges, away from the main thread
+  /// because large images take a while. Returns `nil` when nothing is left.
   @concurrent
   func trimmed() async -> CGImage? {
     guard
-      let canvas = unsafe CGContext(
-        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-        space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue)
+      let canvas = CGContext.canvas(
+        width: width, height: height, in: CGColorSpaceCreateDeviceGray(),
+        layout: CGImageAlphaInfo.alphaOnly.rawValue)
     else { return nil }
     canvas.draw(self, in: CGRect(x: 0, y: 0, width: width, height: height))
     guard let alphas = canvas.makeImage()?.dataProvider?.data as Data? else { return nil }

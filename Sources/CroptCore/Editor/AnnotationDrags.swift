@@ -112,8 +112,8 @@ extension EditorPress {
 }
 
 extension EditorContent {
-  /// What the select tool takes hold of at `point`: a handle of the selected Annotation, or else the
-  /// topmost Annotation as a whole.
+  /// What the select tool takes hold of at `point`: a handle of the selected Annotation, or else
+  /// the topmost Annotation as a whole.
   func hit(
     at point: CGPoint, tolerance: CGFloat, selected: (any Annotation)?
   ) -> (annotation: any Annotation, handle: AnnotationHandle?)? {

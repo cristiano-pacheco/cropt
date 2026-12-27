@@ -27,6 +27,14 @@ public struct AppMessage: Equatable, Sendable {
     text: "Nothing was captured. Try again.",
     actionTitle: nil)
 
+  static let captureWouldBeLost = AppMessage(
+    title: "This capture would be lost",
+    text: """
+      Nothing is set to happen after a capture. Choose at least one action, such as showing the \
+      thumbnail, in Settings > General. Then capture again.
+      """,
+    actionTitle: "Open Settings")
+
   static let windowGone = AppMessage(
     title: "That window is no longer on screen",
     text: "It was closed, hidden or minimised before Cropt captured it. Choose a window again.",
@@ -60,6 +68,11 @@ public struct AppMessage: Equatable, Sendable {
       """,
     actionTitle: nil)
 
+  static let pinFailed = AppMessage(
+    title: "Cropt could not pin the capture",
+    text: "Your Mac may be low on memory. Close some windows and try again.",
+    actionTitle: nil)
+
   static let editorFailed = AppMessage(
     title: "Cropt could not open the Editor",
     text: "Your Mac may be low on memory. Close some windows and try again.",
@@ -69,6 +82,23 @@ public struct AppMessage: Equatable, Sendable {
     title: "Close without exporting your changes?",
     text: "You have not copied, saved or dragged out this version of the image. It will be lost.",
     actionTitle: "Discard Changes", dismissTitle: "Keep Editing", isDestructive: true)
+
+  static let onlyCopyInEditor = AppMessage(
+    title: "Close and lose this capture?",
+    text: "The last copy or save did not work, so this capture is only in this window.",
+    actionTitle: "Discard Capture", dismissTitle: "Keep Open", isDestructive: true)
+
+  /// Quitting would lose `count` Captures.
+  static func quittingLosesCaptures(_ count: Int) -> AppMessage {
+    let isOne = count == 1
+    return AppMessage(
+      title: isOne ? "Quit and lose 1 capture?" : "Quit and lose \(count) captures?",
+      text: """
+        You have not copied, saved, pinned or dragged \(isOne ? "it" : "them") into another app. \
+        Cropt keeps no history, so you cannot get \(isOne ? "it" : "them") back.
+        """,
+      actionTitle: "Quit and Discard", dismissTitle: "Cancel", isDestructive: true)
+  }
 
   static let dragFailed = AppMessage(
     title: "Cropt could not prepare the image for dragging",
@@ -98,6 +128,9 @@ public struct AppMessage: Equatable, Sendable {
     text: """
       Cropt keeps running, and your keyboard shortcuts keep working. To see these settings or to \
       quit, open Cropt again, for example from the Applications folder or with Spotlight.
+
+      The Self-Timer starts from the menu of the icon. To use it without the icon, add a shortcut \
+      for it in Settings > Shortcuts.
       """,
     actionTitle: "Hide Icon", dismissTitle: "Keep Icon")
 

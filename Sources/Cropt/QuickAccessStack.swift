@@ -62,26 +62,16 @@ final class QuickAccessStack: QuickAccessPresenting {
 }
 
 /// A floating window that never takes the keyboard, so the app in use stays in front.
-private final class ThumbnailPanel: NSPanel {
+private final class ThumbnailPanel: FloatingPanel {
   private let thumbnailView: ThumbnailView
   /// When the panel last moved, in seconds since the Mac started, as in `NSEvent.timestamp`.
   private var lastMove: TimeInterval?
 
   init(showing thumbnail: Thumbnail, in frame: CGRect, handlers: ThumbnailHandlers) {
     thumbnailView = ThumbnailView(thumbnail: thumbnail, size: frame.size, handlers: handlers)
-    super.init(
-      contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
-      defer: false)
-    appearance = NSAppearance(named: .aqua)
-    isReleasedWhenClosed = false
-    // The view draws the rounded card.
-    backgroundColor = .clear
-    isOpaque = false
+    super.init(frame: frame)
     hasShadow = true
     level = .floating
-    collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-    hidesOnDeactivate = false
-    animationBehavior = .none
     // Cropt is almost never the app in front, and the buttons are explained only by their tooltips.
     allowsToolTipsWhenApplicationIsInactive = true
     title = "Thumbnail"
@@ -108,7 +98,4 @@ private final class ThumbnailPanel: NSPanel {
     }
     super.sendEvent(event)
   }
-
-  override var canBecomeKey: Bool { false }
-  override var canBecomeMain: Bool { false }
 }

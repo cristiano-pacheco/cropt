@@ -6,14 +6,30 @@ import Foundation
 final class InMemoryTemporaryFiles: TemporaryFileStoring {
   /// What each file on the disk holds.
   private(set) var files: [URL: Data] = [:]
+  private var changedFiles: Set<URL> = []
   var refusesWrites = false
   var refusesRemovals = false
 
   func write(_ data: Data, named name: String) throws -> URL {
     if refusesWrites { throw CocoaError(.fileWriteOutOfSpace) }
-    let url = URL(filePath: "/private-to-cropt").appending(component: name)
+    let url = URL(filePath: "/private-to-cropt").appending(components: UUID().uuidString, name)
     files[url] = data
     return url
+  }
+
+  func writeInBackground(_ data: Data, named name: String) async throws -> URL {
+    await Task.yield()
+    return try write(data, named: name)
+  }
+
+  func isUnchanged(_ file: URL) -> Bool {
+    files[file] != nil && !changedFiles.contains(file)
+  }
+
+  /// The user edits a file in the app it was dragged into.
+  func changeInAnotherApp(_ file: URL) {
+    files[file] = Data("changed".utf8)
+    changedFiles.insert(file)
   }
 
   func remove(_ file: URL) throws {

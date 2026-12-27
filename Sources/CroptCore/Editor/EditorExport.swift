@@ -31,7 +31,7 @@ struct EditorSnapshot: Sendable {
 struct EditorExport: Sendable {
   let content: EditorContent
   /// See `EditorSnapshot.number`.
-  let number: Int
+  var number: Int
   var export: Export
   let preview: CGImage
   /// In pixels.

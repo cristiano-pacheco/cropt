@@ -9,10 +9,6 @@ final class PinBoard {
   private var pins: [Pin] = []
   private var nextNumber = 1
 
-  /// The largest image of a Pin, in pixels. No display shows more, and an endless Scrolling Capture
-  /// would otherwise fill the memory.
-  private static let imageLimit = CGSize(width: 8192, height: 8192)
-
   init(presenter: any PinPresenting, messages: any MessagePresenting) {
     self.presenter = presenter
     self.messages = messages
@@ -21,7 +17,7 @@ final class PinBoard {
   /// Pins an image on `display`, and tells the user when it cannot. Returns whether it worked. It
   /// needs no Thumbnail.
   func pin(_ export: Export, sizeOnScreen: CGSize, on display: Display) async -> Bool {
-    guard let image = await export.image(fitting: Self.imageLimit) else {
+    guard let image = await export.imageForPin() else {
       _ = await messages.present(.pinFailed)
       return false
     }
@@ -44,20 +40,17 @@ final class PinBoard {
   }
 }
 
-extension AppMessage {
-  static let pinFailed = AppMessage(
-    title: "Cropt could not pin the capture",
-    text: "Your Mac may be low on memory. Close some windows and try again.",
-    actionTitle: nil)
-}
-
 extension Export {
-  /// Draws the image with its own colours in at most `limit` pixels, away from the main thread.
+  /// Draws the image with its own colours, away from the main thread.
+  ///
+  /// It keeps every pixel, because the user can enlarge a Pin. The limit of a Scrolling Capture
+  /// also limits its memory.
   @concurrent
-  fileprivate func image(fitting limit: CGSize) async -> CGImage? {
+  fileprivate func imageForPin() async -> CGImage? {
     guard let image = image() else { return nil }
-    // Drawn even at full size: the image from the PNG would only be decoded on the main thread,
-    // when it first appears.
-    return image.redrawn(fitting: limit, in: image.colorSpace?.name ?? CGColorSpace.displayP3)
+    // The image from the PNG would only be decoded on the main thread, when it first appears.
+    return image.redrawn(
+      width: image.width, height: image.height,
+      in: image.colorSpace?.name ?? CGColorSpace.displayP3)
   }
 }

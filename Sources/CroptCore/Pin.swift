@@ -2,8 +2,8 @@ import CoreGraphics
 
 /// An image kept floating above other windows.
 ///
-/// A Pin has its own copy of the image, only in memory. It does not need the Thumbnail it came from,
-/// and nothing done to it changes the Capture.
+/// A Pin has its own copy of the image, only in memory. It does not need the Thumbnail it came
+/// from, and nothing done to it changes the Capture.
 public struct Pin: Identifiable, Sendable {
   /// Tells one Pin from another while Cropt runs.
   public struct ID: Hashable, Sendable {
@@ -12,7 +12,7 @@ public struct Pin: Identifiable, Sendable {
 
   /// Tells this Pin from the others.
   public let id: ID
-  /// The whole image, made smaller only when it has more pixels than a display can show.
+  /// The whole image, with all its pixels.
   public let image: CGImage
   /// How large the image was on screen, in points.
   public let sizeOnScreen: CGSize
@@ -24,9 +24,13 @@ public struct Pin: Identifiable, Sendable {
 
 /// How solid a Pin is. Even the lowest one is easy to find on the screen.
 public enum PinOpacity: Int, CaseIterable, Sendable {
+  /// Nothing shows through.
   case full = 100
+  /// Hides most of what is behind it.
   case high = 80
+  /// Lets the user read what is behind it.
   case low = 60
+  /// Mostly see-through.
   case lowest = 40
 
   /// The text the user reads.

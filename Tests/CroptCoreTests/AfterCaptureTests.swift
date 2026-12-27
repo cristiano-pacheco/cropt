@@ -189,7 +189,7 @@ struct AfterCaptureTests {
       cropt.user.messages.map(\.title) == [
         "Cropt could not copy the capture", "Cropt could not save the capture",
       ])
-    #expect(newestButtons == ["Copy", "Save", "Edit", "Pin", "Close"])
+    #expect(newestButtons == ["Copy", "Edit", "Save", "Pin", "Close"])
   }
 
   @Test("The Thumbnail that appears after a failed copy knows that the save worked")

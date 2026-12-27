@@ -48,8 +48,8 @@ final class EditorCanvas: NSView {
   private var area: CGRect
   /// What `draw` showed last, or will show.
   private var drawn: EditorContent
-  /// The crop, or the handles of the selected Annotation. They are drawn apart from the image: a crop
-  /// drag does not redraw the image, and the handles can never be in the Export.
+  /// The crop, or the handles of the selected Annotation. They are drawn apart from the image: a
+  /// crop drag does not redraw the image, and the handles can never be in the Export.
   private let overlay = EditorOverlay()
   /// Takes the keys while the user writes on the image.
   private var textView: EditorTextView?
@@ -269,7 +269,8 @@ final class EditorCanvas: NSView {
     editorChanged()
   }
 
-  /// While the user types, takes back the last letters or their style, and then the typing as a whole.
+  /// While the user types, takes back the last letters or their style, and then the typing as a
+  /// whole.
   func undo() {
     if let typing = textView?.undoManager, typing.canUndo { typing.undo() } else { editor.undo() }
     updateRedo()
@@ -415,8 +416,8 @@ final class EditorCanvas: NSView {
     context.translateBy(x: Self.margin, y: Self.margin)
     context.scaleBy(x: pointsPerPixel, y: pointsPerPixel)
     context.translateBy(x: -area.minX, y: -area.minY)
-    // Not `editor.content`: AppKit draws a view again when something observable it read here changes,
-    // so every step of a crop drag would draw the image.
+    // Not `editor.content`: AppKit draws a view again when something observable it read here
+    // changes, so every step of a crop drag would draw the image.
     editor.renderer.draw(drawn, showing: area, in: context)
     context.restoreGState()
   }

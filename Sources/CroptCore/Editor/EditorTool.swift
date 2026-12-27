@@ -2,8 +2,8 @@ import CoreGraphics
 
 /// A tool of the Editor. It decides what a drag on the image does.
 ///
-/// To add one, write an extension with a `static let` beside its Annotation, and add it to its group
-/// in `EditorToolGroups.swift`.
+/// To add one, write an extension with a `static let` beside its Annotation, and add it to its
+/// group in `EditorToolGroups.swift`.
 public struct EditorTool: Identifiable, Sendable {
   /// The name the user reads.
   public let title: String
@@ -83,7 +83,8 @@ protocol EditorDrag {
   /// The text to write in once the pointer is released, or `nil` for all other drags.
   var textToWrite: TextAnnotation? { get }
   /// What the content becomes when the pointer is at `point`. It starts from the content at the
-  /// press, and is asked at the press too, so a click can place something. A drag that needs the whole way of the pointer, such as a pencil, can collect it here.
+  /// press, and is asked at the press too, so a click can place something. A drag that needs the
+  /// whole way of the pointer, such as a pencil, can collect it here.
   mutating func content(at point: CGPoint) -> EditorContent
 }
 
