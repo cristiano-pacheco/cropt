@@ -7,15 +7,17 @@ final class ExportSaver {
   private let settings: AppSettings
   private let names: ExportNames
   private let messages: any MessagePresenting
+  private let kept: KeptImages
 
   init(
     folders: any SaveFolderAccessing, settings: AppSettings, names: ExportNames,
-    messages: any MessagePresenting
+    messages: any MessagePresenting, kept: KeptImages
   ) {
     self.folders = folders
     self.settings = settings
     self.names = names
     self.messages = messages
+    self.kept = kept
   }
 
   /// Saves `export` in a new file, and tells the user when it cannot. Returns whether it worked.
@@ -30,6 +32,7 @@ final class ExportSaver {
         let refreshed = try folders.refresh(current)
         if refreshed != current { settings[.saveFolder] = refreshed }
         try await write(export, in: refreshed)
+        kept.insert(export.id)
         return true
       } catch SaveFolderError.unavailable {
         guard await messages.present(.saveFolderUnavailable(current)) else { return false }

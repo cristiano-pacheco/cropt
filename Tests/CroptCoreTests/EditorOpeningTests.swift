@@ -104,6 +104,24 @@ struct EditorOpeningTests {
     #expect(folders.files.count == 1)
   }
 
+  @Test("Edit cancels a Close that still waits for a copy, and the Thumbnail returns")
+  func editAfterClose() async throws {
+    await cropt.capture()
+    let id = try #require(cropt.quickAccess.thumbnails.first?.id)
+    cropt.controller.settings[.copyMode] = .file
+    disk.whileWriting = {
+      await cropt.controller.perform(.close, on: id)
+      #expect(cropt.quickAccess.thumbnails.count == 1, "It waits for the copy")
+      await cropt.controller.perform(.edit, on: id)
+    }
+
+    await cropt.controller.perform(.copy, on: id)
+
+    let editor = try #require(cropt.editorWindows.open.first)
+    await cropt.controller.perform(.close, in: editor)
+    #expect(cropt.quickAccess.thumbnails.map(\.id) == [id])
+  }
+
   // MARK: Changes that have not left Cropt
 
   @Test("Closing with changes that were not exported asks first, and keeps the Editor on request")
@@ -274,7 +292,7 @@ struct EditorOpeningTests {
     #expect(image.height < 40)
   }
 
-  @Test("Closing the Editor deletes the file dragged out of it")
+  @Test("Closing the Editor deletes a file that no other app took")
   func deletesDraggedFile() async throws {
     await cropt.capture()
     let editor = try await cropt.editNewestThumbnail()

@@ -83,6 +83,8 @@ struct ScrollingSession {
   let controls: any ScrollingControlsPresenting
   /// The most rows of pixels the image can have.
   let tallestImage: Int
+  /// Runs when the first image arrives. From then on, there is something to lose.
+  let whenStarted: () -> Void
 
   /// The largest preview, in pixels: sharp on a Retina display, which has 2 pixels per point.
   private static let previewSize: CGSize = {
@@ -117,6 +119,7 @@ struct ScrollingSession {
     do {
       for try await frame in screen.frames(of: area) {
         let progress = try await joiner.add(frame)
+        if latest == nil { whenStarted() }
         latest = progress
         controls.show(progress)
       }

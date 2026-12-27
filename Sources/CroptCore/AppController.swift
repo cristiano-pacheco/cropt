@@ -74,8 +74,9 @@ public final class AppController {
   private let quickAccess: QuickAccess
   private let tallestScrollingCapture: Int
   private var isCapturing = false
-  /// Whether there is a new image that Quick Access does not have yet. Quitting would lose it.
-  private var isPreparing = false
+  /// Whether there is a new image that Quick Access does not have yet, also while the user still
+  /// scrolls. Quitting would lose it.
+  private var hasNewImage = false
   /// Whether the user already agreed to quit, so nothing is asked twice.
   private var isQuitting = false
 
@@ -123,31 +124,34 @@ public final class AppController {
     self.settings = settings
     self.shortcuts = CaptureShortcuts(
       settings: settings, registrar: shortcutRegistrar, keyboard: keyboard)
+    let kept = KeptImages()
     let names = ExportNames(settings: settings, clock: clock, prompt: namePrompt)
     self.names = names
     self.saver = ExportSaver(
-      folders: saveFolders, settings: settings, names: names, messages: messages)
+      folders: saveFolders, settings: settings, names: names, messages: messages,
+      kept: kept)
     let files = OutgoingFiles(
-      temporaryFiles, clipboard: clipboard, names: names, settings: settings, messages: messages)
+      temporaryFiles, clipboard: clipboard, names: names, settings: settings, messages: messages,
+      clock: clock, kept: kept)
     self.files = files
     let copier = ExportCopier(
-      clipboard: clipboard, files: files, settings: settings, messages: messages)
+      clipboard: clipboard, files: files, settings: settings, messages: messages, kept: kept)
     let editors = OpenEditors(
       windows: editorWindows, copier: copier, saver: saver, running: running, messages: messages,
-      settings: settings)
+      settings: settings, kept: kept)
     self.editors = editors
-    let pinBoard = PinBoard(presenter: pins, messages: messages)
+    let pinBoard = PinBoard(presenter: pins, messages: messages, kept: kept)
     self.pinBoard = pinBoard
     self.quickAccess = QuickAccess(
       presenter: quickAccess, settings: settings, copier: copier, saver: saver,
-      pinBoard: pinBoard, editors: editors, files: files, running: running)
+      pinBoard: pinBoard, editors: editors, files: files, running: running, kept: kept)
     self.tallestScrollingCapture = tallestScrollingCapture
     settings.whenChanged = { [weak self] in self?.applySettings() }
   }
 
   /// Gets Cropt ready. Call it once, when the application opens.
   ///
-  /// Starts listening for the global shortcuts and deletes the temporary files that a forced quit
+  /// Starts listening for the global shortcuts and deletes the temporary files that the last quit
   /// left behind. With the menu bar icon hidden, it also opens the settings, because nothing else
   /// would show that Cropt is open. After a start `atLogin`, nobody is waiting for that.
   public func start(atLogin: Bool = false) async {
@@ -163,7 +167,7 @@ public final class AppController {
 
   /// Cleans up. Call it when the application is about to quit.
   public func stop() {
-    files.deleteAllAtQuit()
+    files.deleteAtQuit()
   }
 
   /// The menu bar menu, from top to bottom.
@@ -235,7 +239,8 @@ public final class AppController {
 
   private func captureScrolling() async {
     let session = ScrollingSession(
-      screen: screen, controls: scrollingControls, tallestImage: tallestScrollingCapture)
+      screen: screen, controls: scrollingControls, tallestImage: tallestScrollingCapture,
+      whenStarted: { [self] in hasNewImage = true })
     // Never on a Frozen Screen: the user scrolls what is there now, not what was there before.
     // Closes only after the image is ready, because a tall one takes a moment.
     await capture(
@@ -263,7 +268,7 @@ public final class AppController {
     // The next Capture can start during a slow save.
     isCapturing = false
     // Nothing waits between here and `quickAccess.run`, which takes over.
-    isPreparing = false
+    hasNewImage = false
     if let new { await quickAccess.run(actions, on: new.thumbnail, display: new.display) }
   }
 
@@ -294,7 +299,7 @@ public final class AppController {
       do {
         defer { whenDone() }
         guard let capture = try await take(selection) else { return nil }
-        isPreparing = true
+        hasNewImage = true  // A Scrolling Capture did this earlier.
         thumbnail = try await quickAccess.makeThumbnail(of: capture, takenAt: clock.now)
       }
       if settings[.playsSounds] { sounds.playCaptureSound() }
@@ -379,16 +384,16 @@ public final class AppController {
 
   /// Writes the whole image to a temporary file that the user can drag into another app.
   ///
-  /// The file exists until the Thumbnail closes, or longer if it was also copied. Returns `nil`,
-  /// and tells the user, when it could not be written. Call `fileWasDropped` when another app took
-  /// it.
+  /// The file exists until the Thumbnail closes, or longer if it was also copied or dropped.
+  /// Returns `nil`, and tells the user, when it could not be written. Call `fileWasDropped` when
+  /// another app took it.
   public func fileForDragging(_ id: Thumbnail.ID) -> URL? {
     quickAccess.fileForDragging(id)
   }
 
-  /// Remembers that another app took the file from `fileForDragging`.
+  /// Remembers that another app took the file from `fileForDragging`, and keeps it for 10 minutes.
   public func fileWasDropped(_ id: Thumbnail.ID) {
-    quickAccess.fileWasDropped(id)
+    files.fileWasDropped(from: .thumbnail(id))
   }
 
   // MARK: Editor
@@ -417,16 +422,18 @@ public final class AppController {
 
   /// Writes the edited image to a temporary file that the user can drag into another app.
   ///
-  /// The file exists until the Editor closes, or longer if it was also copied. Returns `nil`, and
-  /// tells the user, when it could not be written. Call `fileWasDropped` when another app took it.
+  /// The file exists until the Editor closes, or longer if it was also copied or dropped. Returns
+  /// `nil`, and tells the user, when it could not be written. Call `fileWasDropped` when another
+  /// app took it.
   public func fileForDragging(from editor: Editor) -> URL? {
     guard editors.isOpen(editor) else { return nil }
     return files.fileForDragging(
       editors.exportForDragging(from: editor), from: .editor(editor.id))
   }
 
-  /// Remembers that another app took the file from `fileForDragging`.
+  /// Remembers that another app took the file from `fileForDragging`, and keeps it for 10 minutes.
   public func fileWasDropped(from editor: Editor) {
+    files.fileWasDropped(from: .editor(editor.id))
     editors.fileWasDropped(from: editor)
   }
 
@@ -444,16 +451,22 @@ public final class AppController {
   /// When something fails, the user was told and Cropt stays open, because its image is nowhere
   /// else.
   public func mayQuit() async -> Bool {
-    guard await running.finishAll(), await editors.mayQuit() else { return false }
+    // Twice, because a save can start while the user reads a question.
+    guard await running.finishAll(), await editors.mayQuit(), await running.finishAll() else {
+      return false
+    }
     let lost = unkeptCaptures
     if lost > 0, await !messages.present(.quittingLosesCaptures(lost)) { return false }
     isQuitting = true
     return true
   }
 
-  /// How many Captures quitting would lose, besides those in an Editor with changes.
+  /// How many Captures quitting would lose, besides changes in an Editor. A Capture can
+  /// be in several places, such as a Thumbnail and a Pin, and counts once.
   private var unkeptCaptures: Int {
-    editors.unkeptCaptures + quickAccess.unkeptCaptures + (isPreparing ? 1 : 0)
+    editors.unkeptCaptures.union(quickAccess.unkeptCaptures).union(pinBoard.unkeptCaptures)
+      .union(files.unkeptCaptures).count
+      + (hasNewImage ? 1 : 0)
   }
 
   private func quit() async {

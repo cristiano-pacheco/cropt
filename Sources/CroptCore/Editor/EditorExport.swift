@@ -6,6 +6,7 @@ struct EditorSnapshot: Sendable {
   let content: EditorContent
   let renderer: EditorRenderer
   let info: CaptureInfo
+  let imageID: Export.ID
   /// Grows with each snapshot of the same Editor, so the newest is known whichever is ready first.
   let number: Int
 
@@ -13,7 +14,7 @@ struct EditorSnapshot: Sendable {
   func export() -> EditorExport? {
     guard let image = renderer.flatImage(of: content),
       let preview = image.redrawn(fitting: Thumbnail.previewLimit, in: CGColorSpace.sRGB),
-      let export = Export(encoding: image, info: info)
+      let export = Export(encoding: image, info: info, id: imageID)
     else { return nil }
     return EditorExport(
       content: content, number: number, export: export, preview: preview,

@@ -36,6 +36,7 @@ Inside CroptCore, `AppController` receives what the user asks for in menus, butt
 | `OpenEditors` | The open Editors, and how their images leave |
 | `PinBoard` | The Pins |
 | `RunningWork` | Every copy, save, Pin and After-Capture Action that has not ended. Closing and quitting wait for them here. |
+| `KeptImages` | Which images are still somewhere after Cropt quits. Quitting asks about the others. |
 | `ExportCopier`, `ExportSaver`, `OutgoingFiles` | The clipboard, the user's folder, and the files for other apps |
 
 Run anything slow that may hold the only copy of an image through `RunningWork.run`. Otherwise quitting could lose it.

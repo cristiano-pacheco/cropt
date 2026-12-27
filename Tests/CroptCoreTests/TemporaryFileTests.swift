@@ -83,6 +83,122 @@ struct TemporaryFileTests {
 
   // MARK: Files another app already has
 
+  /// Drags the newest Capture into another app, from its Thumbnail or from the Editor, and closes
+  /// where it came from.
+  private func dropAndClose(fromEditor: Bool) async throws -> URL {
+    let id = try #require(cropt.quickAccess.thumbnails.last?.id)
+    if fromEditor {
+      let editor = try await cropt.editNewestThumbnail()
+      let file = try #require(cropt.controller.fileForDragging(from: editor))
+      cropt.controller.fileWasDropped(from: editor)
+      await cropt.controller.perform(.close, in: editor)
+      return file
+    }
+    let file = try #require(cropt.controller.fileForDragging(id))
+    cropt.controller.fileWasDropped(id)
+    await cropt.controller.perform(.close, on: id)
+    return file
+  }
+
+  @Test(
+    "A dropped file stays for 10 minutes, also after the Thumbnail or the Editor closed",
+    arguments: [false, true])
+  func droppedFile(fromEditor: Bool) async throws {
+    await cropt.capture()
+    let file = try await dropAndClose(fromEditor: fromEditor)
+
+    await cropt.clock.advance(by: 599)
+    #expect(disk.files[file] != nil, "The other app may still read it")
+
+    await cropt.clock.advance(by: 1)
+    #expect(disk.files.isEmpty)
+    #expect(cropt.user.messages.isEmpty)
+  }
+
+  @Test("A dropped file goes after 10 minutes even while its Thumbnail is open")
+  func droppedFromOpenThumbnail() async throws {
+    await cropt.capture()
+    let id = try #require(cropt.quickAccess.thumbnails.first?.id)
+    _ = try #require(cropt.controller.fileForDragging(id))
+    cropt.controller.fileWasDropped(id)
+
+    await cropt.clock.advance(by: 600)
+
+    #expect(disk.files.isEmpty)
+    let again = try #require(cropt.controller.fileForDragging(id))
+    #expect(disk.files[again] != nil)
+  }
+
+  @Test("Each drop has its own file, so the second app also gets 10 minutes")
+  func droppedTwice() async throws {
+    await cropt.capture()
+    let id = try #require(cropt.quickAccess.thumbnails.first?.id)
+    let first = try #require(cropt.controller.fileForDragging(id))
+    cropt.controller.fileWasDropped(id)
+    await cropt.clock.advance(by: 400)
+
+    let second = try #require(cropt.controller.fileForDragging(id))
+    cropt.controller.fileWasDropped(id)
+    await cropt.clock.advance(by: 200)
+
+    #expect(second != first)
+    #expect(Array(disk.files.keys) == [second])
+    await cropt.clock.advance(by: 400)
+    #expect(disk.files.isEmpty)
+  }
+
+  @Test("A dropped file that is also on the clipboard stays until something else is copied")
+  func droppedAndCopied() async throws {
+    cropt.controller.settings[.copyMode] = .file
+    await cropt.capture()
+    let id = try #require(cropt.quickAccess.thumbnails.first?.id)
+    await cropt.controller.perform(.copy, on: id)
+    let file = try await dropAndClose(fromEditor: false)
+    #expect(cropt.clipboard.file == file)
+
+    await cropt.clock.advance(by: 600)
+    #expect(disk.files[file] != nil, "The user can still paste it")
+
+    cropt.clipboard.replaceFromAnotherApp()
+    await cropt.clock.advance(by: 600)
+    #expect(disk.files.isEmpty)
+  }
+
+  @Test("A drag cancels a Close that still waits, so the other app finds the file")
+  func dragAfterClose() async throws {
+    await cropt.capture()
+    let id = try #require(cropt.quickAccess.thumbnails.first?.id)
+    var file: URL?
+    cropt.saveFolders.whileWriting = {
+      await cropt.controller.perform(.close, on: id)
+      file = cropt.controller.fileForDragging(id)
+    }
+
+    await cropt.controller.perform(.save, on: id)
+
+    #expect(disk.files[try #require(file)] != nil)
+    #expect(cropt.quickAccess.thumbnails.count == 1)
+  }
+
+  @Test("Quitting leaves only what was just dropped, and the next start deletes it")
+  func quitAfterDrop() async throws {
+    await cropt.capture()
+    _ = try await dropAndClose(fromEditor: false)
+    // The Mac slept, so the wait has not ended yet, but the time is over.
+    cropt.clock.now += 600
+    await cropt.capture()
+    let recent = try await dropAndClose(fromEditor: true)
+    let open = try #require(cropt.quickAccess.thumbnails.first)
+    _ = try #require(cropt.controller.fileForDragging(open.id))
+
+    cropt.controller.stop()
+
+    #expect(Array(disk.files.keys) == [recent])
+    let reopened = InMemoryCropt(screen: screen, temporaryFiles: disk)
+    await reopened.controller.start()
+    #expect(disk.files.isEmpty)
+  }
+
   @Test("A file dragged out never changes, even when the user takes back what hid something")
   func handedOverFile() async throws {
     await cropt.capture(CGRect(x: 0, y: 0, width: 40, height: 40))

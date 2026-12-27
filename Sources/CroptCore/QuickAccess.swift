@@ -13,6 +13,7 @@ final class QuickAccess {
   private let editors: OpenEditors
   private let files: OutgoingFiles
   private let running: RunningWork
+  private let kept: KeptImages
 
   /// Oldest first. Those whose Capture is in an Editor are here too, but not on screen.
   private var thumbnails: [Thumbnail] = []
@@ -32,7 +33,7 @@ final class QuickAccess {
   init(
     presenter: any QuickAccessPresenting, settings: AppSettings, copier: ExportCopier,
     saver: ExportSaver, pinBoard: PinBoard, editors: OpenEditors, files: OutgoingFiles,
-    running: RunningWork
+    running: RunningWork, kept: KeptImages
   ) {
     self.presenter = presenter
     self.settings = settings
@@ -42,6 +43,7 @@ final class QuickAccess {
     self.editors = editors
     self.files = files
     self.running = running
+    self.kept = kept
   }
 
   // MARK: The stack
@@ -91,15 +93,11 @@ final class QuickAccess {
     change(&thumbnails[index])
   }
 
-  /// Remembers that quitting does not lose this Capture any more.
-  private func markAsKept(_ id: Thumbnail.ID) {
-    update(id) { $0.export.info.isKeptElsewhere = true }
-    editors.markAsKept(from: id)
-  }
-
-  /// How many Captures quitting would lose, without counting those in an Editor.
-  var unkeptCaptures: Int {
-    thumbnails.count { !$0.export.info.isKeptElsewhere && !editors.isEditing($0.id) }
+  /// The Captures in a Thumbnail that quitting would lose, without those in an Editor.
+  var unkeptCaptures: Set<CaptureInfo.ID> {
+    Set(
+      thumbnails.filter { !kept.contains($0.export.id) && !editors.isEditing($0.id) }
+        .map(\.export.info.id))
   }
 
   // MARK: What the user does
@@ -117,6 +115,8 @@ final class QuickAccess {
       guard running.newest(.saveFromThumbnail, from: .thumbnail(id)) == nil else { return }
       _ = await save(thumbnail)
     case .edit:
+      // The Thumbnail has to be there when the Editor closes.
+      closeWhenSafe.remove(id)
       await edit(id, on: display)
     case .pin:
       _ = await pin(thumbnail, on: display)
@@ -134,18 +134,13 @@ final class QuickAccess {
 
   private func copy(_ thumbnail: Thumbnail) async -> Bool {
     await run(.copy, on: thumbnail.id) { [self] in
-      guard await copier.copy(thumbnail.export, from: .thumbnail(thumbnail.id)) else {
-        return false
-      }
-      markAsKept(thumbnail.id)
-      return true
+      await copier.copy(thumbnail.export, from: .thumbnail(thumbnail.id))
     }
   }
 
   private func save(_ thumbnail: Thumbnail) async -> Bool {
     await run(.saveFromThumbnail, on: thumbnail.id) { [self] in
       guard await saver.save(thumbnail.export) else { return false }
-      markAsKept(thumbnail.id)
       update(thumbnail.id) { current in
         // It may hold an edited image by now, which is not saved.
         if current.export.id == thumbnail.export.id { current.isSaved = true }
@@ -157,12 +152,7 @@ final class QuickAccess {
 
   private func pin(_ thumbnail: Thumbnail, on display: Display) async -> Bool {
     await run(.pin, on: thumbnail.id) { [self] in
-      guard
-        await pinBoard.pin(
-          thumbnail.export, sizeOnScreen: thumbnail.sizeOnScreen, on: display)
-      else { return false }
-      markAsKept(thumbnail.id)
-      return true
+      await pinBoard.pin(thumbnail.export, sizeOnScreen: thumbnail.sizeOnScreen, on: display)
     }
   }
 
@@ -207,21 +197,15 @@ final class QuickAccess {
     guard let ready = await export.prepared(for: options) else { return }
     update(id) { thumbnail in
       // It may hold another image by now, after its Editor closed.
-      guard thumbnail.export.id == ready.id else { return }
-      let info = thumbnail.export.info
-      thumbnail.export = ready
-      // The user may have copied it in the meantime.
-      thumbnail.export.info = info
+      if thumbnail.export.id == ready.id { thumbnail.export = ready }
     }
   }
 
   func fileForDragging(_ id: Thumbnail.ID) -> URL? {
     guard let thumbnail = thumbnailOnScreen(id) else { return nil }
+    // Closing now would delete the file before the other app has it.
+    closeWhenSafe.remove(id)
     return files.fileForDragging(thumbnail.export, from: .thumbnail(id))
-  }
-
-  func fileWasDropped(_ id: Thumbnail.ID) {
-    markAsKept(id)
   }
 
   // MARK: Editing
@@ -236,10 +220,6 @@ final class QuickAccess {
     if let thumbnail = thumbnails.first(where: { $0.id == id }),
       await editors.open(thumbnail.export, from: id, on: display)
     {
-      // A copy may have ended while the Editor opened.
-      if thumbnails.contains(where: { $0.id == id && $0.export.info.isKeptElsewhere }) {
-        editors.markAsKept(from: id)
-      }
       return
     }
     beingEdited.remove(id)
@@ -263,7 +243,6 @@ final class QuickAccess {
         thumbnail.isSaved = editor.isLastExportSaved
       }
     }
-    if editor.isKeptElsewhere { markAsKept(id) }
     beingEdited.remove(id)
     show()
   }
@@ -303,7 +282,6 @@ final class QuickAccess {
       thumbnail.isSaved = await saveOnce(new)
       results.append(thumbnail.isSaved)
     }
-    thumbnail.export.info.isKeptElsewhere = results.contains(true)
     let allWorked = !results.contains(false)
     if !allWorked, !actions.contains(.showThumbnail) { add(thumbnail, on: display) }
     // Last, so its window ends in front.
