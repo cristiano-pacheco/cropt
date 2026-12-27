@@ -1,0 +1,400 @@
+import CoreGraphics
+import CroptCore
+import Foundation
+import Testing
+
+/// Writes on the image as the user does and looks at where the letters are in the Export.
+@MainActor
+@Suite("Text")
+struct EditorTextTests {
+  /// Clicks with the text tool and types, without finishing.
+  private func write(
+    _ text: String, at point: CGPoint = CGPoint(x: 40, y: 40), size: CGFloat = 24,
+    on desk: WritingDesk
+  ) {
+    #expect(desk.editor.chooseTool(withKey: "t"))
+    desk.editor.restyle { $0.thickness = size }
+    desk.click(point.x, point.y)
+    desk.editor.write(text)
+  }
+
+  @Test("A click starts typing there, and what is typed is in the Export")
+  func typing() async throws {
+    let desk = try await WritingDesk()
+    write("Hello", on: desk)
+
+    #expect(desk.editor.isTyping)
+    let ink = try await desk.inkArea()
+    // It starts at the click, with the middle of the line at its height.
+    #expect(abs(ink.minX - 40) <= 4)
+    #expect(ink.minY < 40 && ink.maxY > 40)
+    #expect(ink.width > 30 && ink.width < 100)
+    #expect(ink.height > 10 && ink.height < 30)
+  }
+
+  // MARK: What can be written
+
+  @Test("Accents, emoji and several lines are drawn, each line below the one before")
+  func lines() async throws {
+    let desk = try await WritingDesk()
+    write("Ação", at: CGPoint(x: 20, y: 30), on: desk)
+    let first = try await desk.inkArea()
+    let height = try #require(desk.editor.typingField).lineHeight
+
+    desk.editor.write("Ação\n\n👍🏽")
+
+    let rows = try await desk.export()
+    let all = try await desk.inkArea()
+    let second = rows[Int(first.maxY) + 1..<Int(first.minY + 1.8 * height)]
+    #expect(second.allSatisfy { $0.allSatisfy { $0 == WritingDesk.paper } }, "The empty line")
+    #expect(all.minY == first.minY)
+    #expect(all.maxY > first.minY + 2 * height)
+    #expect(all.maxY <= first.minY + 3 * height + 4)
+    // An emoji has its own colours. The text is red.
+    let emoji = rows[Int(first.minY + 1.8 * height)...].joined()
+    #expect(emoji.contains { $0.green > 120 && $0.red > 150 && $0.blue < 110 })
+  }
+
+  @Test("A letter changes in place while its accent is typed")
+  func deadKey() async throws {
+    let desk = try await WritingDesk()
+    write("caf", on: desk)
+    desk.editor.write("caf´")  // What an input method shows before the letter comes.
+    let waiting = try await desk.inkArea()
+    desk.editor.write("café")
+    #expect(try await desk.inkArea() != waiting)
+    desk.editor.finishTyping()
+    let composed = try await desk.export()
+
+    // The same letters, made of a letter and an accent, look the same.
+    let other = try await WritingDesk()
+    write("cafe\u{301}", on: other)
+    #expect(try await other.export() == composed)
+
+    desk.editor.undo()
+    #expect(try await desk.inkArea() == .null, "Typing is one step")
+  }
+
+  @Test("Pasted text keeps its lines and loses what cannot be seen")
+  func pasted() {
+    #expect(TypingField.cleaned("a\r\nb\u{2028}c\rd\te\u{0}\u{1b}f👨‍👩‍👧é") == "a\nb\nc\nd    ef👨‍👩‍👧é")
+  }
+
+  // MARK: Where it is
+
+  @Test("While typing, the Editor shows exactly what the Export will have")
+  func sameAsShown() async throws {
+    let desk = try await WritingDesk()
+    write("Olá, você\nÇãg 👍", at: CGPoint(x: 23.4, y: 31.7), on: desk)
+
+    let shown = try KnownImage.rows(of: desk.screenshot())
+    #expect(try await desk.export() == shown)
+    desk.editor.finishTyping()
+    #expect(try await desk.export() == shown)
+  }
+
+  @Test("At any zoom, each line is in the same place", arguments: [0.5, 2, 3])
+  func zoomed(zoom: CGFloat) async throws {
+    let desk = try await WritingDesk()
+    write("Olá\nvocê", on: desk)
+    let ink = try await desk.inkArea()
+
+    let shown = WritingDesk.inkArea(in: try KnownImage.rows(of: desk.screenshot(zoom: zoom)))
+
+    #expect(abs(shown.minX / zoom - ink.minX) <= 2)
+    #expect(abs(shown.maxX / zoom - ink.maxX) <= 2)
+    #expect(abs(shown.minY / zoom - ink.minY) <= 2)
+    #expect(abs(shown.maxY / zoom - ink.maxY) <= 2)
+  }
+
+  @Test("The field for the keys is where the letters are")
+  func field() async throws {
+    let desk = try await WritingDesk()
+    write("Hg\nHg", on: desk)
+    let field = try #require(desk.editor.typingField)
+    let ink = try await desk.inkArea()
+
+    #expect(field.text == "Hg\nHg")
+    #expect(field.box.insetBy(dx: -1, dy: -1).contains(ink))
+    #expect(field.box.height == 2 * field.lineHeight)
+    #expect(abs(field.box.width - ink.width) <= 8)
+  }
+
+  @Test("Nothing is cut off, also not accents above the line")
+  func boundsCoverEverything() async throws {
+    let desk = try await WritingDesk()
+    write("A\u{302}\u{301}\u{302}\u{301}\u{302}jg", at: CGPoint(x: 40, y: 80), on: desk)
+    let bounds = try #require(desk.editor.selectedAnnotation).bounds
+    #expect(bounds.contains(try await desk.inkArea()))
+  }
+
+  @Test("Text that grows past the edge moves back, so the user sees what is typed")
+  func edge() async throws {
+    let desk = try await WritingDesk()
+    write("Hello", at: CGPoint(x: 190, y: 155), on: desk)
+    let ink = try await desk.inkArea()
+    #expect(ink.width > 30)
+    #expect(ink.maxX <= 200 && ink.maxX > 190)
+    #expect(ink.maxY <= 160)
+
+    // It goes back when it gets short again.
+    desk.editor.write("l")
+    #expect(try await desk.inkArea().minX >= 185)
+  }
+
+  @Test("Text wider than the image begins at its left edge")
+  func tooWide() async throws {
+    let desk = try await WritingDesk()
+    write(String(repeating: "W", count: 50), on: desk)
+    #expect(try await desk.inkArea().minX <= 3)
+  }
+
+  // MARK: One session, one step
+
+  @Test("Everything typed in one session is one step to undo and redo")
+  func oneStep() async throws {
+    let desk = try await WritingDesk()
+    for text in ["H", "He", "Hel", "Hell", "Hello"] {
+      if text == "H" { write(text, on: desk) } else { desk.editor.write(text) }
+    }
+    desk.editor.finishTyping()
+    let written = try await desk.export()
+
+    desk.editor.undo()
+    #expect(try await desk.inkArea() == .null)
+    #expect(!desk.editor.canUndo)
+    desk.editor.redo()
+    #expect(try await desk.export() == written)
+    #expect(!desk.editor.isTyping)
+  }
+
+  @Test("Undo while typing takes back only the typing, and redo brings it back")
+  func undoWhileTyping() async throws {
+    let desk = try await WritingDesk()
+    write("One", at: CGPoint(x: 20, y: 30), on: desk)
+    desk.editor.finishTyping()
+    let before = try await desk.export()
+    write("Two", at: CGPoint(x: 20, y: 100), on: desk)
+    let both = try await desk.export()
+
+    #expect(desk.editor.canUndo)
+    desk.editor.undo()
+
+    #expect(!desk.editor.isTyping)
+    #expect(try await desk.export() == before)
+    desk.editor.redo()
+    #expect(try await desk.export() == both)
+  }
+
+  @Test("Redo does not interrupt the typing, because what was typed replaced what could come back")
+  func redoWhileTyping() async throws {
+    let desk = try await WritingDesk()
+    desk.editor.chooseTool(withKey: "n")
+    desk.click(150, 120)
+    let counter = try await desk.export()
+    desk.editor.undo()
+    desk.editor.chooseTool(withKey: "t")
+    desk.click(40, 40)
+    desk.editor.write("Hi")
+
+    #expect(!desk.editor.canRedo)
+    desk.editor.redo()
+    #expect(desk.editor.typingField?.text == "Hi")
+
+    desk.editor.write("")
+    #expect(desk.editor.canRedo, "Nothing was written after all")
+    desk.editor.redo()
+    #expect(try await desk.export() == counter)
+  }
+
+  @Test("Undo before anything was typed only leaves the typing")
+  func undoNothingTyped() async throws {
+    let desk = try await WritingDesk()
+    write("One", at: CGPoint(x: 20, y: 30), on: desk)
+    desk.editor.finishTyping()
+    desk.click(20, 100)
+    #expect(desk.editor.isTyping)
+    desk.editor.undo()
+    #expect(!desk.editor.isTyping)
+    #expect(desk.editor.content.annotations.count == 1)
+  }
+
+  @Test("A text without letters is not kept, and is no change", arguments: ["", "  \n "])
+  func blank(text: String) async throws {
+    let desk = try await WritingDesk()
+    write(text, on: desk)
+    #expect(!desk.editor.hasUnexportedChanges)
+    desk.editor.finishTyping()
+    #expect(desk.editor.content.annotations.isEmpty)
+    #expect(desk.editor.selectedAnnotation == nil)
+    #expect(!desk.editor.canUndo)
+  }
+
+  // MARK: Changing it later
+
+  @Test("A text can be written on later, with a click of the text tool or from the selection")
+  func editLater() async throws {
+    let desk = try await WritingDesk()
+    write("One", on: desk)
+    desk.editor.finishTyping()
+    desk.editor.chooseTool(withKey: "t")  // Clears the selection.
+    let first = try await desk.export()
+
+    desk.click(50, 40)
+    #expect(desk.editor.typingField?.text == "One")
+    desk.editor.write("One more")
+    desk.editor.choose(.select)
+    let second = try await desk.export()
+    #expect(desk.editor.content.annotations.count == 1)
+
+    desk.click(50, 40)
+    #expect(!desk.editor.isTyping, "One click only selects")
+    #expect(desk.editor.editSelectedText())
+    desk.editor.write("")
+    desk.editor.finishTyping()
+    #expect(desk.editor.content.annotations.isEmpty)
+
+    desk.editor.undo()
+    #expect(try await desk.export() == second)
+    desk.editor.undo()
+    #expect(try await desk.export() == first)
+  }
+
+  @Test("A double click writes in a text, and does nothing else on other Annotations")
+  func doubleClick() async throws {
+    let desk = try await WritingDesk()
+    write("One", on: desk)
+    desk.editor.chooseTool(withKey: "n")
+    desk.click(150, 120)
+    desk.editor.choose(.select)
+    #expect(!desk.editor.editText(at: CGPoint(x: 150, y: 120), tolerance: 2))
+    #expect(!desk.editor.editText(at: CGPoint(x: 5, y: 150), tolerance: 2))
+    #expect(!desk.editor.isTyping)
+    #expect(desk.editor.editText(at: CGPoint(x: 50, y: 40), tolerance: 2))
+    #expect(desk.editor.isTyping)
+  }
+
+  @Test("Colour and size change while typing, in the same step, and afterwards, in their own")
+  func restyle() async throws {
+    let desk = try await WritingDesk()
+    write("HHH", size: 24, on: desk)
+    let small = try await desk.inkArea()
+    desk.editor.restyle { $0.thickness = 48 }
+    desk.editor.restyle { $0.color = .black }
+    #expect(desk.editor.isTyping)
+    let large = try await desk.inkArea()
+    #expect(abs(large.height / small.height - 2) < 0.3)
+    #expect(try await desk.export().joined().contains(.init(red: 0, green: 0, blue: 0)))
+    desk.editor.finishTyping()
+
+    desk.editor.restyle { $0.thickness = 24 }
+    #expect(try await desk.inkArea() == small)
+    desk.editor.undo()
+    #expect(try await desk.inkArea() == large)
+    desk.editor.undo()
+    #expect(try await desk.inkArea() == .null)
+  }
+
+  @Test("Text can be moved, resized from a corner and deleted, one step to undo each")
+  func change() async throws {
+    let desk = try await WritingDesk()
+    write("HHH", at: CGPoint(x: 20, y: 30), on: desk)
+    desk.editor.choose(.select)
+    let before = try await desk.inkArea()
+
+    desk.editor.drag(from: CGPoint(x: 30, y: 30), to: CGPoint(x: 50, y: 70))
+    #expect(try await desk.inkArea() == before.offsetBy(dx: 20, dy: 40))
+    desk.editor.undo()
+
+    desk.click(30, 30)
+    let box = try #require(desk.editor.selectedAnnotation?.selectionFrame)
+    desk.editor.drag(
+      from: CGPoint(x: box.maxX, y: box.maxY),
+      to: CGPoint(x: box.minX + 2 * box.width, y: box.minY + 2 * box.height))
+    let large = try await desk.inkArea()
+    #expect(abs(large.width / before.width - 2) < 0.2)
+    #expect(abs(large.height / before.height - 2) < 0.2)
+    #expect(abs(large.minX - before.minX) <= 4)
+    desk.editor.undo()
+    #expect(try await desk.inkArea() == before)
+
+    desk.editor.deleteSelection()
+    #expect(try await desk.inkArea() == .null)
+    desk.editor.undo()
+    #expect(try await desk.inkArea() == before)
+  }
+
+  @Test("Text stays on the same part of the image after a crop")
+  func crop() async throws {
+    let desk = try await WritingDesk()
+    write("Hello", at: CGPoint(x: 60, y: 60), on: desk)
+    let before = try await desk.inkArea()
+    desk.editor.choose(.crop)
+    desk.editor.drag(from: CGPoint(x: 30, y: 20), to: CGPoint(x: 190, y: 150))
+    desk.editor.choose(.select)
+    #expect(try await desk.inkArea() == before.offsetBy(dx: -30, dy: -20))
+  }
+
+  // MARK: Leaving
+
+  @Test("While the user types, letters do not choose tools")
+  func toolKeys() async throws {
+    let desk = try await WritingDesk()
+    write("", on: desk)
+    for key in ["v", "r", "n", "T"] { #expect(!desk.editor.chooseTool(withKey: key)) }
+    #expect(desk.editor.tool.title == "Text")
+    desk.editor.finishTyping()
+    #expect(desk.editor.chooseTool(withKey: "r"))
+  }
+
+  @Test("Escape leaves the typing and keeps the text, then leaves the tool")
+  func escape() async throws {
+    let desk = try await WritingDesk()
+    write("Hello", on: desk)
+    let written = try await desk.export()
+    desk.editor.stepBack()
+    #expect(!desk.editor.isTyping)
+    #expect(desk.editor.tool.title == "Text")
+    #expect(try await desk.export() == written)
+    desk.editor.stepBack()
+    #expect(desk.editor.tool == .select)
+  }
+
+  @Test("A click beside the text ends the typing, and the next one starts another text")
+  func clickBeside() async throws {
+    let desk = try await WritingDesk()
+    write("One", on: desk)
+    desk.click(20, 130)
+    #expect(!desk.editor.isTyping)
+    desk.click(20, 130)
+    #expect(desk.editor.typingField?.text == "")
+    // Nothing was typed there, so a click elsewhere moves the start.
+    desk.click(100, 100)
+    #expect(desk.editor.typingField?.box.minX == 100)
+    #expect(desk.editor.content.annotations.count == 1)
+  }
+
+  @Test("An Export made while typing counts, also after the typing ends")
+  func exportWhileTyping() async throws {
+    let desk = try await WritingDesk()
+    write("Hello", on: desk)
+    #expect(desk.editor.hasUnexportedChanges)
+    _ = try await desk.export()
+    #expect(desk.editor.isTyping)
+    desk.editor.finishTyping()
+    #expect(!desk.editor.hasUnexportedChanges)
+  }
+
+  @Test("What was typed is only in the pixels: not in the file, nor in its name")
+  func privacy() async throws {
+    let folders = InMemorySaveFolders()
+    let desk = try await WritingDesk(saveFolders: folders)
+    write("Zebra7", on: desk)
+    await desk.cropt.controller.perform(.save, in: desk.editor)
+    let file = try #require(folders.files.first)
+    #expect(!file.key.contains("Zebra7"))
+    for encoding in [String.Encoding.utf8, .utf16LittleEndian, .utf16BigEndian] {
+      #expect(file.value.range(of: try #require("Zebra7".data(using: encoding))) == nil)
+    }
+  }
+}

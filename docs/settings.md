@@ -29,7 +29,7 @@ There is one sound, `Pop`, which comes with macOS. Cropt plays it once the image
 
 ## How the Editor starts
 
-The settings decide only how an Editor opens. What the user changes in an open Editor ends with it. Kinds of Annotation with an `ownStyle` start with that style.
+The settings decide only how an Editor opens. What the user changes in an open Editor ends with it. Kinds of Annotation with an `ownStyle` start with that style. Those with an `ownSize`, which are text and Counter, start with the chosen colour and their own size.
 
 The Annotate tab offers the tools in `EditorTool.groups`, so a new tool appears there by itself. Crop is left out, because it is needed only now and then and has to be left again before anything else. Another tool like that sets `canStart` to `false`.
 

@@ -132,20 +132,28 @@ public struct StyleControls: Sendable {
 /// The styles of the next Annotations: one that most kinds share, and one for each kind that has
 /// its own.
 struct NewAnnotationStyles {
+  /// The colour the Editor started with.
+  private let startingColor: AnnotationColor
   private var shared: AnnotationStyle
   private var own: [ObjectIdentifier: AnnotationStyle] = [:]
 
   init(shared: AnnotationStyle) {
+    startingColor = shared.color
     self.shared = shared
+  }
+
+  /// What a kind starts with when it does not share the style of the others, or `nil`.
+  private func ownStyle(of kind: (any Annotation.Type)?) -> AnnotationStyle? {
+    kind?.ownStyle ?? kind?.ownSize.map { AnnotationStyle(color: startingColor, thickness: $0) }
   }
 
   subscript(kind: (any Annotation.Type)?) -> AnnotationStyle {
     get {
-      guard let kind, let standard = kind.ownStyle else { return shared }
+      guard let kind, let standard = ownStyle(of: kind) else { return shared }
       return own[ObjectIdentifier(kind)] ?? standard
     }
     set {
-      if let kind, kind.ownStyle != nil {
+      if let kind, ownStyle(of: kind) != nil {
         own[ObjectIdentifier(kind)] = newValue
       } else {
         shared = newValue
