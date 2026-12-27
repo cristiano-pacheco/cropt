@@ -153,3 +153,28 @@ The same program compared pairs of frames at random distances. Jumps in prose, t
 A smooth picture without edges, such as a photo of the sky, often gives a warning.
 
 Not observed: frames from ScreenCaptureKit itself, because they need the permission and a person who scrolls.
+
+## Frozen Screen, crosshair and magnifier
+
+On 2026-12-27, a throwaway program compiled from Cropt's own selection and settings code drew them offscreen, with invented images of 3456x2234 pixels at scale 2 and 1920x1080 pixels at scale 1. It captured nothing from the screen. Observed:
+
+- The magnifier showed one square for each pixel, and its lines met at the corner where the area starts or ends.
+- One pointer move took about 0.03 ms of work with the magnifier on, before drawing.
+- The frozen images were gone from memory 0.2 seconds after the selection ended.
+
+### The delay before the screen is frozen
+
+Not measured yet: it needs the Screen Recording permission. The probe asks macOS for the same images as Cropt, and prints how long each step took and, when macOS says so, the moment each display's image shows.
+
+```sh
+scripts/probe.sh capture   # Asks for the permission. Grant it, then run it again.
+scripts/probe.sh freeze
+```
+
+Cropt also writes the delay to the system log at each Frozen Screen, as a duration and the number of displays. It leaves out the time macOS takes to deliver the shortcut:
+
+```sh
+/usr/bin/log show --last 10m --predicate 'subsystem == "io.github.cristiano-pacheco.cropt"'
+```
+
+Not observed: Frozen Screen on real displays, a menu that stays in the capture, and the magnifier following a real display.

@@ -11,13 +11,13 @@ public struct AreaDrag: Equatable, Sendable {
   /// Starts a drag at `start`, in points from the top left corner of `display`.
   public init(on display: Display, from start: CGPoint) {
     self.display = display
-    self.start = Self.closestPixelCorner(to: start, on: display)
+    self.start = display.pixelCorner(closestTo: start)
     self.current = self.start
   }
 
   /// Follows the pointer to `point`, in points from the top left corner of the display.
   public mutating func move(to point: CGPoint) {
-    current = Self.closestPixelCorner(to: point, on: display)
+    current = display.pixelCorner(closestTo: point)
   }
 
   /// The area dragged so far, or `nil` while it has no width or no height.
@@ -28,16 +28,18 @@ public struct AreaDrag: Equatable, Sendable {
       width: abs(current.x - start.x), height: abs(current.y - start.y))
     return AreaSelection(display: display, rect: rect)
   }
+}
 
-  private static func closestPixelCorner(to point: CGPoint, on display: Display) -> CGPoint {
+extension Display {
+  /// The corner between pixels where an area starts or ends when the pointer is at `point`. Both
+  /// are in points from the top left corner of the display.
+  public func pixelCorner(closestTo point: CGPoint) -> CGPoint {
     CGPoint(
-      x: closestPixelEdge(to: point.x, along: display.size.width, scale: display.scale),
-      y: closestPixelEdge(to: point.y, along: display.size.height, scale: display.scale))
+      x: closestPixelEdge(to: point.x, along: size.width),
+      y: closestPixelEdge(to: point.y, along: size.height))
   }
 
-  private static func closestPixelEdge(
-    to position: CGFloat, along length: CGFloat, scale: CGFloat
-  ) -> CGFloat {
+  private func closestPixelEdge(to position: CGFloat, along length: CGFloat) -> CGFloat {
     // macOS can stop the pointer one point before the right and bottom edges. That last point
     // counts as the edge, or the last pixels of the display could never be selected.
     guard position < length - 1 else { return length }
