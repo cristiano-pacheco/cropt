@@ -63,7 +63,7 @@ Copies made before you edited the image do not change. If Cropt copies or saves 
 
 - Cropt asks for one privacy permission, Screen Recording. macOS needs it for any app that captures the screen.
 - Cropt has no network access. It runs in the macOS App Sandbox without the network entitlement, so macOS blocks connections. The link in the About tab opens in your browser.
-- If you use Universal Clipboard, macOS may offer an image you copy to your other Apple devices nearby. That is macOS, not Cropt, and you can turn it off with Handoff in System Settings.
+- If you use Universal Clipboard, macOS may offer an image you copy to your other Apple devices nearby.
 - It uses only Apple frameworks, with no third-party packages.
 - Temporary copies stay in Cropt's private folder. Cropt deletes them when it no longer needs them, and deletes any that are left when it quits or starts.
 
