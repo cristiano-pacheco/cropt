@@ -54,8 +54,12 @@ public final class AppController {
   /// Where the stack is: the display of the newest Capture.
   private var quickAccessDisplay: Display?
   private var nextThumbnailNumber = 1
-  /// The temporary files made for dragging.
-  private var draggedFiles: [Thumbnail.ID: URL] = [:]
+  /// The temporary files made for dragging. A Thumbnail has several when the user changed how files
+  /// are named between two drags.
+  private var draggedFiles: [Thumbnail.ID: Set<URL>] = [:]
+  private var runningSaves: [Thumbnail.ID: Task<Bool, Never>] = [:]
+  /// The Thumbnails the user closed while they were being saved.
+  private var closeAfterSave: Set<Thumbnail.ID> = []
 
   private static let captureAreaShortcut = Shortcut(key: "4", modifiers: [.option, .shift])
 
@@ -74,7 +78,7 @@ public final class AppController {
     quickAccess: any QuickAccessPresenting,
     temporaryFiles: any TemporaryFileStoring,
     saveFolders: any SaveFolderAccessing,
-    settings: any SettingsStoring,
+    settingsStore: any SettingsStoring,
     settingsWindow: any SettingsPresenting,
     clock: any Timekeeping,
     messages: any MessagePresenting
@@ -88,7 +92,7 @@ public final class AppController {
     self.settingsWindow = settingsWindow
     self.clock = clock
     self.messages = messages
-    let settings = AppSettings(store: settings)
+    let settings = AppSettings(store: settingsStore)
     self.settings = settings
     self.saver = ExportSaver(
       folders: saveFolders, settings: settings, clock: clock, messages: messages)
@@ -132,7 +136,7 @@ public final class AppController {
     case .openSettings:
       settingsWindow.showSettings()
     case .quit:
-      application.quit()
+      await quit()
     }
   }
 
@@ -178,18 +182,52 @@ public final class AppController {
     case .copy:
       await copy(thumbnail.export)
     case .save:
-      guard await saver.save(thumbnail.export) else { return }
-      // The user may have closed it in the meantime.
-      guard let index = thumbnails.firstIndex(where: { $0.id == id }) else { return }
-      thumbnails[index].isSaved = true
-      showThumbnails()
+      await save(thumbnail)
     case .close:
-      thumbnails.removeAll { $0.id == id }
-      showThumbnails()
-      if let file = draggedFiles.removeValue(forKey: id) {
-        await deleteTemporaryFiles { try temporaryFiles.remove(file) }
+      // Closing now would lose the Capture if the save fails. `save` closes it after success.
+      if runningSaves[id] != nil {
+        closeAfterSave.insert(id)
+      } else {
+        await close(id)
       }
     }
+  }
+
+  private func save(_ thumbnail: Thumbnail) async {
+    let id = thumbnail.id
+    // Once at a time, or an impatient second click would write a second file.
+    guard runningSaves[id] == nil else { return }
+    let save = Task { await saver.save(thumbnail.export) }
+    runningSaves[id] = save
+    let isSaved = await save.value
+    runningSaves[id] = nil
+    let closes = closeAfterSave.remove(id) != nil
+
+    guard isSaved, let index = thumbnails.firstIndex(where: { $0.id == id }) else { return }
+    if closes {
+      await close(id)
+    } else {
+      thumbnails[index].isSaved = true
+      showThumbnails()
+    }
+  }
+
+  private func close(_ id: Thumbnail.ID) async {
+    thumbnails.removeAll { $0.id == id }
+    showThumbnails()
+    let files = draggedFiles.removeValue(forKey: id) ?? []
+    await deleteTemporaryFiles {
+      for file in files { try temporaryFiles.remove(file) }
+    }
+  }
+
+  /// Quits after the running saves, so no file is cut short. When one fails, the user was told and
+  /// Cropt stays open, because its Capture is only in its Thumbnail.
+  private func quit() async {
+    for save in runningSaves.values {
+      guard await save.value else { return }
+    }
+    application.quit()
   }
 
   private func copy(_ export: Export) async {
@@ -212,15 +250,7 @@ public final class AppController {
         throw CocoaError(.fileWriteUnknown)
       }
       let file = try temporaryFiles.write(data, named: nameForDragging(thumbnail))
-      let previous = draggedFiles.updateValue(file, forKey: id)
-      if let previous, previous != file {
-        // The user changed how files are named since the last drag.
-        do {
-          try temporaryFiles.remove(previous)
-        } catch {
-          Task { _ = await messages.present(.temporaryFileNotDeleted) }
-        }
-      }
+      draggedFiles[id, default: []].insert(file)
       return file
     } catch {
       // The drag cannot wait for the user to read a message.
@@ -231,7 +261,7 @@ public final class AppController {
 
   /// The name of the file, with a number when another Thumbnail already has a file with that name.
   private func nameForDragging(_ thumbnail: Thumbnail) -> String {
-    let others = draggedFiles.filter { $0.key != thumbnail.id }.values
+    let others = draggedFiles.filter { $0.key != thumbnail.id }.values.joined()
     // Most Macs treat `A.png` and `a.png` as the same file.
     let taken = Set(others.map { $0.lastPathComponent.lowercased() })
     let fileName = saver.fileName(for: thumbnail.export)

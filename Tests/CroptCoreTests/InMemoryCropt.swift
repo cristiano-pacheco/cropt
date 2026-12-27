@@ -26,7 +26,7 @@ struct InMemoryCropt {
     controller = AppController(
       application: application, screen: screen, areaSelector: user, clipboard: clipboard,
       quickAccess: quickAccess, temporaryFiles: temporaryFiles ?? InMemoryTemporaryFiles(),
-      saveFolders: saveFolders, settings: settings ?? InMemorySettings(),
+      saveFolders: saveFolders, settingsStore: settings ?? InMemorySettings(),
       settingsWindow: settingsWindow, clock: clock, messages: user)
   }
 

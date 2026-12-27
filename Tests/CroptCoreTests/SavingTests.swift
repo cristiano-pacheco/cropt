@@ -137,4 +137,58 @@ struct SavingTests {
     #expect(Set(folders.files.keys) == ["\(name).png", "\(name) 2.png", "\(name) 3.png"])
     #expect(folders.files["\(name).png"] == old)
   }
+
+  // MARK: While a slow save runs
+
+  @Test(
+    "Closing during a save closes the Thumbnail only when the file is safe",
+    arguments: [
+      true, false,
+    ])
+  func closeWhileSaving(fails: Bool) async throws {
+    await cropt.capture()
+    let id = try #require(cropt.quickAccess.thumbnails.first?.id)
+    folders.isFull = fails
+    folders.whileWriting = {
+      await cropt.controller.perform(.close, on: id)
+      #expect(cropt.quickAccess.thumbnails.count == 1)
+    }
+
+    await cropt.controller.perform(.save, on: id)
+
+    #expect(cropt.quickAccess.thumbnails.count == (fails ? 1 : 0))
+    #expect(folders.files.count == (fails ? 0 : 1))
+  }
+
+  @Test("Asking twice during one save writes one file")
+  func saveTwiceAtOnce() async throws {
+    await cropt.capture()
+    let id = try #require(cropt.quickAccess.thumbnails.first?.id)
+    folders.whileWriting = { [weak folders] in
+      folders?.whileWriting = nil
+      await cropt.controller.perform(.save, on: id)
+    }
+
+    await cropt.controller.perform(.save, on: id)
+
+    #expect(folders.files.count == 1)
+  }
+
+  @Test("Quitting waits for a save, and does not happen when it fails", arguments: [true, false])
+  func quitWhileSaving(fails: Bool) async throws {
+    await cropt.capture()
+    let id = try #require(cropt.quickAccess.thumbnails.first?.id)
+    folders.isFull = fails
+    var quitting: Task<Void, Never>?
+    folders.whileWriting = {
+      quitting = Task { await cropt.controller.perform(.quit) }
+      for _ in 0..<10 { await Task.yield() }
+      #expect(cropt.application.isRunning)
+    }
+
+    await cropt.controller.perform(.save, on: id)
+    await quitting?.value
+
+    #expect(cropt.application.isRunning == fails)
+  }
 }

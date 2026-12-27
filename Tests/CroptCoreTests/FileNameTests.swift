@@ -89,16 +89,19 @@ struct FileNameTests {
     #expect(cropt.controller.fileForDragging(ids[1]) == second, "Dragging again reuses the file")
   }
 
-  @Test("Dragging after the name changed leaves no old temporary file behind")
+  @Test("After the name changed, closing the Thumbnail deletes the old temporary file too")
   func renamedDrag() async throws {
     await cropt.capture()
     let id = try #require(cropt.quickAccess.thumbnails.first?.id)
-    _ = try #require(cropt.controller.fileForDragging(id))
+    let old = try #require(cropt.controller.fileForDragging(id))
     cropt.controller.settings[.fileNamePattern] = "new"
 
     let file = try #require(cropt.controller.fileForDragging(id))
 
     #expect(file.lastPathComponent == "new.png")
-    #expect(Array(disk.files.keys) == [file])
+    #expect(disk.files[old] != nil, "The app that got the first drag may still read it")
+
+    await cropt.controller.perform(.close, on: id)
+    #expect(disk.files.isEmpty)
   }
 }

@@ -24,6 +24,8 @@ final class SettingsWindow: SettingsPresenting {
   }
 
   private func makeWindow() -> NSWindow {
+    // Stops debug builds only: `AppDelegate` sets the tabs when the app starts.
+    assert(makeTabs != nil, "The settings window has no tabs")
     let tabs = NSTabViewController()
     tabs.tabStyle = .toolbar
     tabs.tabViewItems = (makeTabs?() ?? []).map { tab in
