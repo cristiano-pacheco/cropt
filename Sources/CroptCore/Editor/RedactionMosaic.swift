@@ -1,5 +1,4 @@
 import CoreGraphics
-import Foundation
 
 /// The picture of a Redaction: tiles whose colours come from `RedactionColors` and from chance.
 ///
@@ -50,8 +49,8 @@ struct RedactionMosaic {
     // Only the cells that the Redaction touches, or a crop beside it would show a trace.
     let cellColumns = range(from: hidden.minX, to: hidden.maxX, of: cellSize)
     let cellRows = range(from: hidden.minY, to: hidden.maxY, of: cellSize)
-    let across = (0..<columns).map { Self.mix(at: firstColumn + $0, in: cellColumns) }
-    let down = (0..<rows).map { Self.mix(at: firstRow + $0, in: cellRows) }
+    let across = (0..<columns).map { NearestCells(to: firstColumn + $0, in: cellColumns) }
+    let down = (0..<rows).map { NearestCells(to: firstRow + $0, in: cellRows) }
     guard let left = across.first, let right = across.last, let top = down.first,
       let bottom = down.last
     else { return nil }
@@ -59,28 +58,19 @@ struct RedactionMosaic {
       beneath: redaction, columns: left.first...right.second, rows: top.first...bottom.second,
       on: canvas)
 
-    func color(_ column: Int, _ row: Int) -> Color {
-      colors[Cell(column: column, row: row)] ?? Color(repeating: 128)
-    }
     var tiles: [Color] = []
     tiles.reserveCapacity(columns * rows)
-    for (row, down) in down.enumerated() {
-      var random: (block: Int, numbers: [Float])?
-      for (column, across) in across.enumerated() {
-        let upper =
-          color(across.first, down.first) * (1 - across.part)
-          + color(across.second, down.first) * across.part
-        let lower =
-          color(across.first, down.second) * (1 - across.part)
-          + color(across.second, down.second) * across.part
-        // One calculation gives the numbers of 16 tiles beside each other.
-        let position = firstColumn + column
-        let block = position >> 4
-        if random?.block != block {
-          random = (block, source.random(for: [1, cellSize, block, firstRow + row]))
-        }
-        let change = (random?.numbers[position & 15] ?? 0) * Self.shift
-        let color = upper * (1 - down.part) + lower * down.part
+    for (row, vertical) in down.enumerated() {
+      // From -1 to 1, for the tiles of this row. Each calculation gives a block of them.
+      let blockSize = RedactionColors.randomCount
+      let firstBlock = firstColumn.dividedRoundingDown(by: blockSize)
+      let lastBlock = (firstColumn + columns - 1).dividedRoundingDown(by: blockSize)
+      let random = (firstBlock...lastBlock).flatMap {
+        source.random(for: .tiles, [cellSize, $0, firstRow + row])
+      }
+      for (column, horizontal) in across.enumerated() {
+        let color = Self.color(horizontal, vertical, in: colors)
+        let change = random[firstColumn + column - firstBlock * blockSize] * Self.shift
         // A little greyer, so there is room for the change and tiles on white can be seen.
         let room = 255 - 2 * Self.shift
         tiles.append(color * (room / 255) + Color(repeating: Self.shift + change))
@@ -89,20 +79,38 @@ struct RedactionMosaic {
     self.tiles = tiles
   }
 
-  /// Between which cells the middle of a tile lies, and how near it is to the second.
-  private static func mix(
-    at tile: Int, in cells: ClosedRange<Int>
-  ) -> (first: Int, second: Int, part: Float) {
-    let position = (Float(tile) + 0.5) / Float(RedactionColors.tilesPerCell) - 0.5
-    let whole = position.rounded(.down)
-    let first = min(max(Int(whole), cells.lowerBound), cells.upperBound)
-    let second = min(max(Int(whole) + 1, cells.lowerBound), cells.upperBound)
-    return (first, second, position - whole)
+  /// The two cells in one direction between whose middles a tile lies.
+  private struct NearestCells {
+    let first: Int
+    let second: Int
+    /// How much of the second one to use, from 0 to 1.
+    let partOfSecond: Float
+
+    init(to tile: Int, in cells: ClosedRange<Int>) {
+      let position = (Float(tile) + 0.5) / Float(RedactionColors.tilesPerCell) - 0.5
+      let whole = position.rounded(.down)
+      first = min(max(Int(whole), cells.lowerBound), cells.upperBound)
+      second = min(max(Int(whole) + 1, cells.lowerBound), cells.upperBound)
+      partOfSecond = position - whole
+    }
+  }
+
+  /// Mixes the colours of the four cells around a tile.
+  private static func color(
+    _ horizontal: NearestCells, _ vertical: NearestCells, in colors: [Cell: Color]
+  ) -> Color {
+    func color(inRow row: Int) -> Color {
+      let left = colors[Cell(column: horizontal.first, row: row)] ?? RedactionColors.unknown
+      let right = colors[Cell(column: horizontal.second, row: row)] ?? RedactionColors.unknown
+      return left + (right - left) * horizontal.partOfSecond
+    }
+    let upper = color(inRow: vertical.first)
+    return upper + (color(inRow: vertical.second) - upper) * vertical.partOfSecond
   }
 
   /// One pixel for each tile.
   func image() -> CGImage? {
-    Self.image(of: tiles, width: columns, height: rows)
+    RedactionBitmap.image(of: tiles, width: columns, height: rows)
   }
 
   /// The same tiles, melted into each other.
@@ -129,7 +137,7 @@ struct RedactionMosaic {
             + wide[near.after * across.count + column] * near.parts.z)
       }
     }
-    return Self.image(of: pixels, width: across.count, height: down.count)
+    return RedactionBitmap.image(of: pixels, width: across.count, height: down.count)
   }
 
   /// The three tiles that a step of the blurred picture is mixed from, and how much of each.
@@ -145,21 +153,11 @@ struct RedactionMosaic {
       max(tile - 1, 0), tile, min(tile + 1, count - 1), SIMD3(before, 1 - before - after, after)
     )
   }
+}
 
-  private static func image(of colors: [Color], width: Int, height: Int) -> CGImage? {
-    var bytes = Data(capacity: colors.count * 4)
-    let limits = (Color(repeating: 0), Color(repeating: 255))
-    for color in colors {
-      let whole = SIMD3<UInt8>(
-        color.clamped(lowerBound: limits.0, upperBound: limits.1), rounding: .toNearestOrEven)
-      bytes.append(contentsOf: [whole.x, whole.y, whole.z, 255])
-    }
-    guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-      let provider = CGDataProvider(data: bytes as CFData)
-    else { return nil }
-    return unsafe CGImage(
-      width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
-      space: space, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
-      provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+extension Int {
+  /// Divides and rounds down, also below zero, where `/` would round up.
+  fileprivate func dividedRoundingDown(by divisor: Int) -> Int {
+    Int((Double(self) / Double(divisor)).rounded(.down))
   }
 }
