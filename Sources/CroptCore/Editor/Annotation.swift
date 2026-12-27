@@ -87,6 +87,8 @@ public struct AnnotationCanvas {
   public let imageBounds: CGRect
   /// Every Annotation, from bottom to top, including the one being drawn.
   public let annotations: [any Annotation]
+  /// All that a Redaction may know about what it hides.
+  let redactions: RedactionColors
   let makePixelsBeneath: (CGRect) -> CGImage?
 
   /// What the image looks like beneath this Annotation, with the Annotations below it.

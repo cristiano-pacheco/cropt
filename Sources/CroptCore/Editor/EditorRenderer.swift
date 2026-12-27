@@ -6,9 +6,11 @@ import CoreGraphics
 /// looks like what the user saw.
 public struct EditorRenderer: Sendable {
   private let levels: ImageLevels
+  private let redactions: RedactionColors
 
-  init(_ levels: ImageLevels) {
+  init(_ levels: ImageLevels, pixelsPerPoint: CGFloat) {
     self.levels = levels
+    redactions = RedactionColors(pixelsPerPoint: pixelsPerPoint)
   }
 
   /// The whole original image, from its top left corner, in pixels.
@@ -50,7 +52,8 @@ public struct EditorRenderer: Sendable {
       context.saveGState()
       annotation.draw(
         on: AnnotationCanvas(
-          context: context, imageBounds: imageBounds, annotations: content.annotations
+          context: context, imageBounds: imageBounds, annotations: content.annotations,
+          redactions: redactions
         ) { pixels in
           cache.image(beneath: index, in: pixels) {
             image(of: annotations.prefix(index), of: content, in: pixels, with: cache)

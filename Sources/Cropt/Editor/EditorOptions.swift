@@ -30,6 +30,12 @@ struct StyleOptions: View {
         }
         ToolbarSeparator()
       }
+      if let advice = controls.advice {
+        Text(advice)
+          .font(.system(size: 12))
+          .lineLimit(2)
+          .help(advice)
+      }
       if editor.selectedAnnotation != nil {
         IconButton("Delete (⌫)", symbol: "trash") { editor.deleteSelection() }
       }

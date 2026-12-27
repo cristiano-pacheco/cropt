@@ -108,6 +108,8 @@ public struct StyleControls: Sendable {
   public var sizes: Sizes?
   /// Anything else.
   public var choices: [AnnotationChoice] = []
+  /// A short tip the user should read before using this kind.
+  public var advice: String?
 
   /// Whether one of `sizes` would change an Annotation that has `style`.
   public func offersSizes(for style: AnnotationStyle) -> Bool {
