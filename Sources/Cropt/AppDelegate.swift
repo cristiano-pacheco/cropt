@@ -7,9 +7,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private let application: NSApplication
   private let quickAccess = QuickAccessStack()
   private let settingsWindow: SettingsWindow
+  private let globalShortcuts = GlobalShortcuts()
   private let controller: AppController
   private var menuBarIcon: MenuBarIcon?
-  private var globalShortcuts: GlobalShortcuts?
 
   init(application: NSApplication) {
     self.application = application
@@ -28,7 +28,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       settingsStore: SettingsStore(.standard),
       settingsWindow: settingsWindow,
       clock: SystemClock(),
-      messages: MessageWindow(application: application))
+      messages: MessageWindow(application: application),
+      shortcutRegistrar: globalShortcuts,
+      keyboard: Keyboard())
   }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
@@ -41,10 +43,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await self?.controller.perform(action, on: id) }
       },
       fileForDragging: { [weak self] in self?.controller.fileForDragging($0) })
-    menuBarIcon = MenuBarIcon(items: controller.menuItems) { [weak self] in self?.perform($0) }
-    globalShortcuts = GlobalShortcuts(controller.globalShortcuts) { [weak self] in
+    menuBarIcon = MenuBarIcon(items: { [controller] in controller.menuItems }) { [weak self] in
       self?.perform($0)
     }
+    globalShortcuts.perform = { [weak self] in self?.perform($0) }
     Task { await controller.start() }
   }
 

@@ -1,0 +1,265 @@
+import CroptCore
+import Testing
+
+@MainActor
+@Suite("Global shortcuts")
+struct ShortcutTests {
+  /// What macOS keeps while Cropt is closed.
+  private let settings = InMemorySettings()
+
+  /// Opens Cropt, as the user does after quitting it.
+  private func openCropt(refusing refused: Set<KeyCombination> = []) async -> InMemoryCropt {
+    let cropt = InMemoryCropt(settings: settings)
+    cropt.shortcuts.refused = refused
+    await cropt.controller.start()
+    return cropt
+  }
+
+  /// Records `keys` for `mode`, as the user does in the Shortcuts tab.
+  private func record(_ keys: KeyCombination, for mode: CaptureMode, in cropt: InMemoryCropt) {
+    cropt.controller.shortcuts.startRecording(mode)
+    cropt.controller.shortcuts.record(keys)
+  }
+
+  @Test("Option+Shift with 4, 5 and 6 start the Capture Modes until the user changes them")
+  func defaults() async {
+    let cropt = await openCropt()
+
+    #expect(cropt.shortcuts.command(for: .optionShift4) == .captureArea)
+    #expect(cropt.shortcuts.command(for: .optionShift5) == .captureWindow)
+    #expect(cropt.shortcuts.command(for: .optionShift6) == .captureScrolling)
+  }
+
+  @Test("A new shortcut works at once and after Cropt opens again")
+  func change() async {
+    let cropt = await openCropt()
+    record(.controlOption7, for: .area, in: cropt)
+
+    for cropt in [cropt, await openCropt()] {
+      #expect(cropt.shortcuts.command(for: .controlOption7) == .captureArea)
+      #expect(cropt.shortcuts.command(for: .optionShift4) == nil)
+      #expect(cropt.shortcuts.command(for: .optionShift5) == .captureWindow)
+    }
+  }
+
+  @Test("A removed shortcut does nothing, also after Cropt opens again")
+  func remove() async throws {
+    let cropt = await openCropt()
+    cropt.controller.shortcuts.remove(.window)
+
+    for cropt in [cropt, await openCropt()] {
+      #expect(cropt.shortcuts.command(for: .optionShift5) == nil)
+      #expect(cropt.shortcuts.command(for: .optionShift4) == .captureArea)
+      let item = try #require(
+        cropt.controller.menuItems.first { $0.title == "Capture Window" })
+      #expect(item.shortcut == nil)
+      #expect(cropt.user.messages.isEmpty)
+    }
+  }
+
+  @Test("Restoring the defaults brings back all three")
+  func restoreDefaults() async {
+    let cropt = await openCropt()
+    record(.controlOption7, for: .area, in: cropt)
+    cropt.controller.shortcuts.remove(.window)
+    record(.optionShift4, for: .scrolling, in: cropt)
+
+    cropt.controller.shortcuts.restoreDefaults()
+
+    #expect(cropt.shortcuts.command(for: .optionShift4) == .captureArea)
+    #expect(cropt.shortcuts.command(for: .optionShift5) == .captureWindow)
+    #expect(cropt.shortcuts.command(for: .optionShift6) == .captureScrolling)
+    #expect(cropt.shortcuts.command(for: .controlOption7) == nil)
+  }
+
+  // MARK: Recording
+
+  @Test("No shortcut works while the user records one, and Escape brings them back unchanged")
+  func silentWhileRecording() async {
+    let cropt = await openCropt()
+
+    cropt.controller.shortcuts.startRecording(.area)
+    for keys in [KeyCombination.optionShift4, .optionShift5, .optionShift6] {
+      #expect(cropt.shortcuts.command(for: keys) == nil)
+    }
+
+    cropt.controller.shortcuts.record(KeyCombination(keyCode: 53, modifiers: []))  // Escape
+    #expect(cropt.controller.shortcuts.recordingMode == nil)
+    #expect(cropt.shortcuts.command(for: .optionShift4) == .captureArea)
+    #expect(cropt.shortcuts.command(for: .optionShift5) == .captureWindow)
+  }
+
+  @Test("Leaving the window while recording brings the shortcuts back")
+  func stopRecording() async {
+    let cropt = await openCropt()
+
+    cropt.controller.shortcuts.startRecording(.area)
+    cropt.controller.shortcuts.stopRecording()
+
+    #expect(cropt.controller.shortcuts.recordingMode == nil)
+    #expect(cropt.shortcuts.command(for: .optionShift4) == .captureArea)
+  }
+
+  @Test("Keys pressed when nothing is being recorded change nothing")
+  func notRecording() async {
+    let cropt = await openCropt()
+
+    cropt.controller.shortcuts.record(.controlOption7)
+
+    #expect(cropt.shortcuts.command(for: .optionShift4) == .captureArea)
+    #expect(cropt.shortcuts.command(for: .controlOption7) == nil)
+  }
+
+  // MARK: Refused keys
+
+  @Test(
+    "Keys that belong to typing, to the app in front or to macOS are refused, with the reason",
+    arguments: [
+      (KeyCombination(keyCode: 0, modifiers: []), "Hold ⌘, ⌥ or ⌃ too"),
+      (KeyCombination(keyCode: 0, modifiers: [.shift]), "Hold ⌘, ⌥ or ⌃ too"),
+      (KeyCombination(keyCode: 8, modifiers: [.command]), "The app in front uses ⌘C"),
+      (KeyCombination(keyCode: 6, modifiers: [.command, .shift]), "The app in front uses ⇧⌘Z"),
+      (KeyCombination(keyCode: 12, modifiers: [.command, .control]), "macOS uses ⌃⌘Q"),
+      (KeyCombination(keyCode: 53, modifiers: [.command, .option]), "macOS uses ⌥⌘Esc"),
+      (KeyCombination(keyCode: 49, modifiers: [.control, .option]), "macOS uses ⌃⌥Space"),
+    ])
+  func refusedKeys(_ keys: KeyCombination, reason: String) async throws {
+    let cropt = await openCropt()
+    cropt.keyboard.systemShortcuts = [KeyCombination(keyCode: 49, modifiers: [.control, .option])]
+
+    record(keys, for: .area, in: cropt)
+
+    #expect(try #require(cropt.controller.shortcuts.note(for: .area)).hasPrefix(reason))
+    #expect(cropt.controller.shortcuts.note(for: .window) == nil)
+    // Cropt still waits, so the user can try other keys at once.
+    #expect(cropt.controller.shortcuts.recordingMode == .area)
+    #expect(cropt.shortcuts.command(for: keys) == nil)
+
+    cropt.controller.shortcuts.record(.controlOption7)
+    #expect(cropt.controller.shortcuts.note(for: .area) == nil)
+    #expect(cropt.shortcuts.command(for: .controlOption7) == .captureArea)
+  }
+
+  @Test("Two Capture Modes cannot have the same shortcut")
+  func duplicate() async throws {
+    let cropt = await openCropt()
+
+    record(.optionShift5, for: .area, in: cropt)
+
+    let note = try #require(cropt.controller.shortcuts.note(for: .area))
+    #expect(note.contains("Capture Window"))
+    cropt.controller.shortcuts.stopRecording()
+    #expect(cropt.controller.shortcuts.note(for: .area) == nil)
+    #expect(cropt.shortcuts.command(for: .optionShift4) == .captureArea)
+    #expect(cropt.shortcuts.command(for: .optionShift5) == .captureWindow)
+  }
+
+  @Test("The user can record the keys a Capture Mode already has")
+  func sameKeys() async {
+    let cropt = await openCropt()
+
+    record(.optionShift4, for: .area, in: cropt)
+
+    #expect(cropt.controller.shortcuts.note(for: .area) == nil)
+    #expect(cropt.shortcuts.command(for: .optionShift4) == .captureArea)
+  }
+
+  // MARK: What the user reads
+
+  @Test(
+    "Keys are written as macOS writes them",
+    arguments: [
+      (KeyCombination(keyCode: 0, modifiers: [.command, .shift, .option, .control]), "⌃⌥⇧⌘A"),
+      (KeyCombination(keyCode: 96, modifiers: [.option]), "⌥F5"),
+      (KeyCombination(keyCode: 126, modifiers: [.control, .shift]), "⌃⇧↑"),
+      (KeyCombination(keyCode: 84, modifiers: [.option]), "⌥Keypad 2"),
+      (KeyCombination(keyCode: 200, modifiers: [.option]), "⌥Key 200"),
+    ])
+  func names(_ keys: KeyCombination, name: String) async {
+    let cropt = await openCropt()
+
+    record(keys, for: .area, in: cropt)
+
+    #expect(cropt.controller.shortcuts.name(for: .area) == name)
+  }
+
+  @Test("The window and the menu show what the key types in the user's keyboard layout")
+  func otherLayout() async throws {
+    let cropt = await openCropt()
+    cropt.keyboard.characters[21] = "'"  // The key for 4 on a French keyboard.
+
+    #expect(cropt.controller.shortcuts.name(for: .area) == "⌥⇧'")
+    let item = try #require(cropt.controller.menuItems.first { $0.command == .captureArea })
+    #expect(item.shortcut?.key == "'")
+    #expect(cropt.shortcuts.command(for: .optionShift4) == .captureArea)
+  }
+
+  // MARK: When macOS refuses
+
+  @Test("Shortcuts macOS refuses at the start are told once, in one message")
+  func refusedAtStart() async throws {
+    let cropt = await openCropt(refusing: [.optionShift4, .optionShift6])
+
+    #expect(cropt.user.messages.count == 1)
+    let message = try #require(cropt.user.messages.first)
+    #expect(message.text.contains("Capture Area (⌥⇧4)"))
+    #expect(message.text.contains("Capture Scrolling Content (⌥⇧6)"))
+    #expect(!message.text.contains("Capture Window"))
+    #expect(cropt.controller.shortcuts.note(for: .area) != nil)
+    #expect(cropt.controller.shortcuts.note(for: .window) == nil)
+    // The others still work.
+    #expect(cropt.shortcuts.command(for: .optionShift5) == .captureWindow)
+
+    let next = await openCropt(refusing: [.optionShift4, .optionShift6])
+    #expect(next.user.messages.isEmpty)
+    #expect(next.controller.shortcuts.note(for: .area) != nil)
+  }
+
+  @Test("A refusal is told again when the shortcut worked in between")
+  func refusedAgain() async {
+    _ = await openCropt(refusing: [.optionShift4])
+    _ = await openCropt()
+
+    #expect(await openCropt(refusing: [.optionShift4]).user.messages.count == 1)
+  }
+
+  @Test("The message about a refused shortcut can open the settings")
+  func openSettingsFromMessage() async {
+    let cropt = InMemoryCropt(settings: settings)
+    cropt.shortcuts.refused = [.optionShift4]
+    cropt.user.acceptsMessages = true
+
+    await cropt.controller.start()
+
+    #expect(cropt.settingsWindow.isOpen)
+  }
+
+  @Test("New keys that macOS refuses are explained, and the old shortcut keeps working")
+  func refusedWhileRecording() async throws {
+    let cropt = await openCropt(refusing: [.controlOption7])
+
+    record(.controlOption7, for: .area, in: cropt)
+
+    let note = try #require(cropt.controller.shortcuts.note(for: .area))
+    #expect(note.contains("⌃⌥7"))
+    #expect(cropt.controller.shortcuts.recordingMode == .area)
+    #expect(cropt.shortcuts.command(for: .optionShift5) == nil)
+
+    cropt.controller.shortcuts.stopRecording()
+    #expect(cropt.shortcuts.command(for: .optionShift4) == .captureArea)
+    #expect(cropt.user.messages.isEmpty)
+    #expect(await openCropt().shortcuts.command(for: .optionShift4) == .captureArea)
+  }
+
+  @Test("A refusal the user already saw in the settings is not told again at the start")
+  func refusedInSettings() async {
+    let cropt = await openCropt()
+    cropt.controller.shortcuts.remove(.area)
+    cropt.shortcuts.refused = [.optionShift4]
+
+    cropt.controller.shortcuts.restoreDefaults()
+
+    #expect(cropt.controller.shortcuts.note(for: .area) != nil)
+    #expect(await openCropt(refusing: [.optionShift4]).user.messages.isEmpty)
+  }
+}

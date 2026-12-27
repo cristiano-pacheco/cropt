@@ -61,6 +61,21 @@ public struct AppMessage: Equatable, Sendable {
     text: "Your disk may be full. Copy the image instead, or free some space and try again.",
     actionTitle: nil)
 
+  /// `shortcuts` are lines such as `Capture Area (⌥⇧4)`.
+  static func shortcutsNotWorking(_ shortcuts: [String]) -> AppMessage {
+    AppMessage(
+      title: "Some keyboard shortcuts do not work",
+      text: """
+        macOS did not accept these. Another app may be using the same keys.
+
+        \(shortcuts.joined(separator: "\n"))
+
+        Choose other keys or remove them in Settings > Shortcuts. The Cropt icon in the menu bar \
+        still does everything.
+        """,
+      actionTitle: "Open Settings")
+  }
+
   static let temporaryFileNotDeleted = AppMessage(
     title: "Cropt could not delete a temporary image",
     text: """
