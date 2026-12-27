@@ -102,8 +102,9 @@ final class SaveFolders: SaveFolderAccessing {
     }
     do {
       let handle = try FileHandle(forWritingTo: file)
-      defer { try? handle.close() }
       try handle.write(contentsOf: data)
+      // A network folder may report a failed write only here.
+      try handle.close()
     } catch {
       // Half an image is worse than none. This file is the one created above.
       try? FileManager.default.removeItem(at: file)

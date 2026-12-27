@@ -14,7 +14,7 @@ public struct SaveFolder: Codable, Equatable, Sendable {
   }
 
   /// The last part of the path.
-  public var name: String {
+  var name: String {
     URL(filePath: path).lastPathComponent
   }
 }

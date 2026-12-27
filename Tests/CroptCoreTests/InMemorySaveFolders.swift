@@ -14,6 +14,8 @@ final class InMemorySaveFolders: SaveFolderAccessing {
   /// Where the user moved a folder. Its old bookmark still finds it, as on macOS.
   var moved: [String: String] = [:]
   var isFull = false
+  /// Runs while a file is being written, as on a slow disk.
+  var whileWriting: (() async -> Void)?
   private(set) var timesAskedToChoose = 0
 
   func chooseFolder(startingAt current: SaveFolder?) async throws(SaveFolderError) -> SaveFolder? {
@@ -31,6 +33,7 @@ final class InMemorySaveFolders: SaveFolderAccessing {
   func write(
     _ data: Data, named name: String, in folder: SaveFolder
   ) async throws(SaveFolderError) {
+    await whileWriting?()
     guard !unavailable.contains(folder.path) else { throw .unavailable }
     guard !isFull else { throw .failed }
     let path = folder.path + "/" + name

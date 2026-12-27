@@ -46,7 +46,8 @@ public struct AppMessage: Equatable, Sendable {
   static let saveFailed = AppMessage(
     title: "Cropt could not save the capture",
     text: """
-      Your disk may be full. The capture is still in its Thumbnail. Free some space and save again.
+      The capture is still in its Thumbnail. The disk may be full or may not accept the file name. \
+      Free some space, or choose another folder or name in Settings, and save again.
       """,
     actionTitle: nil)
 

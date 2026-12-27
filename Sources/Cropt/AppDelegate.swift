@@ -23,7 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       quickAccess: quickAccess,
       temporaryFiles: TemporaryFolder(),
       saveFolders: SaveFolders(application: application),
-      settings: SettingsStore(),
+      settingsStore: SettingsStore(.standard),
       settingsWindow: settingsWindow,
       clock: SystemClock(),
       messages: MessageWindow(application: application))
