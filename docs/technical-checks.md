@@ -126,3 +126,30 @@ Not observed there: a real drag into another app, because it needs a person.
 The same day, a person was asked to check the finished app: a real capture, **Copy**, a drag to the Desktop and into an app, Thumbnails stacking while typing, and **Close**. They answered that it worked, without details for each check. The Thumbnails were in the bottom right corner then; they moved to the bottom left afterwards, at that person's request.
 
 Not observed: whether macOS asked for Screen Recording again after the rebuild, and the pixel size of an image dragged by a person.
+
+## Scrolling Capture
+
+An image has at most 60,000 rows and 64 megapixels (67,108,864 pixels), whichever comes first. JPEG files cannot be taller than 65,535 pixels, and 64 megapixels take 256 MB of memory.
+
+On 2026-12-27, an optimised throwaway program joined frames of a page of made-up text on a Retina scale, moving 20 to 120 pixels per frame, until the limit. macOS sends at most 60 frames a second, so a frame has 16.7 ms.
+
+| Area in pixels | Image at the limit | Median per frame | Slowest frame | Memory added after the first frame |
+| --- | --- | --- | --- | --- |
+| 800 × 600 | 800 × 60,000 | 1.8 ms | 5.2 ms | 206 MB |
+| 1600 × 1600 | 1600 × 41,943 | 7.8 ms | 16.2 ms | 263 MB |
+| 3456 × 2100 | 3456 × 19,418 | 17.5 ms | 20.9 ms | 268 MB |
+
+In all three, every row of the image was equal to the page. Making the PNG and the Thumbnail from an image at the limit took about 1.6 s. The slowest area is larger than a frame's time, so some frames are skipped there, and the rest still overlap.
+
+Pairs of frames from other pages, such as tables, cards and pages with a fixed header, took 5 to 30 ms on average and at most 47 ms for an area of 1600 × 1600 pixels.
+
+### What it cannot tell apart
+
+The same program compared pairs of frames at random distances. Jumps in prose, tables with row numbers and cards with different text never gave a wrong movement. These did:
+
+- Content that repeats exactly, after a jump of exactly that distance, looks as if nothing moved.
+- Cards that are the same except for one number, after a jump of more than half the area between two frames. The image is then wrong and there is no warning. A person who scrolls normally sends many frames for that distance.
+
+A smooth picture without edges, such as a photo of the sky, often gives a warning.
+
+Not observed: frames from ScreenCaptureKit itself, because they need the permission and a person who scrolls.
