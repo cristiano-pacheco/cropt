@@ -13,23 +13,25 @@ struct InMemoryCropt {
   let saveFolders: InMemorySaveFolders
   let settingsWindow = InMemorySettingsWindow()
   let clock = InMemoryClock()
+  let scrollingControls = InMemoryScrollingControls()
   let controller: AppController
 
   init(
     screen: InMemoryScreen = InMemoryScreen(), clipboard: InMemoryClipboard? = nil,
     temporaryFiles: InMemoryTemporaryFiles? = nil, saveFolders: InMemorySaveFolders? = nil,
-    settings: InMemorySettings? = nil
+    settings: InMemorySettings? = nil, tallestScrollingCapture: Int = 60_000
   ) {
     let clipboard = clipboard ?? InMemoryClipboard()
     self.clipboard = clipboard
     let saveFolders = saveFolders ?? InMemorySaveFolders()
     self.saveFolders = saveFolders
     controller = AppController(
-      application: application, screen: screen, areaSelector: user, clipboard: clipboard,
-      quickAccess: quickAccess, pins: pins,
-      temporaryFiles: temporaryFiles ?? InMemoryTemporaryFiles(),
-      saveFolders: saveFolders, settingsStore: settings ?? InMemorySettings(),
-      settingsWindow: settingsWindow, clock: clock, messages: user)
+      application: application, screen: screen, areaSelector: user,
+      scrollingControls: scrollingControls, clipboard: clipboard, quickAccess: quickAccess,
+      pins: pins,
+      temporaryFiles: temporaryFiles ?? InMemoryTemporaryFiles(), saveFolders: saveFolders,
+      settingsStore: settings ?? InMemorySettings(), settingsWindow: settingsWindow, clock: clock,
+      messages: user, tallestScrollingCapture: tallestScrollingCapture)
   }
 
   /// Lets the user capture `rect` of `display`.
