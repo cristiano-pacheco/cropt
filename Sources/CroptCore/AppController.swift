@@ -122,7 +122,7 @@ public final class AppController {
       settings: settings, registrar: shortcutRegistrar, keyboard: keyboard)
     self.saver = ExportSaver(
       folders: saveFolders, settings: settings, clock: clock, messages: messages)
-    self.copier = ExportCopier(clipboard: clipboard, messages: messages)
+    self.copier = ExportCopier(clipboard: clipboard, settings: settings, messages: messages)
     self.editors = OpenEditors(
       windows: editorWindows, copier: copier, saver: saver, messages: messages)
     self.draggedFiles = DraggedFiles(temporaryFiles)
@@ -382,7 +382,7 @@ public final class AppController {
     do {
       // Written again for every drag, because macOS may clear old temporary files by itself.
       // Encoded here and now, because macOS wants the file before the drag starts.
-      guard let export, let data = export.data(as: settings[.imageFormat]) else {
+      guard let export, let data = export.data(with: settings.exportOptions) else {
         throw CocoaError(.fileWriteUnknown)
       }
       return try draggedFiles.write(data, named: saver.fileName(for: export), for: owner)
@@ -403,7 +403,10 @@ public final class AppController {
 
   private func addThumbnail(of capture: Capture, on display: Display) async throws {
     async let preview = capture.preview(fitting: Thumbnail.previewLimit)
-    guard let export = await Export(of: capture.image, takenAt: clock.now),
+    guard
+      let export = await Export(
+        of: capture.image,
+        info: CaptureInfo(takenAt: clock.now, pixelsPerPoint: display.scale)),
       let preview = await preview
     else {
       throw ScreenCaptureError.failed
@@ -451,7 +454,7 @@ public final class AppController {
   /// Gets the edited image ready, because a drag has to start at once and a large image takes a
   /// moment. Call it when the user is likely to drag.
   public func prepareForDragging(from editor: Editor) async {
-    await editors.prepareForDragging(from: editor)
+    await editors.prepareForDragging(from: editor, with: settings.exportOptions)
   }
 
   /// Writes the edited image to a temporary file that the user can drag into another app.

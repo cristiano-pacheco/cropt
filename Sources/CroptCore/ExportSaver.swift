@@ -58,7 +58,7 @@ final class ExportSaver {
 
   /// The name the user's settings give `export`.
   func fileName(for export: Export) -> FileName {
-    fileName(for: export.takenAt)
+    fileName(for: export.info.takenAt)
   }
 
   /// The name the user's settings give a Capture taken now.
@@ -74,7 +74,7 @@ final class ExportSaver {
 
   private func write(_ export: Export, in folder: SaveFolder) async throws(SaveFolderError) {
     let fileName = fileName(for: export)
-    guard let data = await export.dataInBackground(as: settings[.imageFormat]) else {
+    guard let data = await export.dataInBackground(with: settings.exportOptions) else {
       throw .failed
     }
     for copy in 1...Self.mostCopies {

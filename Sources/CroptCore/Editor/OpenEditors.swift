@@ -61,7 +61,7 @@ final class OpenEditors {
       return false
     }
     let editor = Editor(
-      id: Editor.ID(number: nextNumber), image: levels, takenAt: capture.takenAt,
+      id: Editor.ID(number: nextNumber), image: levels, info: capture.info,
       thumbnail: thumbnail)
     nextNumber += 1
     editors.append(editor)
@@ -125,13 +125,17 @@ final class OpenEditors {
     _ = await task.value
   }
 
-  /// Makes what `exportForDragging` needs, away from the main thread.
-  func prepareForDragging(from editor: Editor) async {
-    guard isOpen(editor), currentExport(of: editor) == nil,
+  /// Makes what `exportForDragging` needs, away from the main thread, with the file for `options`.
+  func prepareForDragging(from editor: Editor, with options: ExportOptions) async {
+    let current = currentExport(of: editor)
+    guard isOpen(editor), current?.export.isPrepared(for: options) != true,
       preparing.insert(editor.id).inserted
     else { return }
-    let export = await editor.makeSnapshot().exportInBackground()
-    preparing.remove(editor.id)
+    defer { preparing.remove(editor.id) }
+    let made =
+      if let current { current } else { await editor.makeSnapshot().exportInBackground() }
+    guard var export = made, let ready = await export.export.prepared(for: options) else { return }
+    export.export = ready
     if isOpen(editor) { prepared[editor.id] = export }
   }
 

@@ -23,8 +23,8 @@ public final class Editor: Identifiable {
   /// What a drag on the image does.
   public private(set) var tool = EditorTool.select
 
-  /// When the Capture was taken. Files are named after it.
-  let takenAt: Date
+  /// What Cropt remembers about the Capture. Its Exports keep it.
+  let info: CaptureInfo
   /// The Thumbnail the Capture came from, or `nil` when the Editor was opened another way.
   let thumbnail: Thumbnail.ID?
   /// The newest Export, which replaces the Capture in its Thumbnail.
@@ -38,10 +38,10 @@ public final class Editor: Identifiable {
   /// The drag in progress, with the content before it.
   private var running: (drag: any EditorDrag, before: EditorContent)?
 
-  init(id: ID, image: ImageLevels, takenAt: Date, thumbnail: Thumbnail.ID?) {
+  init(id: ID, image: ImageLevels, info: CaptureInfo, thumbnail: Thumbnail.ID?) {
     self.id = id
     self.renderer = EditorRenderer(image)
-    self.takenAt = takenAt
+    self.info = info
     self.thumbnail = thumbnail
     original = EditorContent(crop: CGRect(origin: .zero, size: image.size))
     content = original
@@ -181,7 +181,7 @@ public final class Editor: Identifiable {
   func makeSnapshot() -> EditorSnapshot {
     defer { nextExportNumber += 1 }
     return EditorSnapshot(
-      content: content, renderer: renderer, takenAt: takenAt, number: nextExportNumber)
+      content: content, renderer: renderer, info: info, number: nextExportNumber)
   }
 
   /// Whether the newest Export is also the one saved last.

@@ -1,5 +1,4 @@
 import CoreGraphics
-import ImageIO
 
 /// Creates, changes and closes Pins.
 @MainActor
@@ -54,10 +53,7 @@ extension Export {
   /// Draws the image with its own colours in at most `limit` pixels, away from the main thread.
   @concurrent
   fileprivate func image(fitting limit: CGSize) async -> CGImage? {
-    guard let png = data(as: .png),
-      let source = CGImageSourceCreateWithData(png as CFData, nil),
-      let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
-    else { return nil }
+    guard let image = image() else { return nil }
     // Drawn even at full size: the image from the PNG would only be decoded on the main thread,
     // when it first appears.
     return image.redrawn(fitting: limit, in: image.colorSpace?.name ?? CGColorSpace.displayP3)
