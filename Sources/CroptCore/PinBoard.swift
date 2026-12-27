@@ -27,7 +27,7 @@ final class PinBoard {
     nextNumber += 1
     pins.append(
       Pin(
-        id: id, source: (export.id, export.info.id), image: image, sizeOnScreen: sizeOnScreen,
+        id: id, shown: (export.id, export.info.id), image: image, sizeOnScreen: sizeOnScreen,
         display: display))
     presenter.show(pins)
     return true
@@ -35,7 +35,7 @@ final class PinBoard {
 
   /// The Captures in a Pin that quitting would lose.
   var unkeptCaptures: Set<CaptureInfo.ID> {
-    Set(pins.map(\.source).filter { !kept.contains($0.image) }.map(\.capture))
+    Set(pins.map(\.shown).filter { !kept.contains($0.image) }.map(\.capture))
   }
 
   func perform(_ action: PinAction, on id: Pin.ID) {

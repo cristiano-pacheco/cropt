@@ -324,11 +324,13 @@ struct QuittingTests {
 
   // MARK: Scrolling Captures
 
+  private static let wholeDisplay = AreaSelection(
+    display: Display(id: 1, size: CGSize(width: 100, height: 50), scale: 1),
+    rect: CGRect(x: 0, y: 0, width: 100, height: 50))
+
   /// Starts a Scrolling Capture with one image, and runs `body` when it is joined.
   private func scroll(_ body: @escaping () async -> Void) async {
-    cropt.user.selection = AreaSelection(
-      display: Display(id: 1, size: CGSize(width: 100, height: 50), scale: 1),
-      rect: CGRect(x: 0, y: 0, width: 100, height: 50))
+    cropt.user.selection = Self.wholeDisplay
     cropt.scrollingControls.decide = { progress in
       if progress.canChoose { Task { await body() } }
       return nil
@@ -356,9 +358,7 @@ struct QuittingTests {
   func preparingScrolling() async throws {
     var neededTime: Bool?
     let controls = cropt.scrollingControls
-    cropt.user.selection = AreaSelection(
-      display: Display(id: 1, size: CGSize(width: 100, height: 50), scale: 1),
-      rect: CGRect(x: 0, y: 0, width: 100, height: 50))
+    cropt.user.selection = Self.wholeDisplay
     controls.decide = { progress in
       if !progress.canChoose { neededTime = controller.needsTimeToQuit }
       return .finish

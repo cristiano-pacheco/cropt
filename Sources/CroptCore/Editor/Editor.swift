@@ -319,7 +319,8 @@ public final class Editor: Identifiable {
   /// Whether the user tried to export the image and it did not work, and no Thumbnail has it.
   var isLastChanceToExport: Bool { thumbnail == nil && lastExportFailed }
 
-  /// Tells what the window shows from other images, or `nil` when it was never exported.
+  /// Tells what the window shows from other images, or `nil` when nobody
+  /// started to export it.
   var imageID: Export.ID? { images.first { $0.content.looksSame(as: content) }?.id }
 
   private var hasExportedContent: Bool {

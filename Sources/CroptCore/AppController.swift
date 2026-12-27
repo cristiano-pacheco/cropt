@@ -76,7 +76,7 @@ public final class AppController {
   private var isCapturing = false
   /// Whether there is a new image that Quick Access does not have yet, also while the user still
   /// scrolls. Quitting would lose it.
-  private var isPreparing = false
+  private var hasNewImage = false
   /// Whether the user already agreed to quit, so nothing is asked twice.
   private var isQuitting = false
 
@@ -240,7 +240,7 @@ public final class AppController {
   private func captureScrolling() async {
     let session = ScrollingSession(
       screen: screen, controls: scrollingControls, tallestImage: tallestScrollingCapture,
-      whenStarted: { [self] in isPreparing = true })
+      whenStarted: { [self] in hasNewImage = true })
     // Never on a Frozen Screen: the user scrolls what is there now, not what was there before.
     // Closes only after the image is ready, because a tall one takes a moment.
     await capture(
@@ -268,7 +268,7 @@ public final class AppController {
     // The next Capture can start during a slow save.
     isCapturing = false
     // Nothing waits between here and `quickAccess.run`, which takes over.
-    isPreparing = false
+    hasNewImage = false
     if let new { await quickAccess.run(actions, on: new.thumbnail, display: new.display) }
   }
 
@@ -299,7 +299,7 @@ public final class AppController {
       do {
         defer { whenDone() }
         guard let capture = try await take(selection) else { return nil }
-        isPreparing = true  // A Scrolling Capture did this earlier.
+        hasNewImage = true  // A Scrolling Capture did this earlier.
         thumbnail = try await quickAccess.makeThumbnail(of: capture, takenAt: clock.now)
       }
       if settings[.playsSounds] { sounds.playCaptureSound() }
@@ -463,7 +463,7 @@ public final class AppController {
   private var unkeptCaptures: Int {
     editors.unkeptCaptures.union(quickAccess.unkeptCaptures).union(pinBoard.unkeptCaptures)
       .union(files.unkeptCaptures).subtracting(editors.changedCaptures).count
-      + (isPreparing ? 1 : 0)
+      + (hasNewImage ? 1 : 0)
   }
 
   private func quit() async {
