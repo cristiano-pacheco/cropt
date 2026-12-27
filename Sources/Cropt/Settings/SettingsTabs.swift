@@ -9,12 +9,19 @@ func settingsTabs(for controller: AppController) -> [SettingsTab] {
     SettingsTab("Shortcuts", symbol: "keyboard") {
       ShortcutsSettings(shortcuts: controller.shortcuts)
     },
+    SettingsTab("Quick Access", symbol: "rectangle.stack") {
+      QuickAccessSettings(settings: controller.settings)
+    },
     SettingsTab("Screenshots", symbol: "camera.viewfinder") {
       ScreenshotsSettings(settings: controller.settings)
+    },
+    SettingsTab("Annotate", symbol: "pencil.and.outline") {
+      AnnotateSettings(settings: controller.settings)
     },
     SettingsTab("Advanced", symbol: "slider.horizontal.3") {
       AdvancedSettings(controller: controller)
     },
+    SettingsTab("About", symbol: "info.circle") { AboutSettings() },
   ]
 }
 

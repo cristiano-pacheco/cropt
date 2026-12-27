@@ -1,0 +1,38 @@
+# Settings
+
+The choices behind the settings that the code alone does not explain. [exports.md](exports.md) covers those about images and files.
+
+| Setting | At first | Why |
+| --- | --- | --- |
+| Start at login | Off | Cropt never becomes a login item without being asked. |
+| Icon in the menu bar | On | It is how a new user finds Cropt. |
+| Sound after each capture | On | macOS does the same. With a Self-Timer, the sound says when the capture happened. |
+| Corner of the thumbnails | Bottom left | Chosen by the maintainer. |
+| Size of the thumbnails | Medium | |
+| Tool, colour and thickness of the Editor | Select, red, 6 pixels | With Select, the first drag draws nothing by accident. |
+
+## Start at login
+
+macOS keeps this setting, not Cropt, because the user can also change it in System Settings. Cropt reads it again whenever one of its windows gets the keyboard. Once the user turns it off in System Settings, macOS does not let an app turn it on. The switch then shows as off, with a button that opens the right place.
+
+`SMAppService` needs no permission and no entitlement. Tests use `InMemoryLoginItem`. Only a person should try the real switch.
+
+## Hidden menu bar icon
+
+The first time the user hides the icon, a message explains how to open the settings without it. After that, hiding it asks nothing.
+
+Without the icon, opening Cropt shows the settings, whether it was already running or not. A start at login is the exception, because nobody asked for a window then. The General tab has a button to quit, since the menu is gone.
+
+## Sound
+
+There is one sound, `Pop`, which comes with macOS. Cropt plays it once the image is ready and before any question about its name. Cancelled and failed captures are silent. Never add sounds from another app.
+
+## How the Editor starts
+
+The settings decide only how an Editor opens. What the user changes in an open Editor ends with it. Kinds of Annotation with an `ownStyle` start with that style. Those with an `ownSize`, which are text and Counter, start with the chosen colour and their own size.
+
+The Annotate tab offers the tools in `EditorTool.groups`, so a new tool appears there by itself. Crop is left out, because it is needed only now and then and has to be left again before anything else. Another tool like that sets `canStart` to `false`.
+
+## Height of the tabs
+
+A tab is as tall as its content, up to the height of the smallest display connected. From there on it scrolls.

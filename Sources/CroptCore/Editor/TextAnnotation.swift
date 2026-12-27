@@ -10,7 +10,7 @@ struct TextAnnotation: ScaledFromCorners {
   var style: AnnotationStyle
 
   static let sizeLimits: ClosedRange<CGFloat> = 8...512
-  static var ownStyle: AnnotationStyle? { AnnotationStyle(color: .red, thickness: 32) }
+  static var ownSize: CGFloat? { 32 }
   static var controls: StyleControls {
     StyleControls(
       hasColor: true, sizes: StyleControls.Sizes(title: "Size", values: [16, 24, 32, 48, 64, 96]))

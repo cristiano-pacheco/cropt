@@ -29,6 +29,9 @@ public protocol Annotation: Equatable, Sendable {
   /// The style of a new one, for a kind that does not share the style of the shapes. A highlighter
   /// is yellow even when arrows are red. `nil` shares it.
   static var ownStyle: AnnotationStyle? { get }
+  /// The size of a new one, for a kind whose size is not a thickness, such as text. Its colour starts
+  /// as that of the shapes. `nil` shares the thickness, unless there is an `ownStyle`.
+  static var ownSize: CGFloat? { get }
   /// How it looks. The toolbar changes only what `controls` offers.
   var style: AnnotationStyle { get set }
 
@@ -67,6 +70,8 @@ public struct AnnotationHandle: Equatable, Sendable {
 extension Annotation {
   /// Most kinds share one style.
   public static var ownStyle: AnnotationStyle? { nil }
+  /// Most kinds share the thickness too.
+  public static var ownSize: CGFloat? { nil }
   /// Most kinds show all they draw in their frame.
   public var selectionFrame: CGRect? { bounds }
 }
