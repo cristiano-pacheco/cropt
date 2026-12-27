@@ -11,11 +11,11 @@ public struct ScreenWindow: Equatable, Identifiable, Sendable {
   /// main display.
   public let frame: CGRect
   /// How high macOS keeps the window: 0 for ordinary windows, more for those that stay in front.
-  public let layer: Int
+  let layer: Int
   /// From 0, invisible, to 1.
-  public let opacity: Double
+  let opacity: Double
   /// Whether the window is Cropt's own.
-  public let isCropt: Bool
+  let isCropt: Bool
 
   /// Describes a window.
   public init(id: UInt32, frame: CGRect, layer: Int, opacity: Double, isCropt: Bool) {

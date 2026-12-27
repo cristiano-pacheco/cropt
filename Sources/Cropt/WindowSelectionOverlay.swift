@@ -46,6 +46,7 @@ final class WindowSelectionOverlay: WindowSelecting {
     guard !panels.isEmpty else { return finish(nil) }
 
     keepKeyboard()
+    NSCursor.pointingHand.set()
     refreshing = Task { [weak self] in
       while !Task.isCancelled {
         self?.highlightWindowUnderPointer()
