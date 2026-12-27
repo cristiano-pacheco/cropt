@@ -20,12 +20,25 @@ public struct AppMessage: Equatable, Sendable {
 
   static let captureFailed = AppMessage(
     title: "Cropt could not capture the screen",
-    text: "Nothing was copied. Try again.",
+    text: "Nothing was captured. Try again.",
     actionTitle: nil)
 
   static let copyFailed = AppMessage(
     title: "Cropt could not copy the capture",
     text: "The image is not on the clipboard. Try again.",
+    actionTitle: nil)
+
+  static let dragFailed = AppMessage(
+    title: "Cropt could not prepare the image for dragging",
+    text: "Your disk may be full. Copy the image instead, or free some space and try again.",
+    actionTitle: nil)
+
+  static let temporaryFileNotDeleted = AppMessage(
+    title: "Cropt could not delete a temporary image",
+    text: """
+      A copy of a capture is still in Cropt's private folder on this Mac. Cropt tries to delete \
+      it again the next time it opens.
+      """,
     actionTitle: nil)
 }
 
