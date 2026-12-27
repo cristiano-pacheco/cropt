@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the latest release gets security fixes. A fix comes out as a new release, and older versions are not patched. Cropt does not update itself, so watch this repository's releases to hear about one.
+Only the latest release gets security fixes. A fix comes out as a new release, and older versions get no fixes. Cropt does not update itself, so watch this repository's releases to hear about one.
 
 There is no release yet. Until the first one, fixes go to the `main` branch.
 
@@ -32,7 +32,7 @@ Examples of what to report:
 - An exported file contains pixels that were cropped or hidden, or personal data such as a user name or window title.
 - A redaction can be reversed more easily than [docs/redaction.md](docs/redaction.md) says.
 - Cropt connects to the network, or gets access it does not declare.
-- Cropt writes outside the folder the user chose, or leaves temporary images behind after it quits and starts again.
+- Cropt writes outside its private folder and the folder the user chose, or leaves temporary images behind after it quits and starts again.
 - A release does not match the code it claims to come from.
 
 These are known limits, not vulnerabilities:

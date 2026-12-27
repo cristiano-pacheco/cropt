@@ -1,6 +1,6 @@
 # Cropt
 
-Cropt is a screenshot app for macOS. You capture an area, a window or content that scrolls, and a small thumbnail stays in a corner of the screen until you close it. From the thumbnail you copy, save, edit, pin or drag the image into another app.
+Cropt is a screenshot app for macOS. You capture an area, a window or content that scrolls, and a small thumbnail stays in a corner of the screen until you close it or quit Cropt. From the thumbnail you copy, save, edit, pin or drag the image into another app.
 
 It is native, open source and works offline. It takes still images only and does not record video.
 
@@ -35,14 +35,14 @@ Scrolling captures only join content from top to bottom, and you do the scrollin
 - Saving takes one click and never replaces an existing file. The first time, Cropt asks you to confirm the folder, starting at the Desktop.
 - A pin keeps an image above other windows. You can move it, resize it and change its opacity.
 
-Cropt keeps no history. If you close a thumbnail without copying, saving, dragging or pinning the image, the capture is gone.
+Cropt keeps no history. If you close a thumbnail or quit Cropt before you copy, save or drag the image out, the capture is gone. Quitting closes pins too, and a file you copied can no longer be pasted.
 
 ### Edit
 
 - Crop freely or to a fixed ratio.
 - Add arrows, lines, rectangles, ellipses, text, numbered counters, pencil and highlighter strokes, and spotlights that darken everything else.
 - Hide an area by pixelating or blurring it. Read [Hide sensitive data](#hide-sensitive-data) first.
-- Move, change, delete, undo and redo until you close the editor. After that, the annotations cannot be edited.
+- Move, change, delete, undo and redo until you close the editor. After that, you cannot edit the annotations.
 
 ### Export
 
@@ -71,7 +71,7 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 This section applies from the first release on.
 
-Cropt is signed with the author's own certificate and is **not notarized**. Apple has not checked it for malware, and macOS blocks it the first time you open it. Apple [warns](https://support.apple.com/en-us/102445) that software that is not notarized might expose your Mac and personal information to malware. If you do not want to take that risk, read the code and [build it yourself](#build-from-source).
+Releases are signed with the maintainer's own certificate and are **not notarized**. A test release may have no certificate, and its notes then say so. Apple has not checked Cropt for malware, and macOS blocks it the first time you open it. Apple [warns](https://support.apple.com/en-us/102445) that software that is not notarized might expose your Mac and personal information to malware. If you do not want to take that risk, read the code and [build it yourself](#build-from-source).
 
 ### 1. Download
 
@@ -92,7 +92,8 @@ It must print `Cropt-<version>.dmg: OK`. This does not prove where the file came
 Check that this repository's release workflow built the file. You need the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`:
 
 ```sh
-gh attestation verify Cropt-<version>.dmg -R cristiano-pacheco/cropt
+gh attestation verify Cropt-<version>.dmg -R cristiano-pacheco/cropt \
+  --signer-workflow cristiano-pacheco/cropt/.github/workflows/release.yml
 ```
 
 The command fails if GitHub has no matching attestation. Attestations depend on this repository being public. A release published while it is private has none, and cannot be checked this way.
@@ -131,10 +132,10 @@ open dist/Cropt.app
 
 While the repository is private, only people with access can clone it.
 
-Without a signing certificate, the script signs the app ad hoc. The app works, but macOS asks for Screen Recording again after you change the code and rebuild. [Signing](docs/signing.md) shows how to avoid that.
+Without a signing certificate, the script signs the app ad hoc. The app works, but macOS asks for Screen Recording again after you change the code and rebuild. [Signing](docs/signing.md) explains how a certificate of your own should avoid that.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) explains the code, the tests and the rules for changes.
 
-## License
+## Licence
 
 [Apache License 2.0](LICENSE). Created by Cristiano Pacheco. If you redistribute Cropt, keep the credit in [NOTICE](NOTICE).
