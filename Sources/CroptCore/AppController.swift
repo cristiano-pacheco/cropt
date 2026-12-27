@@ -382,7 +382,9 @@ public final class AppController {
     case .save:
       _ = await save(thumbnail)
     case .edit:
-      await edit(id)
+      // The stack is on the display where the user clicked.
+      guard let quickAccessDisplay else { return }
+      await edit(id, on: quickAccessDisplay)
     case .pin:
       // The stack is on the display where the user clicked.
       guard let quickAccessDisplay else { return }
@@ -582,8 +584,10 @@ public final class AppController {
 
   /// Opens the Editor after a Capture, with or without a Thumbnail to return to.
   private func openEditor(for thumbnail: Thumbnail, on display: Display) async {
-    if thumbnails.contains(where: { $0.id == thumbnail.id }) { return await edit(thumbnail.id) }
-    let isOpen = await editors.open(thumbnail.export, from: nil)
+    if thumbnails.contains(where: { $0.id == thumbnail.id }) {
+      return await edit(thumbnail.id, on: display)
+    }
+    let isOpen = await editors.open(thumbnail.export, from: nil, on: display)
     beingEdited.remove(thumbnail.id)
     if !isOpen { add(thumbnail, on: display) }
   }
@@ -638,14 +642,15 @@ public final class AppController {
     editors.fileWasDropped(from: editor)
   }
 
-  private func edit(_ id: Thumbnail.ID) async {
+  /// Opens the Editor of a Thumbnail on `display`, wherever Quick Access is by then.
+  private func edit(_ id: Thumbnail.ID, on display: Display) async {
     // At once, so a second click cannot open a second Editor.
     beingEdited.insert(id)
     showThumbnails()
     if let save = runningSaves[id] { _ = await save.value }
     // The user may have closed the Thumbnail during that save.
     if let thumbnail = thumbnails.first(where: { $0.id == id }),
-      await editors.open(thumbnail.export, from: id)
+      await editors.open(thumbnail.export, from: id, on: display)
     {
       return
     }
