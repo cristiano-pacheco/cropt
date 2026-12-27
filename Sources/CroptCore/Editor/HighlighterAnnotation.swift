@@ -17,7 +17,7 @@ struct HighlighterAnnotation: Freehand {
   static var ownStyle: AnnotationStyle? { AnnotationStyle(color: .yellow, thickness: 28) }
 
   /// How much of the colour light places get. With more, dark grey text would be hard to read.
-  private static let strengthOnLight = 0.35
+  private static let strengthOnLight = 0.33
   /// The same for dark places. With more, light grey text would be.
   private static let strengthOnDark = 0.2
 

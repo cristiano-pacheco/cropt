@@ -56,6 +56,8 @@ The app implements the protocol with real macOS calls, and the tests implement i
 
 It is kept across restarts by itself. A new tab is a new file and one line in `SettingsTabs.swift`.
 
+When something already on screen must follow the setting, do that in `AppController.applySettings`. [docs/settings.md](docs/settings.md) explains the defaults and the settings that need more than a control.
+
 ### Change how images leave
 
 [docs/exports.md](docs/exports.md) explains the After-Capture Actions, the Export options and their order, and how long temporary files exist. For a new option, add a setting as above, a property of `ExportOptions` that reads it, and a step in `applying(_:pixelsPerPoint:)`.
@@ -85,7 +87,7 @@ An Annotation is a value the Editor keeps in order, from bottom to top. Undo kee
    ```
 
    `drawing` is for kinds that one drag draws from corner to corner or end to end, and `freehand` for kinds that follow the pointer. Another kind gives its own `EditorDrag`.
-5. Add the tool to its group in `EditorToolGroups.swift`. Its button, tooltip and key come from there.
+5. Add the tool to its group in `EditorToolGroups.swift`. Its button, tooltip and key come from there. The Annotate tab then offers it as the tool an Editor opens with, unless it sets `canStart` to `false`.
 
 Selecting, moving, resizing, changing the style, deleting and undo then work by themselves. When one drag draws it and it changes only its own place, add the tool's key to its group in `EditorSelectionTests` to prove it. Otherwise, as for a Spotlight, test the same things in a file of its own. Test the drawing through the Export, as `EditorShapeTests` does.
 
