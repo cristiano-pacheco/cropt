@@ -273,8 +273,10 @@ public final class Editor: Identifiable {
 
   /// Whether there is a change to undo.
   public var canUndo: Bool { isTyping || !history.earlier.isEmpty }
-  /// Whether there is a change to redo.
-  public var canRedo: Bool { !history.later.isEmpty }
+  /// Whether there is a change to redo. New text takes its place, as any other change does.
+  public var canRedo: Bool {
+    !history.later.isEmpty && (typing.map { $0.before == content } ?? true)
+  }
 
   /// Takes the last change back. During a drag or while typing, takes back only that.
   public func undo() {
@@ -288,6 +290,7 @@ public final class Editor: Identifiable {
 
   /// Makes the last undone change again.
   public func redo() {
+    guard canRedo else { return }
     endAction()
     if let next = history.redo(from: content) { content = next }
   }

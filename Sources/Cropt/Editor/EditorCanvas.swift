@@ -53,6 +53,8 @@ final class EditorCanvas: NSView {
   private let overlay = EditorOverlay()
   /// Takes the keys while the user writes on the image.
   private var textView: EditorTextView?
+  /// The style of the text being written, to notice when the toolbar changes it.
+  private var typingStyle = AnnotationStyle()
   /// Whether the zoom follows the size of the window, to keep the whole image visible.
   private var isFitted = true
 
@@ -219,7 +221,21 @@ final class EditorCanvas: NSView {
     if let textView, textView.fieldID != field?.id { remove(textView) }
     guard let field else { return }
     let view = textView ?? addTextView(for: field)
+    followTypingStyle(in: view)
     view.show(field, at: viewPoint(of: field.box.origin), scale: pointsPerPixel)
+  }
+
+  /// Puts a change of colour or size among the letters to undo, in the order they were made.
+  private func followTypingStyle(in view: EditorTextView) {
+    let old = typingStyle
+    guard editor.style != old else { return }
+    typingStyle = editor.style
+    view.breakUndoCoalescing()
+    // Undoing comes back here, and that is what makes it possible to redo.
+    view.undoManager?.registerUndo(withTarget: self) { canvas in
+      canvas.editor.restyle { $0 = old }
+      canvas.showTextView()
+    }
   }
 
   private func addTextView(for field: TypingField) -> EditorTextView {
@@ -230,8 +246,8 @@ final class EditorCanvas: NSView {
         escaped: { [weak self] in
           self?.editor.stepBack()
           self?.showTextView()  // At once, so the next key already chooses a tool.
-        },
-        ended: { [weak self] in self?.editor.finishTyping() }))
+        }))
+    typingStyle = editor.style
     textView = view
     addSubview(view, positioned: .below, relativeTo: overlay)
     unsafe window?.makeFirstResponder(view)
@@ -248,19 +264,25 @@ final class EditorCanvas: NSView {
 
   private func textChanged(to text: String) {
     editor.write(text)
-    viewState.canRedoTyping = textView?.undoManager?.canRedo == true
+    updateRedo()
     // At once, so the letters are never behind the insertion point.
     editorChanged()
   }
 
-  /// While the user types, takes back the last letters, and then the typing as a whole.
+  /// While the user types, takes back the last letters or their style, and then the typing as a whole.
   func undo() {
     if let typing = textView?.undoManager, typing.canUndo { typing.undo() } else { editor.undo() }
+    updateRedo()
   }
 
   /// Makes the last undone change again.
   func redo() {
     if let typing = textView?.undoManager, typing.canRedo { typing.redo() } else { editor.redo() }
+    updateRedo()
+  }
+
+  private func updateRedo() {
+    viewState.canRedoTyping = textView?.undoManager?.canRedo == true
   }
 
   // MARK: Pointer
