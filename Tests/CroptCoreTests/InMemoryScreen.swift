@@ -12,6 +12,8 @@ final class InMemoryScreen: ScreenCapturing {
   var scrolling: [CGImage] = []
   /// Ends the scrolling with an error after the last image, as when a display is unplugged.
   var scrollingFailure: ScreenCaptureError?
+  /// What each open window looks like.
+  var windows: [ScreenWindow.ID: InMemoryWindow] = [:]
   private let images: [Display.ID: CGImage]
 
   init(images: [Display.ID: CGImage] = [:]) {
@@ -28,6 +30,14 @@ final class InMemoryScreen: ScreenCapturing {
     return image
   }
 
+  func image(
+    of window: ScreenWindow, includesShadow: Bool
+  ) async throws(ScreenCaptureError) -> CGImage {
+    if let failure { throw failure }
+    guard let window = windows[window.id] else { throw .windowGone }
+    return includesShadow ? window.withShadow : window.withoutShadow
+  }
+
   func frames(of area: AreaSelection) -> AsyncThrowingStream<CGImage, any Error> {
     AsyncThrowingStream { continuation in
       for image in scrolling { continuation.yield(image) }
@@ -35,4 +45,10 @@ final class InMemoryScreen: ScreenCapturing {
       if let scrollingFailure { continuation.finish(throwing: scrollingFailure) }
     }
   }
+}
+
+/// Stands in for a window: macOS draws it with or without its shadow.
+struct InMemoryWindow {
+  let withShadow: CGImage
+  let withoutShadow: CGImage
 }
