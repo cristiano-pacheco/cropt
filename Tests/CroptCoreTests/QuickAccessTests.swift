@@ -1,0 +1,117 @@
+import CoreGraphics
+import CroptCore
+import Foundation
+import Testing
+
+@MainActor
+@Suite("Quick Access")
+struct QuickAccessTests {
+  private let cropt: InMemoryCropt
+
+  init() throws {
+    cropt = InMemoryCropt(
+      screen: InMemoryScreen(images: [
+        1: try KnownImage.make(width: 100, height: 50),
+        2: try KnownImage.make(width: 200, height: 100),
+      ]))
+  }
+
+  // MARK: Stacking
+
+  @Test("Captures in a row stack up, with the newest last")
+  func stack() async throws {
+    await cropt.capture(CGRect(x: 0, y: 0, width: 10, height: 20))
+    await cropt.capture(CGRect(x: 0, y: 0, width: 30, height: 40))
+    await cropt.capture(CGRect(x: 0, y: 0, width: 50, height: 10))
+
+    #expect(cropt.quickAccess.thumbnails.map(\.preview.width) == [10, 30, 50])
+    #expect(Set(cropt.quickAccess.thumbnails.map(\.id)).count == 3)
+  }
+
+  @Test("The stack is on the display of the newest capture")
+  func followsTheCapture() async {
+    await cropt.capture()
+    #expect(cropt.quickAccess.display?.id == 1)
+
+    let retina = Display(id: 2, size: CGSize(width: 100, height: 50), scale: 2)
+    cropt.user.selection = AreaSelection(
+      display: retina, rect: CGRect(x: 0, y: 0, width: 10, height: 10))
+    await cropt.controller.perform(.captureArea)
+
+    #expect(cropt.quickAccess.display == retina)
+    #expect(cropt.quickAccess.thumbnails.count == 2)
+  }
+
+  // MARK: Copying
+
+  @Test("A capture reaches the clipboard only when the user copies it")
+  func copyIsAnAction() async throws {
+    await cropt.capture()
+    #expect(cropt.clipboard.png == nil)
+
+    _ = try await cropt.copyNewestThumbnail()
+
+    #expect(cropt.quickAccess.thumbnails.count == 1, "Copying keeps the Thumbnail")
+  }
+
+  @Test("Copying gives the capture of that Thumbnail, not of another one")
+  func copyOlder() async throws {
+    await cropt.capture(CGRect(x: 0, y: 0, width: 10, height: 20))
+    await cropt.capture(CGRect(x: 0, y: 0, width: 30, height: 40))
+
+    let oldest = try #require(cropt.quickAccess.thumbnails.first)
+    await cropt.controller.perform(.copy, on: oldest.id)
+
+    let image = try KnownImage.decode(png: try #require(cropt.clipboard.png))
+    #expect(image.width == 10)
+    #expect(image.height == 20)
+  }
+
+  @Test("The user is told when the clipboard refuses the image, and keeps the Thumbnail")
+  func failedCopy() async throws {
+    cropt.clipboard.refusesWrites = true
+    await cropt.capture()
+
+    let thumbnail = try #require(cropt.quickAccess.thumbnails.first)
+    await cropt.controller.perform(.copy, on: thumbnail.id)
+
+    #expect(cropt.user.messages.map(\.title) == ["Cropt could not copy the capture"])
+    #expect(cropt.quickAccess.thumbnails.count == 1)
+  }
+
+  // MARK: Closing
+
+  @Test("Closing discards that Capture and keeps the others")
+  func close() async throws {
+    await cropt.capture(CGRect(x: 0, y: 0, width: 10, height: 20))
+    await cropt.capture(CGRect(x: 0, y: 0, width: 30, height: 40))
+    let oldest = try #require(cropt.quickAccess.thumbnails.first)
+
+    await cropt.controller.perform(.close, on: oldest.id)
+
+    #expect(cropt.quickAccess.thumbnails.map(\.preview.width) == [30])
+    await cropt.controller.perform(.copy, on: oldest.id)
+    #expect(cropt.clipboard.png == nil, "A closed Capture cannot be copied any more")
+  }
+
+  @Test("Closing the newest Thumbnail leaves the stack on its display")
+  func closeKeepsTheDisplay() async throws {
+    let retina = Display(id: 2, size: CGSize(width: 100, height: 50), scale: 2)
+    await cropt.capture()
+    cropt.user.selection = AreaSelection(
+      display: retina, rect: CGRect(x: 0, y: 0, width: 10, height: 10))
+    await cropt.controller.perform(.captureArea)
+
+    let newest = try #require(cropt.quickAccess.thumbnails.last)
+    await cropt.controller.perform(.close, on: newest.id)
+
+    #expect(cropt.quickAccess.display == retina)
+    #expect(cropt.quickAccess.thumbnails.count == 1)
+  }
+
+  @Test("Each Thumbnail offers Copy and Close")
+  func buttons() {
+    #expect(cropt.controller.thumbnailButtons.map(\.title) == ["Copy", "Close"])
+    #expect(cropt.controller.thumbnailButtons.map(\.action) == [.copy, .close])
+  }
+}

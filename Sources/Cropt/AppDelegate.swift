@@ -5,6 +5,7 @@ import CroptCore
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
   private let application: NSApplication
+  private let quickAccess = QuickAccessStack()
   private let controller: AppController
   private var menuBarIcon: MenuBarIcon?
   private var globalShortcuts: GlobalShortcuts?
@@ -16,16 +17,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       screen: DisplayScreen(),
       areaSelector: AreaSelectionOverlay(),
       clipboard: Clipboard(.general),
+      quickAccess: quickAccess,
+      temporaryFiles: TemporaryFolder(),
       messages: MessageWindow(application: application))
   }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     // Cropt is always light with dark text, whatever the system theme.
     application.appearance = NSAppearance(named: .aqua)
+    quickAccess.handlers = ThumbnailHandlers(
+      buttons: controller.thumbnailButtons,
+      perform: { [weak self] action, id in
+        Task { await self?.controller.perform(action, on: id) }
+      },
+      fileForDragging: { [weak self] in self?.controller.fileForDragging($0) })
     menuBarIcon = MenuBarIcon(items: controller.menuItems) { [weak self] in self?.perform($0) }
     globalShortcuts = GlobalShortcuts(controller.globalShortcuts) { [weak self] in
       self?.perform($0)
     }
+    Task { await controller.start() }
+  }
+
+  func applicationWillTerminate(_ notification: Notification) {
+    controller.stop()
   }
 
   private func perform(_ command: AppCommand) {
