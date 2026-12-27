@@ -30,10 +30,10 @@ public struct Thumbnail: Identifiable, Sendable {
   public var buttons: [ThumbnailButton] {
     [
       ThumbnailButton(title: "Copy", symbol: "doc.on.doc", action: .copy),
+      ThumbnailButton(title: "Edit", symbol: "pencil", action: .edit),
       isSaved
         ? ThumbnailButton(title: "Saved", symbol: "checkmark.circle.fill", action: .save)
         : ThumbnailButton(title: "Save", symbol: "square.and.arrow.down", action: .save),
-      ThumbnailButton(title: "Edit", symbol: "pencil", action: .edit),
       ThumbnailButton(title: "Pin", symbol: "pin", action: .pin),
       ThumbnailButton(title: "Close", symbol: "xmark", action: .close),
     ]
