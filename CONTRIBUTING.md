@@ -70,6 +70,7 @@ An Annotation is a value the Editor keeps in order, from bottom to top. Undo kee
    | --- | --- | --- |
    | `BoxShaped` | What fills a box, such as a rectangle | `controls`, `contains`, `draw` |
    | `LineShaped` | What goes from one point to another, such as an arrow | `bounds`, `contains`, `draw` |
+   | `ScaledFromCorners` | What keeps its proportions and has one size, such as text | `box`, `origin`, `controls`, `bounds`, `contains`, `draw` |
    | `Annotation` | Anything else | Everything, including moving and resizing |
 
 2. In `draw(on:)`, draw in `canvas.context`. The window and the Export both use it. `canvas.pixelsBeneath(in:)` gives what is under it, and `canvas.annotations` gives all the others.

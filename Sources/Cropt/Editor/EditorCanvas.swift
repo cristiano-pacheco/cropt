@@ -224,7 +224,10 @@ final class EditorCanvas: NSView {
       field,
       handlers: EditorTextView.Handlers(
         textChanged: { [weak self] in self?.textChanged(to: $0) },
-        escaped: { [weak self] in self?.editor.stepBack() },
+        escaped: { [weak self] in
+          self?.editor.stepBack()
+          self?.showTextView()  // At once, so the next key already chooses a tool.
+        },
         ended: { [weak self] in self?.editor.finishTyping() }))
     textView = view
     addSubview(view, positioned: .below, relativeTo: overlay)
@@ -397,7 +400,9 @@ final class EditorCanvas: NSView {
     if editor.tool == .crop {
       drawCrop()
     } else if let annotation = editor.selectedAnnotation {
-      if let frame = annotation.selectionFrame { drawFrame(viewRect(of: frame)) }
+      if let frame = annotation.selectionFrame {
+        drawFrame(viewRect(of: frame).insetBy(dx: -3, dy: -3))  // Beside it, not over it.
+      }
       // While typing, the pointer places the insertion point.
       guard !editor.isTyping else { return }
       for handle in annotation.handles { drawHandle(at: handle.position) }
