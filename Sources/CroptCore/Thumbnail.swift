@@ -12,6 +12,8 @@ public struct Thumbnail: Identifiable, Sendable {
   public let id: ID
   /// A small copy of the Capture, only for showing on screen.
   public let preview: CGImage
+  /// How large the Capture was on screen, in points.
+  public let sizeOnScreen: CGSize
   /// The whole Capture at full resolution. This is what leaves the app.
   let png: Data
 }

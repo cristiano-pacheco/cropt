@@ -4,7 +4,7 @@ import CoreGraphics
 /// the left.
 public struct QuickAccessLayout: Equatable, Sendable {
   /// The size of every Thumbnail, in points.
-  public let thumbnailSize = CGSize(width: 220, height: 172)
+  let thumbnailSize = CGSize(width: 220, height: 172)
   /// The space between the Thumbnails and the edges of the area.
   private let margin: CGFloat = 16
   /// The space between two Thumbnails.

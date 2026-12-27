@@ -117,6 +117,7 @@ On 2026-12-27, a throwaway app compiled from Cropt's own window and disk code ra
 - One full-display capture on each display gave three stacked Thumbnails, all on the display of the newest capture. Each appeared 43 to 93 ms after its image was ready.
 - The app in front stayed in front, and no Cropt window took the keyboard.
 - Simulated clicks on **Copy** and **Close** worked on the first click. **Copy** gave all 1920x1080 pixels.
+- A second click on **Close**, right after the next Thumbnail moved under the pointer, closed nothing.
 - The file for dragging held all 1920x1080 pixels, in a folder only the user can open. **Close** deleted it.
 - A file left by `kill -9` was still there when the app opened again, and gone once it had started.
 

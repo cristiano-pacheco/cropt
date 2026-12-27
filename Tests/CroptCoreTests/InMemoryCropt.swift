@@ -23,10 +23,12 @@ struct InMemoryCropt {
       messages: user)
   }
 
-  /// Lets the user capture `rect` of display 1, which has 100x50 points at scale 1.
-  func capture(_ rect: CGRect = CGRect(x: 0, y: 0, width: 10, height: 10)) async {
-    user.selection = AreaSelection(
-      display: Display(id: 1, size: CGSize(width: 100, height: 50), scale: 1), rect: rect)
+  /// Lets the user capture `rect` of `display`.
+  func capture(
+    _ rect: CGRect = CGRect(x: 0, y: 0, width: 10, height: 10),
+    on display: Display = Display(id: 1, size: CGSize(width: 100, height: 50), scale: 1)
+  ) async {
+    user.selection = AreaSelection(display: display, rect: rect)
     await controller.perform(.captureArea)
   }
 
