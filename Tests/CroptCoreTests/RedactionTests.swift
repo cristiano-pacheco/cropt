@@ -156,6 +156,27 @@ struct RedactionTests {
     #expect(try await tileWidth(in: KnownImage.rows(of: copy(made)), of: box) == least)
   }
 
+  @Test("The starting style and tool from Settings make it no weaker", arguments: [0.01, 24])
+  func startingStyle(thickness: CGFloat) async throws {
+    let usual = try await open(secret())
+    hide(box, in: usual.editor, by: .pixelate)
+    let least = try await tileWidth(in: KnownImage.rows(of: copy(usual)), of: box)
+
+    let store = InMemorySettings()
+    let settings = InMemoryCropt(settings: store).controller.settings
+    settings.editorStartingTool = try #require(EditorTool.all.first { $0.key == "b" })
+    settings[.editorThickness] = thickness
+    settings[.editorColor] = .black
+    let made = try await open(secret(), settings: store)
+    #expect(made.editor.tool.key == "b")
+    // The first drag, without touching the toolbar.
+    made.editor.drag(from: box.origin, to: CGPoint(x: box.maxX, y: box.maxY))
+
+    let rows = try await KnownImage.rows(of: copy(made))
+    try expectHidden(box, in: rows)
+    #expect(tileWidth(in: rows, of: box) == least)
+  }
+
   @Test("The tool recommends a filled rectangle for passwords")
   func advice() async throws {
     let made = try await open(secret())

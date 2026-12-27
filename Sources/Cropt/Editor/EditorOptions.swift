@@ -10,7 +10,7 @@ struct StyleOptions: View {
     let controls = editor.styleControls
     HStack(spacing: 6) {
       if controls.hasColor {
-        colors
+        PaletteButtons(chosen: editor.style.color) { color in editor.restyle { $0.color = color } }
         ToolbarSeparator()
       }
       if let sizes = controls.sizes {
@@ -38,29 +38,6 @@ struct StyleOptions: View {
       }
       if editor.selectedAnnotation != nil {
         IconButton("Delete (⌫)", symbol: "trash") { editor.deleteSelection() }
-      }
-    }
-  }
-
-  private var colors: some View {
-    HStack(spacing: 2) {
-      ForEach(AnnotationColor.palette, id: \.color) { name, color in
-        let isChosen = editor.style.color == color
-        Button {
-          editor.restyle { $0.color = color }
-        } label: {
-          Circle()
-            .fill(Color(cgColor: color.cgColor))
-            .stroke(Color(white: 0.6), lineWidth: 1)
-            .frame(width: 16, height: 16)
-            .padding(3)
-            .overlay { if isChosen { Circle().stroke(.black, lineWidth: 2) } }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help(name)
-        .accessibilityLabel(name)
-        .accessibilityAddTraits(isChosen ? .isSelected : [])
       }
     }
   }
