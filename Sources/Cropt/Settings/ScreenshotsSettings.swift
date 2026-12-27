@@ -13,8 +13,8 @@ struct ScreenshotsSettings: View {
         Toggle("Freeze the screen", isOn: settings.binding(.freezesScreen))
         SettingsNote(
           "Freezing keeps menus and animations as they were when you started. It works for area "
-            + "captures without the Self-Timer. Scrolling captures use only the crosshair and the magnifier, and window "
-            + "captures use none of these.")
+            + "captures without the Self-Timer. Scrolling captures use only the crosshair and the "
+            + "magnifier, and window captures use none of these.")
       }
       Section("File") {
         Picker("Format", selection: settings.binding(.imageFormat)) {
