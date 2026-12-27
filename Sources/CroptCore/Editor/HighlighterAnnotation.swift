@@ -2,9 +2,9 @@ import CoreGraphics
 
 /// A broad line drawn by hand that tints what is beneath it and keeps text legible.
 ///
-/// It draws twice. The first time only darkens light places, so white paper gets the colour and dark
-/// text stays dark. The second time only lightens dark places, so a dark window gets the colour too
-/// and light text stays light. Neither can swap what is lighter and what is darker.
+/// It draws twice. The first time darkens light places a little, so white paper gets the colour and
+/// dark text stays dark. The second time only lightens what is darker than a faint tint, so a dark
+/// window gets the colour too and light text stays light.
 struct HighlighterAnnotation: Freehand {
   let id = AnnotationID()
   var points: [CGPoint]
@@ -16,11 +16,10 @@ struct HighlighterAnnotation: Freehand {
   }
   static var ownStyle: AnnotationStyle? { AnnotationStyle(color: .yellow, thickness: 28) }
 
-  /// How much of the colour light places get. With more, black text under black or red would be hard
-  /// to read.
-  private static let strengthOnLight = 0.5
-  /// The same for dark places. With more, white text under yellow would be.
-  private static let strengthOnDark = 0.25
+  /// How much of the colour light places get. With more, dark grey text would be hard to read.
+  private static let strengthOnLight = 0.35
+  /// The same for dark places. With more, light grey text would be.
+  private static let strengthOnDark = 0.2
 
   func draw(on canvas: AnnotationCanvas) {
     let context = canvas.context
@@ -37,7 +36,7 @@ struct HighlighterAnnotation: Freehand {
       context.endTransparencyLayer()
     }
     tint(.multiply) { 1 - Self.strengthOnLight * (1 - $0) }
-    tint(.screen) { Self.strengthOnDark * $0 }
+    tint(.lighten) { Self.strengthOnDark * $0 }
   }
 }
 

@@ -3,7 +3,8 @@ import CroptCore
 import Foundation
 import Testing
 
-/// Every kind that one drag draws has to pass these tests. Add the key of its tool to its group.
+/// Every kind that one drag draws has to pass these tests, unless it changes more than its own place,
+/// as a Spotlight does. Add the key of its tool to its group.
 @MainActor
 @Suite("Changing Annotations")
 struct EditorSelectionTests {
@@ -33,10 +34,7 @@ struct EditorSelectionTests {
   }
 
   private func open() async throws -> Editor {
-    let size = CGSize(width: 120, height: 80)
-    await cropt.capture(
-      CGRect(origin: .zero, size: size), on: Display(id: 1, size: size, scale: 1))
-    return try await cropt.editNewestThumbnail()
+    try await cropt.edit(width: 120, height: 80)
   }
 
   /// An Editor with one filled Annotation, not selected, and the select tool.
@@ -56,8 +54,7 @@ struct EditorSelectionTests {
   }
 
   private func export(_ editor: Editor) async throws -> [[KnownImage.Pixel]] {
-    await cropt.controller.perform(.copy, in: editor)
-    return try KnownImage.rows(of: KnownImage.decode(try #require(cropt.clipboard.png)))
+    try await cropt.exportedRows(of: editor)
   }
 
   /// The smallest rectangle around the pixels that the Annotations changed.
