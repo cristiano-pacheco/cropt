@@ -62,7 +62,8 @@ struct CropGeometry {
       guard handle != 0 else {
         length = 0
         direction = 0
-        room = 2 * min(anchor, imageLength - anchor)
+        // Where the image ends on one side, `placed` lets the crop grow to the other.
+        room = imageLength
         return
       }
       length = abs(pointer - anchor)

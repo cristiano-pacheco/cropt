@@ -58,6 +58,8 @@ public final class AppController {
   private let pinBoard: PinBoard
   private let tallestScrollingCapture: Int
   private var isCapturing = false
+  /// Whether the user already agreed to quit, so nothing is asked twice.
+  private var isQuitting = false
 
   /// The Thumbnails on screen, oldest first.
   private var thumbnails: [Thumbnail] = []
@@ -74,12 +76,6 @@ public final class AppController {
   private static let captureAreaShortcut = Shortcut(key: "4", modifiers: [.option, .shift])
   private static let captureWindowShortcut = Shortcut(key: "5", modifiers: [.option, .shift])
   private static let captureScrollingShortcut = Shortcut(key: "6", modifiers: [.option, .shift])
-
-  /// The largest preview, in pixels: sharp on a Retina display, which has 2 pixels per point.
-  private static let previewLimit: CGSize = {
-    let size = QuickAccessLayout().thumbnailSize
-    return CGSize(width: size.width * 2, height: size.height * 2)
-  }()
 
   /// Creates a controller that reaches macOS only through these parameters.
   ///
@@ -327,14 +323,26 @@ public final class AppController {
     await deleteTemporaryFiles { try draggedFiles.remove(for: .thumbnail(id)) }
   }
 
-  /// Quits after the running saves, so no file is cut short. When one fails, the user was told and
-  /// Cropt stays open, because its Capture is only in its Thumbnail.
   private func quit() async {
+    if await mayQuit() { application.quit() }
+  }
+
+  /// Whether Cropt has to wait for `mayQuit` before it ends. When not, it can end at once.
+  public var needsTimeToQuit: Bool {
+    !isQuitting && (!runningSaves.isEmpty || editors.needsTimeToQuit)
+  }
+
+  /// Waits for the running saves, so no file is cut short, and asks about changes in the Editors
+  /// that never left Cropt. Returns whether Cropt may end now.
+  ///
+  /// When a save fails, the user was told and Cropt stays open, because its image is nowhere else.
+  public func mayQuit() async -> Bool {
     for save in runningSaves.values {
-      guard await save.value else { return }
+      guard await save.value else { return false }
     }
-    guard await editors.mayQuit() else { return }
-    application.quit()
+    guard await editors.mayQuit() else { return false }
+    isQuitting = true
+    return true
   }
 
   /// Writes the whole image to a temporary file that the user can drag into another app.
@@ -371,7 +379,7 @@ public final class AppController {
   }
 
   private func addThumbnail(of capture: Capture, on display: Display) async throws {
-    async let preview = capture.preview(fitting: Self.previewLimit)
+    async let preview = capture.preview(fitting: Thumbnail.previewLimit)
     guard let export = await Export(of: capture.image, takenAt: clock.now),
       let preview = await preview
     else {
@@ -412,7 +420,7 @@ public final class AppController {
       await editors.save(from: editor)
     case .close:
       guard await editors.close(editor) else { return }
-      await bringThumbnailBack(from: editor)
+      bringThumbnailBack(from: editor)
       await deleteTemporaryFiles { try draggedFiles.remove(for: .editor(editor.id)) }
     }
   }
@@ -454,24 +462,16 @@ public final class AppController {
 
   /// Shows the Thumbnail again after its Editor closed. When something was exported, it holds that
   /// image, so the unedited one cannot be shared by mistake.
-  private func bringThumbnailBack(from editor: Editor) async {
+  private func bringThumbnailBack(from editor: Editor) {
     guard let id = editor.thumbnail else { return }
-    if let export = editor.lastExport?.export {
-      let image = await export.imageInBackground()
-      let preview = await image.map(Capture.init(image:))?.preview(fitting: Self.previewLimit)
-      if let image, let preview, let index = thumbnails.firstIndex(where: { $0.id == id }) {
-        let pointsPerPixel =
-          thumbnails[index].sizeOnScreen.width / editor.renderer.imageBounds.width
-        thumbnails[index].sizeOnScreen = CGSize(
-          width: CGFloat(image.width) * pointsPerPixel,
-          height: CGFloat(image.height) * pointsPerPixel)
-        thumbnails[index].preview = preview
-        thumbnails[index].export = export
-        thumbnails[index].isSaved = editor.isLastExportSaved
-      } else {
-        // Without the exported image, only the unedited one is left to show.
-        thumbnails.removeAll { $0.id == id }
-      }
+    if let last = editor.lastExport, let index = thumbnails.firstIndex(where: { $0.id == id }) {
+      let pointsPerPixel =
+        thumbnails[index].sizeOnScreen.width / editor.renderer.imageBounds.width
+      thumbnails[index].sizeOnScreen = CGSize(
+        width: last.size.width * pointsPerPixel, height: last.size.height * pointsPerPixel)
+      thumbnails[index].preview = last.preview
+      thumbnails[index].export = last.export
+      thumbnails[index].isSaved = editor.isLastExportSaved
     }
     beingEdited.remove(id)
     showThumbnails()

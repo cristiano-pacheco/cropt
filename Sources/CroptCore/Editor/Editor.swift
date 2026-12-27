@@ -33,6 +33,7 @@ public final class Editor: Identifiable {
   private let original: EditorContent
   private var exported: [EditorContent] = []
   private var saved: EditorContent?
+  private var nextExportNumber = 1
   private var history = EditHistory()
   /// The drag in progress, with the content before it.
   private var running: (drag: any EditorDrag, before: EditorContent)?
@@ -172,35 +173,20 @@ public final class Editor: Identifiable {
   func didExport(_ export: EditorExport, asFile isSaved: Bool = false) {
     exported.append(export.content)
     if isSaved { saved = export.content }
-    lastExport = export
+    // A slow save can end after a newer version was copied.
+    if export.number > (lastExport?.number ?? 0) { lastExport = export }
+  }
+
+  /// What the Editor shows now, ready to be exported even if the user goes on editing.
+  func makeSnapshot() -> EditorSnapshot {
+    defer { nextExportNumber += 1 }
+    return EditorSnapshot(
+      content: content, renderer: renderer, takenAt: takenAt, number: nextExportNumber)
   }
 
   /// Whether the newest Export is also the one saved last.
   var isLastExportSaved: Bool {
     guard let saved, let lastExport else { return false }
     return saved.looksSame(as: lastExport.content)
-  }
-}
-
-/// An Export, with the content it was made from.
-struct EditorExport: Sendable {
-  let content: EditorContent
-  let export: Export
-
-  /// Draws and encodes `content`. Returns `nil` when macOS cannot do it.
-  init?(of content: EditorContent, with renderer: EditorRenderer, takenAt: Date) {
-    guard let image = renderer.flatImage(of: content),
-      let export = Export(encoding: image, takenAt: takenAt)
-    else { return nil }
-    self.content = content
-    self.export = export
-  }
-
-  /// The same, away from the main thread because large images take a while.
-  @concurrent
-  static func make(
-    of content: EditorContent, with renderer: EditorRenderer, takenAt: Date
-  ) async -> EditorExport? {
-    EditorExport(of: content, with: renderer, takenAt: takenAt)
   }
 }

@@ -246,6 +246,97 @@ struct EditorOpeningTests {
     #expect(cropt.user.messages.last?.actionTitle == "Discard Changes")
   }
 
+  @Test("Closing right after a copy waits for it, and does not ask about what it copied")
+  func closeWhileCopying() async throws {
+    await cropt.capture(CGRect(x: 0, y: 0, width: 40, height: 40))
+    let editor = try await cropt.editNewestThumbnail()
+    editor.chooseCropRatio(.wide)
+
+    let copying = Task { await cropt.controller.perform(.copy, in: editor) }
+    await Task.yield()
+    await cropt.controller.perform(.close, in: editor)
+    await copying.value
+
+    #expect(cropt.user.messages.isEmpty)
+    #expect(cropt.editorWindows.open.isEmpty)
+    let thumbnail = try #require(cropt.quickAccess.thumbnails.first)
+    #expect(thumbnail.preview.height < 40, "It holds what was copied")
+  }
+
+  @Test("After two quick copies, the clipboard has the second one")
+  func copiesInOrder() async throws {
+    await cropt.capture(CGRect(x: 0, y: 0, width: 100, height: 50))
+    let editor = try await cropt.editNewestThumbnail()
+    for _ in 0..<20 {
+      let first = Task { await cropt.controller.perform(.copy, in: editor) }
+      await Task.yield()
+      editor.choose(.crop)
+      #expect(editor.press(at: CGPoint(x: 10, y: 10), tolerance: 1))
+      editor.drag(to: CGPoint(x: 13, y: 13))
+      editor.release()
+      let second = Task { await cropt.controller.perform(.copy, in: editor) }
+      await first.value
+      await second.value
+
+      #expect(try KnownImage.decode(try #require(cropt.clipboard.png)).width == 3)
+      editor.undo()
+    }
+  }
+
+  @Test("The Thumbnail gets the version exported last, even when an earlier save ends later")
+  func slowSave() async throws {
+    await cropt.capture(CGRect(x: 0, y: 0, width: 40, height: 40))
+    let editor = try await cropt.editNewestThumbnail()
+    folders.whileWriting = {
+      editor.chooseCropRatio(.wide)
+      await cropt.controller.perform(.copy, in: editor)
+    }
+
+    await cropt.controller.perform(.save, in: editor)
+    await cropt.controller.perform(.close, in: editor)
+
+    let thumbnail = try #require(cropt.quickAccess.thumbnails.first)
+    #expect(thumbnail.preview.height < 40)
+    #expect(!thumbnail.buttons.map(\.title).contains("Saved"))
+  }
+
+  @Test("During a save, saving the same image again does nothing, and a changed one is saved too")
+  func saveAgain() async throws {
+    await cropt.capture(CGRect(x: 0, y: 0, width: 40, height: 40))
+    let editor = try await cropt.editNewestThumbnail()
+    var second: Task<Void, Never>?
+    folders.whileWriting = { [weak folders] in
+      folders?.whileWriting = nil
+      await cropt.controller.perform(.save, in: editor)
+      editor.chooseCropRatio(.wide)
+      second = Task { await cropt.controller.perform(.save, in: editor) }
+    }
+
+    await cropt.controller.perform(.save, in: editor)
+    await second?.value
+
+    let heights = try folders.files.values.map { try KnownImage.decode($0).height }.sorted()
+    #expect(heights == [Int(editor.content.crop.height), 40])
+    #expect(editor.isSaved)
+  }
+
+  @Test("macOS can also end Cropt, and is told to wait only when something could be lost")
+  func quitFromOutside() async throws {
+    await cropt.capture()
+    #expect(!cropt.controller.needsTimeToQuit)
+    let editor = try await cropt.editNewestThumbnail()
+    #expect(!cropt.controller.needsTimeToQuit)
+    editor.chooseCropRatio(.wide)
+    #expect(cropt.controller.needsTimeToQuit)
+
+    #expect(await cropt.controller.mayQuit() == false)
+    cropt.user.acceptsMessages = true
+    #expect(await cropt.controller.mayQuit())
+
+    #expect(!cropt.controller.needsTimeToQuit, "The user has already answered")
+    #expect(cropt.user.messages.count == 2)
+  }
+
   @Test("Quitting with changes that were not exported asks first", arguments: [true, false])
   func quit(discards: Bool) async throws {
     await cropt.capture()
