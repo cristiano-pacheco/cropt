@@ -40,12 +40,18 @@ public struct EditorContent: Equatable, Sendable {
 
   /// Whether the Annotations are the same, in the same order.
   public func hasSameAnnotations(as other: EditorContent) -> Bool {
-    annotations.count == other.annotations.count
-      && zip(annotations, other.annotations).allSatisfy { $0.isEqual(to: $1) }
+    annotations.isEqual(to: other.annotations)
   }
 
   /// Compares everything the user can undo.
   public static func == (one: EditorContent, other: EditorContent) -> Bool {
     one.looksSame(as: other) && one.cropRatio == other.cropRatio
+  }
+}
+
+extension [any Annotation] {
+  /// Whether both have the same Annotations, in the same order.
+  func isEqual(to other: [any Annotation]) -> Bool {
+    count == other.count && zip(self, other).allSatisfy { $0.isEqual(to: $1) }
   }
 }

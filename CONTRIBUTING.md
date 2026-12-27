@@ -76,8 +76,8 @@ An Annotation is a value the Editor keeps in order, from bottom to top. Undo kee
    | `Freehand` | What follows the pointer, such as the pencil | `controls`, `draw` |
    | `Annotation` | Anything else | Everything, including moving and resizing |
 
-2. In `draw(on:)`, draw in `canvas.context`. The window and the Export both use it. `canvas.pixelsBeneath(in:)` gives what is under it, and `canvas.annotations` gives all the others.
-3. In `controls`, say what the toolbar offers: colour, sizes, and any `AnnotationChoice`, such as outlined or filled. The toolbar shows them without any change to it. A kind that should not start with the colour and thickness of the others gives an `ownStyle`, or an `ownSize` when only its size differs.
+2. In `draw(on:)`, draw in `canvas.context`. The window and the Export both use it. `canvas.pixelsBeneath(in:)` gives what is under it, and `canvas.annotations` gives all the others. A kind that draws from what is beneath it can give hidden things away; read [docs/redaction.md](docs/redaction.md) first.
+3. In `controls`, say what the toolbar offers: colour, sizes, and any `AnnotationChoice`, such as outlined or filled. `advice` is one sentence the user should read first. The toolbar shows them without any change to it. A kind that should not start with the colour and thickness of the others gives an `ownStyle`, or an `ownSize` when only its size differs.
 4. In the same file, add its tool in an extension of `EditorTool`:
 
    ```swift

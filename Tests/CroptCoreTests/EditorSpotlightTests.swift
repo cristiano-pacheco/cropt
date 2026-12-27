@@ -203,6 +203,23 @@ struct EditorSpotlightTests {
     #expect(rows[15][15] == original(15, 15))
   }
 
+  @Test("A Redaction in and out of a Spotlight stays hidden too", arguments: ["bs", "sb"])
+  func redaction(order: String) async throws {
+    let editor = try await open()
+    let hidden = CGRect(x: 20, y: 5, width: 10, height: 20)
+    for key in order { draw(String(key), key == "b" ? hidden : first, in: editor) }
+
+    let rows = try await cropt.exportedRows(of: editor)
+
+    // In the image, no two pixels beside each other are equal. In one tile, all are.
+    for row in rows[5..<25] {
+      #expect(row[24..<30].allSatisfy { $0 == row[24] })
+      #expect(row[20..<24].allSatisfy { $0 == row[20] })
+    }
+    #expect(rows[15][15] == original(15, 15))
+    #expect(rows[25][25] == original(25, 25))
+  }
+
   @Test("What reads the image beneath it sees the darkness of the Spotlights below and above")
   func readers() async throws {
     let editor = try await open()
