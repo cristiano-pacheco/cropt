@@ -8,6 +8,8 @@
 
 Ad-hoc signing is enough to build and run the app. Its drawback is the Screen Recording permission: macOS ties it to the signature, and an ad-hoc signature changes whenever the code does. After a rebuild, macOS treats Cropt as a new app and the permission has to be granted again. A certificate keeps the identity the same between builds.
 
+If the permission is on in System Settings but the app still does not have it, see [the fix that worked for the probe](technical-checks.md#the-permission-is-on-but-the-probe-says-not-granted).
+
 ## Create a stable identity
 
 Only the owner of the Mac should do this. No script in this repository creates or trusts certificates.

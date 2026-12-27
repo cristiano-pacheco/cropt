@@ -11,8 +11,8 @@ Environment: macOS 26.7.3 (25G342), Apple Silicon, Swift 6.3.3, Command Line Too
 | `--sanitize=thread` without Xcode | Passed |
 | `--sanitize=address` without Xcode | Passed |
 | Register Option+Shift shortcuts inside the sandbox | Passed |
-| Option+Shift shortcut fires inside the sandbox | Not observed: needs a person to press the keys |
-| ScreenCaptureKit capture inside the sandbox | Not observed: needs the Screen Recording permission |
+| Option+Shift shortcut fires inside the sandbox | Not observed: moved to ticket 291 |
+| ScreenCaptureKit capture inside the sandbox | Passed |
 
 ## Checks that need a person
 
@@ -28,14 +28,28 @@ The first run asks for the permission and reports `NOT OBSERVED`. Turn on **Crop
 
 Do not add `--rebuild` between the two runs. With ad-hoc signing, a rebuild can lose the permission.
 
-Observed so far, without the permission:
+Observed, with the permission granted (exit code 0):
 
 ```text
 mode: capture
 sandbox: io.github.cristiano-pacheco.cropt.probe
-screen recording permission: NOT GRANTED
-capture: NOT OBSERVED
+screen recording permission: granted
+displays: 3, windows: 292
+image: 1920x1080 px, scale 1.0
+distinct colours in a 64x64 reduction: 720
+capture: PASSED
 ```
+
+#### The permission is on, but the probe says NOT GRANTED
+
+This happened here: **CroptProbe** was turned on in System Settings, and the probe kept reporting `NOT GRANTED`. Clearing its permission entry fixed it:
+
+```sh
+tccutil reset ScreenCapture io.github.cristiano-pacheco.cropt.probe
+scripts/probe.sh capture
+```
+
+Grant the permission at the new prompt, then run the probe again. The likely cause is an entry tied to an earlier ad-hoc build, but this was not proven.
 
 ### Global shortcut
 
@@ -44,6 +58,8 @@ scripts/probe.sh hotkey
 ```
 
 Press Option+Shift+4 within 30 seconds, with any app in front. It passes when the last line is `fired Option+Shift+4: PASSED`.
+
+Nobody has run this check with a real key press. The shortcuts stay in the plan as specified, and ticket 291 now includes seeing one fire. This was a planning decision, not a test that passed: the user does not use the shortcuts day to day, and capture can also start from the menu.
 
 Observed so far, with nobody pressing keys:
 
