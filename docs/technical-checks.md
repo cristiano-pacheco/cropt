@@ -135,20 +135,20 @@ On 2026-12-27, an optimised throwaway program joined frames of a page of made-up
 
 | Area in pixels | Image at the limit | Median per frame | Slowest frame | Memory added after the first frame |
 | --- | --- | --- | --- | --- |
-| 800 × 600 | 800 × 60,000 | 1.8 ms | 2.3 ms | 199 MB |
-| 1600 × 1600 | 1600 × 41,943 | 7.7 ms | 9.7 ms | 263 MB |
-| 3456 × 2100 | 3456 × 19,418 | 17.3 ms | 20.0 ms | 269 MB |
+| 800 × 600 | 800 × 60,000 | 1.8 ms | 5.2 ms | 206 MB |
+| 1600 × 1600 | 1600 × 41,943 | 7.8 ms | 16.2 ms | 263 MB |
+| 3456 × 2100 | 3456 × 19,418 | 17.5 ms | 20.9 ms | 268 MB |
 
 In all three, every row of the image was equal to the page. Making the PNG and the Thumbnail from an image at the limit took about 1.6 s. The slowest area is larger than a frame's time, so some frames are skipped there, and the rest still overlap.
 
-Pairs of frames from other pages, such as tables, cards and pages with a fixed header, took 5 to 30 ms on average and at most 38 ms for an area of 1600 × 1600 pixels.
+Pairs of frames from other pages, such as tables, cards and pages with a fixed header, took 5 to 30 ms on average and at most 47 ms for an area of 1600 × 1600 pixels.
 
 ### What it cannot tell apart
 
 The same program compared pairs of frames at random distances. Jumps in prose, tables with row numbers and cards with different text never gave a wrong movement. These did:
 
 - Content that repeats exactly, after a jump of exactly that distance, looks as if nothing moved.
-- Cards that are the same except for one number, after a jump of a screen or more between two frames. A person who scrolls sends many frames for that distance.
+- Cards that are the same except for one number, after a jump of more than half the area between two frames. The image is then wrong and there is no warning. A person who scrolls normally sends many frames for that distance.
 
 A smooth picture without edges, such as a photo of the sky, often gives a warning.
 
