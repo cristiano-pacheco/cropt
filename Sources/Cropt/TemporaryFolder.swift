@@ -6,6 +6,8 @@ import Foundation
 final class TemporaryFolder: TemporaryFileStoring {
   private let folder: URL
   private let fileManager = FileManager.default
+  /// When each file was written.
+  private var dates: [URL: Date] = [:]
 
   /// Uses the sandbox's own temporary folder unless the caller gives another one.
   init(in parent: URL = FileManager.default.temporaryDirectory) {
@@ -13,11 +15,11 @@ final class TemporaryFolder: TemporaryFileStoring {
   }
 
   func write(_ data: Data, named name: String) throws -> URL {
-    try Self.write(data, named: name, inNewFolderOf: folder)
+    remember(try Self.write(data, named: name, inNewFolderOf: folder))
   }
 
   func writeInBackground(_ data: Data, named name: String) async throws -> URL {
-    try await Self.writeInBackground(data, named: name, inNewFolderOf: folder)
+    remember(try await Self.writeInBackground(data, named: name, inNewFolderOf: folder))
   }
 
   @concurrent
@@ -46,8 +48,21 @@ final class TemporaryFolder: TemporaryFileStoring {
     return file
   }
 
-  func contains(_ file: URL) -> Bool {
-    fileManager.fileExists(atPath: file.path(percentEncoded: false))
+  func isUnchanged(_ file: URL) -> Bool {
+    guard let date = dates[file] else { return false }
+    return modificationDate(of: file) == date
+  }
+
+  private func remember(_ file: URL) -> URL {
+    // Without a date the file counts as changed, so it is only written again.
+    dates[file] = modificationDate(of: file)
+    return file
+  }
+
+  private func modificationDate(of file: URL) -> Date? {
+    // Not `URL.resourceValues`, which can return an old value.
+    let attributes = try? fileManager.attributesOfItem(atPath: file.path(percentEncoded: false))
+    return attributes?[.modificationDate] as? Date
   }
 
   func remove(_ file: URL) throws {
@@ -57,10 +72,12 @@ final class TemporaryFolder: TemporaryFileStoring {
       assertionFailure("The file is not one of Cropt's temporary files")
       return
     }
+    dates[file] = nil
     try removeIfPresent(ownFolder)
   }
 
   func removeAll() throws {
+    dates = [:]
     try removeIfPresent(folder)
   }
 

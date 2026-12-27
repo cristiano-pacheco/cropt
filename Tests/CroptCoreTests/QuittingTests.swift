@@ -142,6 +142,52 @@ struct QuittingTests {
     #expect(!controller.needsTimeToQuit)
   }
 
+  @Test("A Capture that is not ready yet counts too")
+  func stillPreparing() async throws {
+    controller.settings[.asksForName] = true
+    var maySoonQuit: Bool?
+    cropt.namePrompt.whileAsking = {
+      #expect(controller.needsTimeToQuit)
+      maySoonQuit = await controller.mayQuit()
+    }
+
+    await cropt.capture()
+
+    #expect(maySoonQuit == false)
+    #expect(cropt.user.messages.map(\.title) == ["Quit and lose 1 capture?"])
+    #expect(cropt.quickAccess.thumbnails.count == 1)
+  }
+
+  @Test("A Thumbnail dropped into another app while its Editor opens does not count")
+  func droppedDuringEditing() async throws {
+    await cropt.capture()
+    let id = try newest
+    _ = try #require(controller.fileForDragging(id))
+    _ = try await cropt.editNewestThumbnail()
+
+    controller.fileWasDropped(id)
+
+    #expect(!controller.needsTimeToQuit)
+  }
+
+  @Test("Cropt stays open when a copy fails while it waits for a save that works")
+  func failureWhileWaiting() async throws {
+    await cropt.capture()
+    let id = try newest
+    await controller.perform(.copy, on: id)
+    cropt.clipboard.refusesWrites = true
+    var quitting: Task<Bool, Never>?
+    folders.whileWriting = {
+      quitting = Task { await controller.mayQuit() }
+      await Task.yield()
+      await controller.perform(.copy, on: id)
+    }
+
+    await controller.perform(.save, on: id)
+
+    #expect(await quitting?.value == false)
+  }
+
   @Test("A copy still running when the user quits is waited for")
   func runningCopy() async throws {
     await cropt.capture()

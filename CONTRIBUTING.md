@@ -28,14 +28,14 @@ Swift Package Manager builds the project. `Package.swift` lists the targets and 
 - `Sources/CroptProbe` holds [technical checks](docs/technical-checks.md) and is never shipped.
 - `Tests/CroptCoreTests` tests CroptCore through its public interface.
 
-Inside CroptCore, `AppController` is where everything the user does arrives. It takes the Captures itself and hands the rest on:
+Inside CroptCore, `AppController` receives what the user asks for in menus, buttons and shortcuts. Drawing in an open Editor goes straight to `Editor`. `AppController` takes the Captures itself and hands the rest on:
 
 | Type | What it looks after |
 | --- | --- |
 | `QuickAccess` | The Thumbnails, what the user does with them, and the After-Capture Actions |
 | `OpenEditors` | The open Editors, and how their images leave |
 | `PinBoard` | The Pins |
-| `RunningWork` | Every copy, save and After-Capture Action that has not ended. Closing and quitting wait for them here. |
+| `RunningWork` | Every copy, save, Pin and After-Capture Action that has not ended. Closing and quitting wait for them here. |
 | `ExportCopier`, `ExportSaver`, `OutgoingFiles` | The clipboard, the user's folder, and the files for other apps |
 
 Run anything slow that may hold the only copy of an image through `RunningWork.run`. Otherwise quitting could lose it.

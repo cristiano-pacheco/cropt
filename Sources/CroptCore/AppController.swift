@@ -74,6 +74,8 @@ public final class AppController {
   private let quickAccess: QuickAccess
   private let tallestScrollingCapture: Int
   private var isCapturing = false
+  /// Whether there is a new image that Quick Access does not have yet. Quitting would lose it.
+  private var isPreparing = false
   /// Whether the user already agreed to quit, so nothing is asked twice.
   private var isQuitting = false
 
@@ -260,6 +262,8 @@ public final class AppController {
       select, withSelfTimer: withSelfTimer, take: take, whenDone: whenDone, for: actions)
     // The next Capture can start during a slow save.
     isCapturing = false
+    // Nothing waits between here and `quickAccess.run`, which takes over.
+    isPreparing = false
     if let new { await quickAccess.run(actions, on: new.thumbnail, display: new.display) }
   }
 
@@ -290,6 +294,7 @@ public final class AppController {
       do {
         defer { whenDone() }
         guard let capture = try await take(selection) else { return nil }
+        isPreparing = true
         thumbnail = try await quickAccess.makeThumbnail(of: capture, takenAt: clock.now)
       }
       if settings[.playsSounds] { sounds.playCaptureSound() }
@@ -447,7 +452,9 @@ public final class AppController {
   }
 
   /// How many Captures quitting would lose, besides those in an Editor with changes.
-  private var unkeptCaptures: Int { editors.unkeptCaptures + quickAccess.unkeptCaptures }
+  private var unkeptCaptures: Int {
+    editors.unkeptCaptures + quickAccess.unkeptCaptures + (isPreparing ? 1 : 0)
+  }
 
   private func quit() async {
     if await mayQuit() { application.quit() }

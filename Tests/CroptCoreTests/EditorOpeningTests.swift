@@ -413,6 +413,66 @@ struct EditorOpeningTests {
     #expect(!thumbnail.buttons.map(\.title).contains("Saved"))
   }
 
+  @Test("An image dragged out again is the newest Export, also when it was prepared long before")
+  func dragAgain() async throws {
+    await cropt.capture(CGRect(x: 0, y: 0, width: 40, height: 20))
+    let editor = try await cropt.editNewestThumbnail()
+    editor.chooseCropRatio(.square)
+    await cropt.controller.prepareForDragging(from: editor)
+    _ = try #require(cropt.controller.fileForDragging(from: editor))
+    cropt.controller.fileWasDropped(from: editor)
+    editor.undo()
+    editor.chooseCropRatio(.wide)
+    await cropt.controller.perform(.copy, in: editor)
+    editor.undo()
+    editor.chooseCropRatio(.square)
+
+    _ = try #require(cropt.controller.fileForDragging(from: editor))
+    cropt.controller.fileWasDropped(from: editor)
+    await cropt.controller.perform(.close, in: editor)
+
+    let preview = try #require(cropt.quickAccess.thumbnails.first?.preview)
+    #expect(preview.width == preview.height)
+  }
+
+  @Test("A failed copy does not hold up closing when the Capture was saved before")
+  func failedCopyOfASavedCapture() async throws {
+    cropt.controller.settings[.afterCaptureActions] = [.save, .openEditor]
+    await cropt.capture()
+    let editor = try #require(cropt.editorWindows.open.first)
+    cropt.clipboard.refusesWrites = true
+    await cropt.controller.perform(.copy, in: editor)
+
+    await cropt.controller.perform(.close, in: editor)
+
+    #expect(cropt.editorWindows.open.isEmpty)
+    #expect(cropt.user.messages.count == 1, "Only about the copy")
+  }
+
+  @Test("A save of the unedited Capture does not mark the edited one as saved")
+  func lateSave() async throws {
+    cropt.controller.settings[.afterCaptureActions] = [.showThumbnail, .copy, .save]
+    let controller = cropt.controller
+    cropt.clipboard.whileWriting = { [cropt] in
+      cropt.clipboard.whileWriting = nil
+      guard let id = cropt.quickAccess.thumbnails.first?.id else { return }
+      Task { await controller.perform(.edit, on: id) }
+    }
+    folders.whileWriting = { [cropt] in
+      while cropt.editorWindows.open.isEmpty { await Task.yield() }
+      let editor = cropt.editorWindows.open[0]
+      editor.chooseCropRatio(.square)
+      await controller.perform(.copy, in: editor)
+      await controller.perform(.close, in: editor)
+    }
+
+    await cropt.capture(CGRect(x: 0, y: 0, width: 40, height: 20))
+
+    let thumbnail = try #require(cropt.quickAccess.thumbnails.first)
+    #expect(thumbnail.preview.width == thumbnail.preview.height)
+    #expect(!thumbnail.buttons.contains { $0.title == "Saved" })
+  }
+
   @Test("During a save, saving the same image again does nothing, and a changed one is saved too")
   func saveAgain() async throws {
     await cropt.capture(CGRect(x: 0, y: 0, width: 40, height: 40))

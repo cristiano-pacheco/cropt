@@ -138,8 +138,9 @@ final class OpenEditors {
   /// Gives what the user starts to drag out. macOS cannot wait for it, so what was not prepared is
   /// made here and now.
   func exportForDragging(from editor: Editor) -> Export? {
-    let export =
-      currentExport(of: editor) ?? editor.makeSnapshot().export()
+    var export = currentExport(of: editor) ?? editor.makeSnapshot().export()
+    // It may have been made long ago, but it is the newest that leaves Cropt.
+    export?.number = editor.takeExportNumber()
     dragged[editor.id] = export
     return export?.export
   }
@@ -179,6 +180,12 @@ final class OpenEditors {
   /// How many Captures are only in an Editor, without counting those `mayQuit` asks about.
   var unkeptCaptures: Int {
     editors.count { !$0.isKeptElsewhere && !$0.hasUnexportedChanges }
+  }
+
+  /// Remembers that the Capture of this Thumbnail left Cropt another way, such as by a copy that
+  /// started before its Editor opened.
+  func markAsKept(from thumbnail: Thumbnail.ID) {
+    editors.first { $0.thumbnail == thumbnail }?.markAsKept()
   }
 
   /// Whether the Capture of this Thumbnail is in an Editor.
