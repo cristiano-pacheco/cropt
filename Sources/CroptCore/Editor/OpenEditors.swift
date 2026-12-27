@@ -14,8 +14,10 @@ public enum EditorAction: Equatable, Sendable {
 /// What Cropt needs to show Editors, each in its own window.
 @MainActor
 public protocol EditorPresenting: AnyObject {
-  /// Opens a window for `editor`, or brings its window to the front.
-  func show(_ editor: Editor)
+  /// Opens a window for `editor` on `display`, in front of every app and with the keyboard.
+  func show(_ editor: Editor, on display: Display)
+  /// Brings the window of `editor` in front of every app, on the display where it is.
+  func bringToFront(_ editor: Editor)
   /// Closes the window of `editor` without asking anything.
   func close(_ editor: Editor)
 }
@@ -51,10 +53,13 @@ final class OpenEditors {
     self.messages = messages
   }
 
-  /// Opens an Editor for `capture`, and tells the user when it cannot. Returns whether it worked.
+  /// Opens an Editor for `capture` on `display`, and tells the user when it cannot. Returns whether
+  /// it worked.
   ///
   /// `thumbnail` is where the Capture came from, or `nil` when it has no Thumbnail.
-  func open(_ capture: Export, from thumbnail: Thumbnail.ID?) async -> Bool {
+  func open(
+    _ capture: Export, from thumbnail: Thumbnail.ID?, on display: Display
+  ) async -> Bool {
     guard let image = await capture.imageInBackground(), let levels = await ImageLevels(of: image)
     else {
       _ = await messages.present(.editorFailed)
@@ -65,7 +70,7 @@ final class OpenEditors {
       thumbnail: thumbnail)
     nextNumber += 1
     editors.append(editor)
-    windows.show(editor)
+    windows.show(editor, on: display)
     return true
   }
 
@@ -172,7 +177,7 @@ final class OpenEditors {
       guard await export.task.value else { return false }
     }
     for editor in editors where editor.hasUnexportedChanges {
-      windows.show(editor)  // So the user sees which image the question is about.
+      windows.bringToFront(editor)  // So the user sees which image the question is about.
       guard await mayLoseChanges(of: editor) else { return false }
     }
     return true

@@ -33,7 +33,7 @@ final class PinWindows: PinPresenting {
       assertionFailure("Pins have no controller")
       return nil
     }
-    let screen = NSScreen.screens.first { $0.displayID == pin.display.id } ?? NSScreen.main
+    let screen = NSScreen.showing(pin.display)
     // Without any display, the Pin still gets a window. `displaysChanged` moves it later.
     let area = screen?.visibleFrame ?? CGRect(origin: .zero, size: pin.display.size)
     let frame = PinLayout(sizeOnScreen: pin.sizeOnScreen, in: area)

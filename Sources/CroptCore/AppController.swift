@@ -469,13 +469,16 @@ public final class AppController {
   }
 
   private func edit(_ id: Thumbnail.ID) async {
+    // Read now: a new Capture during the wait below can move the stack to another display.
+    let clickedDisplay = quickAccessDisplay
     // At once, so a second click cannot open a second Editor.
     beingEdited.insert(id)
     showThumbnails()
     if let save = runningSaves[id] { _ = await save.value }
     // The user may have closed the Thumbnail during that save.
     if let thumbnail = thumbnails.first(where: { $0.id == id }),
-      await editors.open(thumbnail.export, from: id)
+      let clickedDisplay,
+      await editors.open(thumbnail.export, from: id, on: clickedDisplay)
     {
       return
     }
