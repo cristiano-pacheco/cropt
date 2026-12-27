@@ -59,6 +59,7 @@ public final class AppController {
   private let settingsWindow: any SettingsPresenting
   private let clock: any Timekeeping
   private let messages: any MessagePresenting
+  private let names: ExportNames
   private let saver: ExportSaver
   private let copier: ExportCopier
   private let editors: OpenEditors
@@ -103,6 +104,7 @@ public final class AppController {
     messages: any MessagePresenting,
     shortcutRegistrar: any GlobalShortcutRegistering,
     keyboard: any KeyboardReading,
+    namePrompt: any NameAsking,
     tallestScrollingCapture: Int = 60_000
   ) {
     self.application = application
@@ -120,8 +122,10 @@ public final class AppController {
     self.settings = settings
     self.shortcuts = CaptureShortcuts(
       settings: settings, registrar: shortcutRegistrar, keyboard: keyboard)
+    let names = ExportNames(settings: settings, clock: clock, prompt: namePrompt)
+    self.names = names
     self.saver = ExportSaver(
-      folders: saveFolders, settings: settings, clock: clock, messages: messages)
+      folders: saveFolders, settings: settings, names: names, messages: messages)
     self.copier = ExportCopier(clipboard: clipboard, settings: settings, messages: messages)
     self.editors = OpenEditors(
       windows: editorWindows, copier: copier, saver: saver, messages: messages)
@@ -282,9 +286,9 @@ public final class AppController {
     _ = await saver.chooseFolder()
   }
 
-  /// What the file would be called if the user captured and saved now.
+  /// What the file would be called if the user captured on a Retina display and saved now.
   public var exampleFileName: String {
-    saver.exampleFileName.numbered(1)
+    names.example.numbered(1)
   }
 
   // MARK: Pins
@@ -385,7 +389,7 @@ public final class AppController {
       guard let export, let data = export.data(with: settings.exportOptions) else {
         throw CocoaError(.fileWriteUnknown)
       }
-      return try draggedFiles.write(data, named: saver.fileName(for: export), for: owner)
+      return try draggedFiles.write(data, named: names.fileName(for: export.info), for: owner)
     } catch {
       // The drag cannot wait for the user to read a message.
       Task { _ = await messages.present(.dragFailed) }
@@ -404,13 +408,14 @@ public final class AppController {
   private func addThumbnail(of capture: Capture, on display: Display) async throws {
     async let preview = capture.preview(fitting: Thumbnail.previewLimit)
     guard
-      let export = await Export(
+      var export = await Export(
         of: capture.image,
         info: CaptureInfo(takenAt: clock.now, pixelsPerPoint: display.scale)),
       let preview = await preview
     else {
       throw ScreenCaptureError.failed
     }
+    export.info.name = await names.askForName(of: export.info)
     let id = Thumbnail.ID(number: nextThumbnailNumber)
     nextThumbnailNumber += 1
     let sizeOnScreen = CGSize(

@@ -14,10 +14,6 @@ final class MessageWindow: MessagePresenting {
     let alert = NSAlert()
     alert.messageText = message.title
     alert.informativeText = message.text
-    alert.window.appearance = NSAppearance(named: .aqua)
-    // Cropt can be started from any app, so the alert has to show above full-screen apps too.
-    alert.window.level = .floating
-    alert.window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
     if let actionTitle = message.actionTitle {
       let action = alert.addButton(withTitle: actionTitle)
       let dismiss = alert.addButton(withTitle: message.dismissTitle)
@@ -31,9 +27,20 @@ final class MessageWindow: MessagePresenting {
       alert.addButton(withTitle: "OK")
     }
 
+    let response = alert.runInFront(activating: application)
+    return message.actionTitle != nil && response == .alertFirstButtonReturn
+  }
+}
+
+extension NSAlert {
+  /// Shows the alert in front of every window until the user answers, light with dark text.
+  func runInFront(activating application: NSApplication) -> NSApplication.ModalResponse {
+    window.appearance = NSAppearance(named: .aqua)
+    // Cropt can be started from any app, so the alert has to show above full-screen apps too.
+    window.level = .floating
+    window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
     // A menu bar app is never in front by itself, so the alert could open behind other windows.
     application.activate()
-    let response = alert.runModal()
-    return message.actionTitle != nil && response == .alertFirstButtonReturn
+    return runModal()
   }
 }

@@ -1,27 +1,42 @@
 import Foundation
 
-/// The name of an exported file, made from the pattern the user wrote.
+/// The name of an exported file, made from the pattern the user wrote or the name the user gave.
 struct FileName: Equatable, Sendable {
-  private let base: String
+  /// The name without number, suffix and extension.
+  let base: String
+  /// What comes right before the extension, such as `@2x`. Often empty.
+  private let suffix: String
   private let fileExtension: String
 
-  /// Fills in `pattern` and removes everything that could leave the folder or hide what the file
-  /// is.
-  init(pattern: String, date: Date, timeZone: TimeZone, fileExtension: String) {
+  /// Removes everything from `text` that could leave the folder or hide what the file is.
+  init(_ text: String, suffix: String = "", fileExtension: String) {
+    let name = Self.safe(text)
+    // The user may have written the suffix too.
+    let writesSuffix = !suffix.isEmpty && name.lowercased().hasSuffix(suffix.lowercased())
+    let base = writesSuffix ? String(name.dropLast(suffix.count)) : name
+    self.base = base.isEmpty ? Self.fallback : base
+    self.suffix = suffix
+    self.fileExtension = fileExtension
+  }
+
+  /// Fills in `pattern` with the date and time.
+  static func fill(_ pattern: String, date: Date, timeZone: TimeZone) -> String {
     let style = Date.ISO8601FormatStyle(timeZone: timeZone)
     let time = date.formatted(style.time(includingFractionalSeconds: false))
-    let text =
+    return
       pattern
       .replacing("{date}", with: date.formatted(style.year().month().day()))
       .replacing("{time}", with: time.replacing(":", with: "."))
-    self.base = Self.safe(text)
-    self.fileExtension = fileExtension
   }
 
   /// The name for the first file, the second one with the same name, and so on: `A.png`, `A 2.png`.
   func numbered(_ number: Int) -> String {
-    number == 1 ? "\(base).\(fileExtension)" : "\(base) \(number).\(fileExtension)"
+    let number = number == 1 ? "" : " \(number)"
+    return "\(base)\(number)\(suffix).\(fileExtension)"
   }
+
+  /// The name for text that has nothing a name can keep.
+  private static let fallback = "Cropt"
 
   private static func safe(_ text: String) -> String {
     var name = ""
@@ -43,11 +58,11 @@ struct FileName: Equatable, Sendable {
     name = String(name.drop { $0 == "." || $0.isWhitespace })
     name = shortened(name)
     while name.last?.isWhitespace == true { name.removeLast() }
-    return name.isEmpty ? "Cropt" : name
+    return name.isEmpty ? fallback : name
   }
 
-  /// Cuts whole characters from the end. macOS accepts 255 bytes, and the number and extension
-  /// need some of them.
+  /// Cuts whole characters from the end. macOS accepts 255 bytes, and the number, suffix and
+  /// extension need some of them.
   private static func shortened(_ name: String) -> String {
     var bytes = 0
     return String(
