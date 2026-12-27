@@ -9,7 +9,7 @@ extension Scenario {
       let picture = try await user.captureArea()
       let editor = try await user.edit()
       try await editor.choose("Arrow")
-      await editor.drag(from: CGPoint(x: 60, y: 80), to: CGPoint(x: 420, y: 300))
+      try await editor.drag(from: CGPoint(x: 60, y: 80), to: CGPoint(x: 420, y: 300))
 
       try await user.click("Save", in: editor)
       let arrow = ArrowAnnotation(
@@ -24,10 +24,10 @@ extension Scenario {
       try await editor.choose("Rectangle")
       try await user.click("Blue", in: editor)
       try await user.click("Thickness: 10 pixels", in: editor)
-      await editor.drag(from: CGPoint(x: 50, y: 60), to: CGPoint(x: 250, y: 160))
+      try await editor.drag(from: CGPoint(x: 50, y: 60), to: CGPoint(x: 250, y: 160))
       // By its edge, between two handles.
       try await editor.choose("Select")
-      await editor.drag(from: CGPoint(x: 50, y: 85), to: CGPoint(x: 90, y: 105))
+      try await editor.drag(from: CGPoint(x: 50, y: 85), to: CGPoint(x: 90, y: 105))
 
       try await user.click("Copy", in: editor)
       try await user.wait(for: "an image on the clipboard") { user.mac.clipboard.picture != nil }
@@ -44,7 +44,7 @@ extension Scenario {
       let picture = try await user.captureArea()
       let editor = try await user.edit()
       try await editor.choose("Text")
-      await editor.click(at: CGPoint(x: 100, y: 120))
+      try await editor.click(at: CGPoint(x: 100, y: 120))
       await user.type("Olá 4")
       await user.press(.delete)
       await user.type("42")
@@ -61,14 +61,32 @@ extension Scenario {
       try check(saved, is: try await picture.with([text]), "the file")
     },
 
+    Scenario("Draw while the image is larger than it is") { user in
+      let picture = try await user.captureArea()
+      let editor = try await user.edit()
+      try await user.click("100%", in: editor, choosing: "200%")
+      await user.pressCommand("=")
+      await user.pressCommand("-")
+      _ = try await user.control("200%", in: editor.window)
+      try await editor.choose("Ellipse")
+      // The middle stays in the window.
+      let box = CGRect(
+        x: picture.width / 2 - 50, y: picture.height / 2 - 30, width: 100, height: 60)
+      try await editor.drag(from: box.origin, to: CGPoint(x: box.maxX, y: box.maxY))
+
+      try await user.click("Save", in: editor)
+      let ellipse = EllipseAnnotation(box: box, style: AnnotationStyle())
+      try check(try await user.savedPicture(), is: try await picture.with([ellipse]), "the file")
+    },
+
     Scenario("Undo and redo with the keyboard and the buttons") { user in
       let picture = try await user.captureArea()
       let editor = try await user.edit()
       let undo = try await user.control("Undo", in: editor.window)
       try check(!undo.isEnabled, "Undo is disabled before the first change")
       try await editor.choose("Line")
-      await editor.drag(from: CGPoint(x: 40, y: 40), to: CGPoint(x: 300, y: 40))
-      await editor.drag(from: CGPoint(x: 40, y: 90), to: CGPoint(x: 300, y: 90))
+      try await editor.drag(from: CGPoint(x: 40, y: 40), to: CGPoint(x: 300, y: 40))
+      try await editor.drag(from: CGPoint(x: 40, y: 90), to: CGPoint(x: 300, y: 90))
       await user.pressCommand("z")
       try await user.click("Undo", in: editor)
       try await user.click("Redo", in: editor)
@@ -86,7 +104,7 @@ extension Scenario {
       let editor = try await user.edit()
       try await editor.choose("Redaction")
       let secret = CGRect(x: 120, y: 80, width: 240, height: 120)
-      await editor.drag(
+      try await editor.drag(
         from: CGPoint(x: secret.minX, y: secret.minY), to: CGPoint(x: secret.maxX, y: secret.maxY))
 
       try await user.click("Save", in: editor)
@@ -102,17 +120,17 @@ extension Scenario {
       let picture = try await user.captureArea()
       let editor = try await user.edit()
       try await editor.choose("Arrow")
-      await editor.drag(from: CGPoint(x: 400, y: 330), to: CGPoint(x: 200, y: 240))
+      try await editor.drag(from: CGPoint(x: 400, y: 330), to: CGPoint(x: 200, y: 240))
       try await editor.choose("Text")
-      await editor.click(at: CGPoint(x: 150, y: 300))
+      try await editor.click(at: CGPoint(x: 150, y: 300))
       await user.type("Look")
       try await editor.choose("Redaction")
       let secret = CGRect(x: 420, y: 60, width: 100, height: 80)
-      await editor.drag(
+      try await editor.drag(
         from: CGPoint(x: secret.minX, y: secret.minY), to: CGPoint(x: secret.maxX, y: secret.maxY))
       try await editor.choose("Crop")
       let crop = CGRect(x: 100, y: 50, width: 450, height: 310)
-      await editor.drag(
+      try await editor.drag(
         from: CGPoint(x: crop.minX, y: crop.minY), to: CGPoint(x: crop.maxX, y: crop.maxY))
       await user.press(.enter)
 
@@ -133,7 +151,7 @@ extension Scenario {
       let picture = try await user.captureArea()
       let editor = try await user.edit()
       try await editor.choose("Arrow")
-      await editor.drag(from: CGPoint(x: 60, y: 80), to: CGPoint(x: 420, y: 300))
+      try await editor.drag(from: CGPoint(x: 60, y: 80), to: CGPoint(x: 420, y: 300))
       let arrow = ArrowAnnotation(
         start: CGPoint(x: 60, y: 80), end: CGPoint(x: 420, y: 300), style: AnnotationStyle())
       let wanted = try await picture.with([arrow])
@@ -158,7 +176,7 @@ extension Scenario {
       let picture = try await user.captureArea(CGRect(x: 0, y: 0, width: 1440, height: 900))
       let editor = try await user.edit()
       try await editor.choose("Arrow")
-      await editor.drag(from: CGPoint(x: 60, y: 80), to: CGPoint(x: 420, y: 300))
+      try await editor.drag(from: CGPoint(x: 60, y: 80), to: CGPoint(x: 420, y: 300))
       try await user.hover(over: "Edited image", in: editor.window)
       try await user.checkThatDragStartsAtOnce(
         "Edited image", of: editor.window, showing: picture)

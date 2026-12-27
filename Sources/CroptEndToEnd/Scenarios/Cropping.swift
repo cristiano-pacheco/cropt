@@ -8,8 +8,8 @@ extension Scenario {
       let picture = try await user.captureArea()
       let editor = try await user.edit()
       try await editor.choose("Crop")
-      await editor.drag(from: CGPoint(x: 100, y: 80), to: CGPoint(x: 400, y: 280))
-      await editor.drag(from: CGPoint(x: 400, y: 280), to: CGPoint(x: 460, y: 310))
+      try await editor.drag(from: CGPoint(x: 100, y: 80), to: CGPoint(x: 400, y: 280))
+      try await editor.drag(from: CGPoint(x: 400, y: 280), to: CGPoint(x: 460, y: 310))
       await user.press(.enter)
 
       try await user.click("Save", in: editor)
@@ -21,7 +21,7 @@ extension Scenario {
       let picture = try await user.captureArea()
       let editor = try await user.edit()
       try await editor.choose("Crop")
-      await editor.drag(from: CGPoint(x: 6, y: 6), to: CGPoint(x: 300, y: 250))
+      try await editor.drag(from: CGPoint(x: 6, y: 6), to: CGPoint(x: 300, y: 250))
       await user.press(.enter)
 
       try await user.click("Save", in: editor)

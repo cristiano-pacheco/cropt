@@ -191,9 +191,10 @@ final class User {
 
   /// Clicks the control called `name` in the window of the Editor.
   func click(
-    _ name: String, in editor: EditorPage, file: String = #fileID, line: Int = #line
+    _ name: String, in editor: EditorPage, choosing item: String? = nil,
+    file: String = #fileID, line: Int = #line
   ) async throws {
-    try await click(name, in: editor.window, file: file, line: line)
+    try await click(name, in: editor.window, choosing: item, file: file, line: line)
   }
 
   /// Moves the pointer over the control called `name`.
