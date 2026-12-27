@@ -73,6 +73,8 @@ public struct AnnotationChoice: Hashable, Sendable {
     public let title: String
     /// The name of the SF Symbol on its button.
     public let symbol: String
+    /// Whether `AnnotationStyle.thickness` still changes anything once this is chosen.
+    var usesSizes = true
   }
 
   /// The name the user reads.
@@ -106,6 +108,11 @@ public struct StyleControls: Sendable {
   public var sizes: Sizes?
   /// Anything else.
   public var choices: [AnnotationChoice] = []
+
+  /// Whether one of `sizes` would change an Annotation that has `style`.
+  public func offersSizes(for style: AnnotationStyle) -> Bool {
+    sizes != nil && choices.allSatisfy { style[$0].usesSizes }
+  }
 
   /// Nothing can be changed.
   public static let none = StyleControls()

@@ -24,7 +24,7 @@ struct DrawingDrag<Kind: DrawnByDragging>: EditorDrag {
 
   init(_ press: EditorPress) {
     self.press = press
-    new = Kind(at: press.point, style: press.style)
+    new = Kind(at: press.point.limited(to: press.content.crop), style: press.style)
     // A click with a shaky hand must not draw anything.
     start = DragStart(tolerance: press.tolerance)
   }
@@ -35,12 +35,10 @@ struct DrawingDrag<Kind: DrawnByDragging>: EditorDrag {
     var content = press.content
     guard start.isDrag(over: press.distance(to: point)) else { return content }
     var annotation = new
-    // Stops at the edge of what the user sees, so every handle stays within reach.
-    let area = content.crop
+    // Both ends stay in what the user sees, so every handle is within reach.
     annotation.resize(
-      with: Kind.drawingHandle,
-      to: CGPoint(
-        x: min(max(point.x, area.minX), area.maxX), y: min(max(point.y, area.minY), area.maxY)))
+      with: Kind.drawingHandle, to: point.limited(to: content.crop))
+    guard annotation.bounds.intersects(content.crop) else { return content }
     content.annotations.append(annotation)
     return content
   }
@@ -87,7 +85,13 @@ struct SelectionDrag: EditorDrag {
         with: handle.kind,
         to: CGPoint(x: handle.position.x + distance.dx, y: handle.position.y + distance.dy))
     } else {
-      annotation.move(by: CGVector(dx: distance.dx.rounded(), dy: distance.dy.rounded()))
+      // The middle stays in what the user sees, or it could not be taken hold of again. When a crop
+      // left it outside, it can stay where it is.
+      let middle = original.middle
+      let area = content.crop.union(CGRect(origin: middle, size: .zero))
+      let end = CGPoint(x: middle.x + distance.dx, y: middle.y + distance.dy).limited(to: area)
+      annotation.move(
+        by: CGVector(dx: (end.x - middle.x).rounded(), dy: (end.y - middle.y).rounded()))
     }
     content.replace(with: annotation)
     return content
@@ -128,7 +132,23 @@ private struct DragStart {
   }
 }
 
+extension CGPoint {
+  /// The nearest point in `area`, or on its edge.
+  fileprivate func limited(to area: CGRect) -> CGPoint {
+    CGPoint(x: min(max(x, area.minX), area.maxX), y: min(max(y, area.minY), area.maxY))
+  }
+}
+
 extension Annotation {
+  /// The middle of its handles, or of its bounds when it has none.
+  fileprivate var middle: CGPoint {
+    let positions = handles.map(\.position)
+    guard !positions.isEmpty else { return CGPoint(x: bounds.midX, y: bounds.midY) }
+    let count = CGFloat(positions.count)
+    return CGPoint(
+      x: positions.reduce(0) { $0 + $1.x } / count, y: positions.reduce(0) { $0 + $1.y } / count)
+  }
+
   /// The handle at `point`, or `nil`. In the middle of a small Annotation there is none, although
   /// its handles are near, so that the user can still move it.
   func handle(at point: CGPoint, tolerance: CGFloat) -> AnnotationHandle? {
@@ -136,10 +156,6 @@ extension Annotation {
     let handles = handles
     guard let nearest = handles.min(by: { distance(to: $0.position) < distance(to: $1.position) })
     else { return nil }
-    let count = CGFloat(handles.count)
-    let middle = CGPoint(
-      x: handles.reduce(0) { $0 + $1.position.x } / count,
-      y: handles.reduce(0) { $0 + $1.position.y } / count)
     let gap = distance(to: nearest.position)
     return gap <= tolerance && gap < distance(to: middle) ? nearest : nil
   }

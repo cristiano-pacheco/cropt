@@ -210,10 +210,10 @@ struct EditorShapeTests {
     #expect(rows[25][10] == original(35, 40))
 
     // It can still be changed, and it is still whole when the crop goes away.
-    made.editor.drag(from: CGPoint(x: 40, y: 30), to: CGPoint(x: 20, y: 30))
+    made.editor.drag(from: CGPoint(x: 40, y: 30), to: CGPoint(x: 26, y: 30))
     made.editor.resetCrop()
     rows = try await export(made)
-    try expectOnly(CGRect(x: 10, y: 20, width: 20, height: 20), isHiddenIn: rows)
+    try expectOnly(CGRect(x: 16, y: 20, width: 20, height: 20), isHiddenIn: rows)
   }
 
   @Test("A click with a drawing tool draws nothing")

@@ -189,6 +189,16 @@ struct EditorCropTests {
     #expect(editor.content.crop == CGRect(x: 0, y: 0, width: 60, height: 30))
   }
 
+  @Test("A click on a handle changes nothing, whatever the ratio")
+  func clickOnHandle() async throws {
+    let editor = try await cropEditor()
+    editor.chooseCropRatio(.wide)
+    let before = editor.content
+    let crop = before.crop
+    editor.drag(from: CGPoint(x: crop.minX, y: 25), to: CGPoint(x: crop.minX, y: 25))
+    #expect(editor.content == before)
+  }
+
   // MARK: Undo and redo
 
   @Test("Undo and redo go through every change, one drag at a time")

@@ -73,7 +73,7 @@ protocol EditorDrag {
   /// The Annotation to select from the press on, or `nil` to select none.
   var selection: AnnotationID? { get }
   /// What the content becomes when the pointer is at `point`. It starts from the content at the
-  /// press. A drag that needs the whole way of the pointer, such as a pencil, can collect it here.
+  /// press, and is asked at the press too, so a click can place something. A drag that needs the whole way of the pointer, such as a pencil, can collect it here.
   mutating func content(at point: CGPoint) -> EditorContent
 }
 
