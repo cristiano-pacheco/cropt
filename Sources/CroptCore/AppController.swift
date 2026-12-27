@@ -12,6 +12,8 @@ public protocol ApplicationControlling: AnyObject {
 public enum AppCommand: Equatable, Sendable {
   /// Let the user drag a rectangle and show a Thumbnail of that part of the screen.
   case captureArea
+  /// Open the settings window.
+  case openSettings
   /// End the application.
   case quit
 }
@@ -32,13 +34,19 @@ public struct AppMenuItem: Equatable, Sendable {
 /// needs from macOS arrives through `init`, so tests can pass in-memory versions.
 @MainActor
 public final class AppController {
+  /// What the user chose in the settings window.
+  public let settings: AppSettings
+
   private let application: any ApplicationControlling
   private let screen: any ScreenCapturing
   private let areaSelector: any AreaSelecting
   private let clipboard: any ClipboardWriting
   private let quickAccess: any QuickAccessPresenting
   private let temporaryFiles: any TemporaryFileStoring
+  private let settingsWindow: any SettingsPresenting
+  private let clock: any Timekeeping
   private let messages: any MessagePresenting
+  private let saver: ExportSaver
   private var isCapturing = false
 
   /// The Thumbnails on screen, oldest first.
@@ -46,8 +54,12 @@ public final class AppController {
   /// Where the stack is: the display of the newest Capture.
   private var quickAccessDisplay: Display?
   private var nextThumbnailNumber = 1
-  /// The temporary files made for dragging.
-  private var draggedFiles: [Thumbnail.ID: URL] = [:]
+  /// The temporary files made for dragging. A Thumbnail has several when the user changed how files
+  /// are named between two drags.
+  private var draggedFiles: [Thumbnail.ID: Set<URL>] = [:]
+  private var runningSaves: [Thumbnail.ID: Task<Bool, Never>] = [:]
+  /// The Thumbnails the user closed while they were being saved.
+  private var closeAfterSave: Set<Thumbnail.ID> = []
 
   private static let captureAreaShortcut = Shortcut(key: "4", modifiers: [.option, .shift])
 
@@ -65,6 +77,10 @@ public final class AppController {
     clipboard: any ClipboardWriting,
     quickAccess: any QuickAccessPresenting,
     temporaryFiles: any TemporaryFileStoring,
+    saveFolders: any SaveFolderAccessing,
+    settingsStore: any SettingsStoring,
+    settingsWindow: any SettingsPresenting,
+    clock: any Timekeeping,
     messages: any MessagePresenting
   ) {
     self.application = application
@@ -73,7 +89,13 @@ public final class AppController {
     self.clipboard = clipboard
     self.quickAccess = quickAccess
     self.temporaryFiles = temporaryFiles
+    self.settingsWindow = settingsWindow
+    self.clock = clock
     self.messages = messages
+    let settings = AppSettings(store: settingsStore)
+    self.settings = settings
+    self.saver = ExportSaver(
+      folders: saveFolders, settings: settings, clock: clock, messages: messages)
   }
 
   /// Gets Cropt ready. Call it once, when the application opens.
@@ -94,6 +116,9 @@ public final class AppController {
     [
       AppMenuItem(title: "Capture Area", shortcut: Self.captureAreaShortcut, command: .captureArea),
       AppMenuItem(
+        title: "Settings…", shortcut: Shortcut(key: ",", modifiers: [.command]),
+        command: .openSettings),
+      AppMenuItem(
         title: "Quit Cropt", shortcut: Shortcut(key: "q", modifiers: [.command]), command: .quit),
     ]
   }
@@ -108,8 +133,10 @@ public final class AppController {
     switch command {
     case .captureArea:
       await captureArea()
+    case .openSettings:
+      settingsWindow.showSettings()
     case .quit:
-      application.quit()
+      await quit()
     }
   }
 
@@ -134,30 +161,79 @@ public final class AppController {
     }
   }
 
-  // MARK: Quick Access
+  // MARK: Settings
 
-  /// The buttons of every Thumbnail, in reading order.
-  public var thumbnailButtons: [ThumbnailButton] {
-    [
-      ThumbnailButton(title: "Copy", action: .copy),
-      ThumbnailButton(title: "Close", action: .close),
-    ]
+  /// Asks the user where to save captures from now on.
+  public func chooseSaveFolder() async {
+    _ = await saver.chooseFolder()
   }
+
+  /// What the file would be called if the user captured and saved now.
+  public var exampleFileName: String {
+    saver.exampleFileName.numbered(1)
+  }
+
+  // MARK: Quick Access
 
   /// Does what the user asked for with one Thumbnail, and returns when it is done.
   public func perform(_ action: ThumbnailAction, on id: Thumbnail.ID) async {
     guard let thumbnail = thumbnails.first(where: { $0.id == id }) else { return }
     switch action {
     case .copy:
-      if !clipboard.write(png: thumbnail.png) {
-        _ = await messages.present(.copyFailed)
-      }
+      await copy(thumbnail.export)
+    case .save:
+      await save(thumbnail)
     case .close:
-      thumbnails.removeAll { $0.id == id }
-      showThumbnails()
-      if let file = draggedFiles.removeValue(forKey: id) {
-        await deleteTemporaryFiles { try temporaryFiles.remove(file) }
+      // Closing now would lose the Capture if the save fails. `save` closes it after success.
+      if runningSaves[id] != nil {
+        closeAfterSave.insert(id)
+      } else {
+        await close(id)
       }
+    }
+  }
+
+  private func save(_ thumbnail: Thumbnail) async {
+    let id = thumbnail.id
+    // Once at a time, or an impatient second click would write a second file.
+    guard runningSaves[id] == nil else { return }
+    let save = Task { await saver.save(thumbnail.export) }
+    runningSaves[id] = save
+    let isSaved = await save.value
+    runningSaves[id] = nil
+    let closes = closeAfterSave.remove(id) != nil
+
+    guard isSaved, let index = thumbnails.firstIndex(where: { $0.id == id }) else { return }
+    if closes {
+      await close(id)
+    } else {
+      thumbnails[index].isSaved = true
+      showThumbnails()
+    }
+  }
+
+  private func close(_ id: Thumbnail.ID) async {
+    thumbnails.removeAll { $0.id == id }
+    showThumbnails()
+    let files = draggedFiles.removeValue(forKey: id) ?? []
+    await deleteTemporaryFiles {
+      for file in files { try temporaryFiles.remove(file) }
+    }
+  }
+
+  /// Quits after the running saves, so no file is cut short. When one fails, the user was told and
+  /// Cropt stays open, because its Capture is only in its Thumbnail.
+  private func quit() async {
+    for save in runningSaves.values {
+      guard await save.value else { return }
+    }
+    application.quit()
+  }
+
+  private func copy(_ export: Export) async {
+    guard let png = await export.dataInBackground(as: .png), clipboard.write(png: png) else {
+      _ = await messages.present(.copyFailed)
+      return
     }
   }
 
@@ -169,14 +245,29 @@ public final class AppController {
     guard let thumbnail = thumbnails.first(where: { $0.id == id }) else { return nil }
     do {
       // Written again for every drag, because macOS may clear old temporary files by itself.
-      let file = try temporaryFiles.write(thumbnail.png, named: "Capture \(id.number).png")
-      draggedFiles[id] = file
+      // Encoded here and now, because macOS wants the file before the drag starts.
+      guard let data = thumbnail.export.data(as: settings[.imageFormat]) else {
+        throw CocoaError(.fileWriteUnknown)
+      }
+      let file = try temporaryFiles.write(data, named: nameForDragging(thumbnail))
+      draggedFiles[id, default: []].insert(file)
       return file
     } catch {
       // The drag cannot wait for the user to read a message.
       Task { _ = await messages.present(.dragFailed) }
       return nil
     }
+  }
+
+  /// The name of the file, with a number when another Thumbnail already has a file with that name.
+  private func nameForDragging(_ thumbnail: Thumbnail) -> String {
+    let others = draggedFiles.filter { $0.key != thumbnail.id }.values.joined()
+    // Most Macs treat `A.png` and `a.png` as the same file.
+    let taken = Set(others.map { $0.lastPathComponent.lowercased() })
+    let fileName = saver.fileName(for: thumbnail.export)
+    var number = 1
+    while taken.contains(fileName.numbered(number).lowercased()) { number += 1 }
+    return fileName.numbered(number)
   }
 
   private func deleteTemporaryFiles(_ delete: () throws -> Void) async {
@@ -189,7 +280,9 @@ public final class AppController {
 
   private func addThumbnail(of capture: Capture, on display: Display) async throws {
     async let preview = capture.preview(fitting: Self.previewLimit)
-    guard let png = await capture.pngData(), let preview = await preview else {
+    guard let export = await Export(of: capture.image, takenAt: clock.now),
+      let preview = await preview
+    else {
       throw ScreenCaptureError.failed
     }
     let id = Thumbnail.ID(number: nextThumbnailNumber)
@@ -198,7 +291,9 @@ public final class AppController {
       width: CGFloat(capture.image.width) / display.scale,
       height: CGFloat(capture.image.height) / display.scale)
     thumbnails.append(
-      Thumbnail(id: id, preview: preview, sizeOnScreen: sizeOnScreen, png: png))
+      Thumbnail(
+        id: id, preview: preview, sizeOnScreen: sizeOnScreen,
+        export: export))
     quickAccessDisplay = display
     showThumbnails()
   }

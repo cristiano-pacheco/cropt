@@ -12,14 +12,6 @@ extension Capture {
     // A very long and thin Capture still needs at least one pixel each way.
     let width = max(1, Int((CGFloat(image.width) * scale).rounded()))
     let height = max(1, Int((CGFloat(image.height) * scale).rounded()))
-    guard
-      let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
-      let canvas = unsafe CGContext(
-        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-        space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-    else { return nil }
-    canvas.interpolationQuality = .high
-    canvas.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-    return canvas.makeImage()
+    return image.redrawn(width: width, height: height, in: CGColorSpace.sRGB)
   }
 }

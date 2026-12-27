@@ -29,9 +29,22 @@ enum KnownImage {
     return try #require(image)
   }
 
-  /// Reads a PNG back, as the app that pastes it would.
-  static func decode(png: Data) throws -> CGImage {
-    let source = try #require(CGImageSourceCreateWithData(png as CFData, nil))
+  /// Makes an image of one colour, with colours measured in `colorSpace`.
+  static func make(
+    width: Int, height: Int, filledWith color: CGColor, in colorSpace: CGColorSpace
+  ) throws -> CGImage {
+    let context = unsafe CGContext(
+      data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+      space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+    let canvas = try #require(context)
+    canvas.setFillColor(color)
+    canvas.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    return try #require(canvas.makeImage())
+  }
+
+  /// Reads a PNG or JPG back, as the app that opens it would.
+  static func decode(_ data: Data) throws -> CGImage {
+    let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
     return try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
   }
 
