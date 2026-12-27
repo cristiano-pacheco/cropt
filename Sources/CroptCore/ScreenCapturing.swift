@@ -4,6 +4,8 @@ import CoreGraphics
 public enum ScreenCaptureError: Error {
   /// The user has not granted Screen Recording, or has taken it away.
   case permissionDenied
+  /// The chosen window is no longer on screen: it was closed, hidden or minimised.
+  case windowGone
   /// Anything else, such as a display that was just unplugged.
   case failed
 }
@@ -21,6 +23,18 @@ public protocol ScreenCapturing: AnyObject {
 
   /// Takes an image of the whole display at full resolution, without Cropt's own windows.
   func image(of display: Display) async throws(ScreenCaptureError) -> CGImage
+
+  /// Takes an image like `image(of:)` of every display, all as close to the same moment as macOS
+  /// allows. It throws when any display fails, so there is never only a part of the displays.
+  func imagesOfAllDisplays() async throws(ScreenCaptureError) -> [Display.ID: CGImage]
+
+  /// Takes an image of one window at full resolution, without what is in front of it or behind it.
+  ///
+  /// What the window does not cover is transparent. That can include empty margins of any size,
+  /// which CroptCore cuts off. Throws `windowGone` when the window is no longer on screen.
+  func image(
+    of window: ScreenWindow, includesShadow: Bool
+  ) async throws(ScreenCaptureError) -> CGImage
 
   /// Gives an image of `area` at full resolution, without Cropt's own windows, now and each time
   /// what it shows changes.
