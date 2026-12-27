@@ -1,0 +1,55 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+import Testing
+
+/// Images whose every pixel says where it came from: red is the column and green is the row.
+enum KnownImage {
+  /// One pixel, as red, green and blue from 0 to 255.
+  struct Pixel: Equatable {
+    var red: UInt8
+    var green: UInt8
+    var blue: UInt8
+  }
+
+  /// Makes an image of at most 256x256 pixels. `blue` tells one display from another.
+  static func make(width: Int, height: Int, blue: UInt8 = 0) throws -> CGImage {
+    var bytes = Data(capacity: width * height * 4)
+    for row in 0..<height {
+      for column in 0..<width {
+        bytes.append(contentsOf: [UInt8(column), UInt8(row), blue, 255])
+      }
+    }
+    let provider = try #require(CGDataProvider(data: bytes as CFData))
+    let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+    let image = unsafe CGImage(
+      width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
+      space: colorSpace, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+      provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+    return try #require(image)
+  }
+
+  /// Reads a PNG back, as the app that pastes it would.
+  static func decode(png: Data) throws -> CGImage {
+    let source = try #require(CGImageSourceCreateWithData(png as CFData, nil))
+    return try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+  }
+
+  /// The pixels of `image`, from top to bottom, each row from left to right.
+  static func rows(of image: CGImage) throws -> [[Pixel]] {
+    let width = image.width
+    let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+    let context = unsafe CGContext(
+      data: nil, width: width, height: image.height, bitsPerComponent: 8, bytesPerRow: width * 4,
+      space: colorSpace, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+    let canvas = try #require(context)
+    canvas.draw(image, in: CGRect(x: 0, y: 0, width: width, height: image.height))
+    let bytes = [UInt8](try #require(canvas.makeImage()?.dataProvider?.data as Data?))
+    return (0..<image.height).map { row in
+      (0..<width).map { column in
+        let start = (row * width + column) * 4
+        return Pixel(red: bytes[start], green: bytes[start + 1], blue: bytes[start + 2])
+      }
+    }
+  }
+}
