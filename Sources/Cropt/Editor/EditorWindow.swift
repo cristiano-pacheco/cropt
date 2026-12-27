@@ -63,7 +63,9 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
 
   /// Redraws the image after every change, whoever made it.
   private func followEditor() {
-    let changes = Observations { [editor] in (editor.content, editor.tool, editor.shownArea) }
+    let changes = Observations { [editor] in
+      (editor.content, editor.tool, editor.shownArea, editor.selectedAnnotation?.id)
+    }
     updates = Task { [weak self] in
       for await _ in changes {
         guard let self else { return }
