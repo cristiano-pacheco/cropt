@@ -23,8 +23,11 @@ final class MenuBarIcon: NSObject {
     menu.appearance = NSAppearance(named: .aqua)
     for item in items {
       let menuItem = NSMenuItem(
-        title: item.title, action: #selector(menuItemChosen), keyEquivalent: item.shortcut.key)
-      menuItem.keyEquivalentModifierMask = modifierFlags(for: item.shortcut)
+        title: item.title, action: #selector(menuItemChosen),
+        keyEquivalent: item.shortcut?.key ?? "")
+      if let shortcut = item.shortcut {
+        menuItem.keyEquivalentModifierMask = modifierFlags(for: shortcut)
+      }
       menuItem.target = self
       menuItem.representedObject = item.command
       menu.addItem(menuItem)
