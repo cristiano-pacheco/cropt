@@ -1,5 +1,6 @@
 import AppKit
 import CroptCore
+import OSLog
 import ScreenCaptureKit
 
 /// Captures the real displays with ScreenCaptureKit.
@@ -7,6 +8,9 @@ import ScreenCaptureKit
 final class DisplayScreen: ScreenCapturing {
   private static let permissionSettings = URL(
     string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
+
+  private static let log = Logger(
+    subsystem: "io.github.cristiano-pacheco.cropt", category: "FrozenScreen")
 
   var hasPermission: Bool {
     CGPreflightScreenCaptureAccess()
@@ -25,14 +29,30 @@ final class DisplayScreen: ScreenCapturing {
   func image(of display: Display) async throws(ScreenCaptureError) -> CGImage {
     do {
       let (filter, _) = try await filterWithoutCropt(for: display)
-      let configuration = SCStreamConfiguration()
-      let scale = CGFloat(filter.pointPixelScale)
-      configuration.width = Int((filter.contentRect.width * scale).rounded())
-      configuration.height = Int((filter.contentRect.height * scale).rounded())
-      configuration.captureResolution = .best
-      configuration.showsCursor = false
-      return try await SCScreenshotManager.captureImage(
-        contentFilter: filter, configuration: configuration)
+      return try await Self.image(filter)
+    } catch {
+      throw ScreenCaptureError(error)
+    }
+  }
+
+  func imagesOfAllDisplays() async throws(ScreenCaptureError) -> [Display.ID: CGImage] {
+    let start = ContinuousClock.now
+    do {
+      let content = try await Self.shareableContent()
+      let filters = content.displays.map { display in
+        (display.displayID, Self.filterWithoutCropt(for: display, in: content).filter)
+      }
+      guard !filters.isEmpty else { throw ScreenCaptureError.failed }
+      // Starts every image before waiting for the first one, so all show nearly the same moment.
+      let captures = filters.map { id, filter in (id, Task { try await Self.image(filter) }) }
+      // When one fails, the others stop too. Finished ones ignore this.
+      defer { for (_, capture) in captures { capture.cancel() } }
+      var images: [Display.ID: CGImage] = [:]
+      for (id, capture) in captures { images[id] = try await capture.value }
+      // Only a duration and a count: nothing here says what was on screen.
+      Self.log.notice(
+        "Froze \(images.count) displays in \(start.duration(to: .now), privacy: .public)")
+      return images
     } catch {
       throw ScreenCaptureError(error)
     }
@@ -73,6 +93,17 @@ final class DisplayScreen: ScreenCapturing {
   /// More points than the largest shadow of macOS reaches on any side of a window.
   private static let roomForShadow: CGFloat = 150
 
+  private static func image(_ filter: SCContentFilter) async throws -> CGImage {
+    let configuration = SCStreamConfiguration()
+    let scale = CGFloat(filter.pointPixelScale)
+    configuration.width = Int((filter.contentRect.width * scale).rounded())
+    configuration.height = Int((filter.contentRect.height * scale).rounded())
+    configuration.captureResolution = .best
+    configuration.showsCursor = false
+    return try await SCScreenshotManager.captureImage(
+      contentFilter: filter, configuration: configuration)
+  }
+
   func frames(of area: AreaSelection) -> AsyncThrowingStream<CGImage, any Error> {
     let (frames, continuation) = AsyncThrowingStream.makeStream(
       of: CGImage.self, bufferingPolicy: .bufferingNewest(1))
@@ -106,11 +137,20 @@ final class DisplayScreen: ScreenCapturing {
   private func filterWithoutCropt(
     for display: Display
   ) async throws -> (filter: SCContentFilter, isCroptLeftOut: Bool) {
-    let content = try await SCShareableContent.excludingDesktopWindows(
-      false, onScreenWindowsOnly: false)
+    let content = try await Self.shareableContent()
     guard let target = content.displays.first(where: { $0.displayID == display.id }) else {
       throw ScreenCaptureError.failed
     }
+    return Self.filterWithoutCropt(for: target, in: content)
+  }
+
+  private static func shareableContent() async throws -> SCShareableContent {
+    try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+  }
+
+  private static func filterWithoutCropt(
+    for target: SCDisplay, in content: SCShareableContent
+  ) -> (filter: SCContentFilter, isCroptLeftOut: Bool) {
     let cropt = content.applications.filter { $0.processID == getpid() }
     let filter = SCContentFilter(
       display: target, excludingApplications: cropt, exceptingWindows: [])

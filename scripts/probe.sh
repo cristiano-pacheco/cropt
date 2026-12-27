@@ -1,6 +1,7 @@
 #!/bin/bash
 # Runs one technical check inside a signed, sandboxed app:
 #   scripts/probe.sh capture   needs the Screen Recording permission for CroptProbe
+#   scripts/probe.sh freeze    needs the same permission; measures the delay of Frozen Screen
 #   scripts/probe.sh hotkey    needs someone to press Option+Shift+4
 #
 # The app is built once and then reused, because an ad-hoc rebuild loses the permission.
@@ -11,9 +12,9 @@ cd "$(dirname "$0")/.."
 mode="${1:-}"
 option="${2:-}"
 case "$mode$option" in
-  capture | hotkey | capture--rebuild | hotkey--rebuild) ;;
+  capture | freeze | hotkey | capture--rebuild | freeze--rebuild | hotkey--rebuild) ;;
   *)
-    echo "usage: scripts/probe.sh capture|hotkey [--rebuild]" >&2
+    echo "usage: scripts/probe.sh capture|freeze|hotkey [--rebuild]" >&2
     exit 64
     ;;
 esac

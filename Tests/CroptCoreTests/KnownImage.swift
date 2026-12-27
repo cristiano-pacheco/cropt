@@ -20,7 +20,12 @@ enum KnownImage {
         bytes.append(contentsOf: [UInt8(column), UInt8(row), blue, 255])
       }
     }
-    let provider = try #require(CGDataProvider(data: bytes as CFData))
+    return try make(width: width, height: height, bytes: NSData(data: bytes))
+  }
+
+  /// Makes an image that keeps `bytes`, with 4 for each pixel, in memory for as long as it lives.
+  static func make(width: Int, height: Int, bytes: NSData) throws -> CGImage {
+    let provider = try #require(CGDataProvider(data: bytes))
     let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))
     let image = unsafe CGImage(
       width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
