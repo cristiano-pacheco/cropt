@@ -12,6 +12,8 @@ public protocol ApplicationControlling: AnyObject {
 public enum AppCommand: Equatable, Sendable {
   /// Let the user drag a rectangle and show a Thumbnail of that part of the screen.
   case captureArea
+  /// Let the user drag a rectangle and scroll what is under it, and show a Thumbnail of all of it.
+  case captureScrolling
   /// End the application.
   case quit
 }
@@ -35,10 +37,12 @@ public final class AppController {
   private let application: any ApplicationControlling
   private let screen: any ScreenCapturing
   private let areaSelector: any AreaSelecting
+  private let scrollingControls: any ScrollingControlsPresenting
   private let clipboard: any ClipboardWriting
   private let quickAccess: any QuickAccessPresenting
   private let temporaryFiles: any TemporaryFileStoring
   private let messages: any MessagePresenting
+  private let tallestScrollingCapture: Int
   private var isCapturing = false
 
   /// The Thumbnails on screen, oldest first.
@@ -50,6 +54,7 @@ public final class AppController {
   private var draggedFiles: [Thumbnail.ID: URL] = [:]
 
   private static let captureAreaShortcut = Shortcut(key: "4", modifiers: [.option, .shift])
+  private static let captureScrollingShortcut = Shortcut(key: "6", modifiers: [.option, .shift])
 
   /// The largest preview, in pixels: sharp on a Retina display, which has 2 pixels per point.
   private static let previewLimit: CGSize = {
@@ -58,22 +63,28 @@ public final class AppController {
   }()
 
   /// Creates a controller that reaches macOS only through these parameters.
+  ///
+  /// `tallestScrollingCapture` is in pixels. JPEG files cannot be taller than 65,535 pixels.
   public init(
     application: any ApplicationControlling,
     screen: any ScreenCapturing,
     areaSelector: any AreaSelecting,
+    scrollingControls: any ScrollingControlsPresenting,
     clipboard: any ClipboardWriting,
     quickAccess: any QuickAccessPresenting,
     temporaryFiles: any TemporaryFileStoring,
-    messages: any MessagePresenting
+    messages: any MessagePresenting,
+    tallestScrollingCapture: Int = 60_000
   ) {
     self.application = application
     self.screen = screen
     self.areaSelector = areaSelector
+    self.scrollingControls = scrollingControls
     self.clipboard = clipboard
     self.quickAccess = quickAccess
     self.temporaryFiles = temporaryFiles
     self.messages = messages
+    self.tallestScrollingCapture = tallestScrollingCapture
   }
 
   /// Gets Cropt ready. Call it once, when the application opens.
@@ -94,13 +105,19 @@ public final class AppController {
     [
       AppMenuItem(title: "Capture Area", shortcut: Self.captureAreaShortcut, command: .captureArea),
       AppMenuItem(
+        title: "Capture Scrolling Content", shortcut: Self.captureScrollingShortcut,
+        command: .captureScrolling),
+      AppMenuItem(
         title: "Quit Cropt", shortcut: Shortcut(key: "q", modifiers: [.command]), command: .quit),
     ]
   }
 
   /// The shortcuts that work while any app is in front.
   public var globalShortcuts: [GlobalShortcut] {
-    [GlobalShortcut(keys: Self.captureAreaShortcut, command: .captureArea)]
+    [
+      GlobalShortcut(keys: Self.captureAreaShortcut, command: .captureArea),
+      GlobalShortcut(keys: Self.captureScrollingShortcut, command: .captureScrolling),
+    ]
   }
 
   /// Does what the user asked for, and returns when it is done.
@@ -108,12 +125,32 @@ public final class AppController {
     switch command {
     case .captureArea:
       await captureArea()
+    case .captureScrolling:
+      await captureScrolling()
     case .quit:
       application.quit()
     }
   }
 
   private func captureArea() async {
+    await capture { selection in
+      let displayImage = try await screen.image(of: selection.display)
+      guard let capture = Capture(of: selection, in: displayImage) else {
+        throw ScreenCaptureError.failed
+      }
+      return capture
+    }
+  }
+
+  private func captureScrolling() async {
+    let session = ScrollingSession(
+      screen: screen, controls: scrollingControls, tallestImage: tallestScrollingCapture)
+    await capture { try await session.capture($0) }
+  }
+
+  /// Lets the user choose an area and shows a Thumbnail of the Capture that `take` makes of it.
+  /// `take` returns `nil` when the user cancels.
+  private func capture(_ take: (AreaSelection) async throws -> Capture?) async {
     // One at a time: a second shortcut press must not open another selection.
     guard !isCapturing else { return }
     isCapturing = true
@@ -122,10 +159,10 @@ public final class AppController {
     guard screen.hasPermission else { return await askForPermission() }
     guard let selection = await areaSelector.selectArea() else { return }
     do {
-      let displayImage = try await screen.image(of: selection.display)
-      guard let capture = Capture(of: selection, in: displayImage) else {
-        throw ScreenCaptureError.failed
-      }
+      // Closes only after the Thumbnail is there, because a tall image takes a moment. Does nothing
+      // for the other Capture Modes.
+      defer { scrollingControls.close() }
+      guard let capture = try await take(selection) else { return }
       try await addThumbnail(of: capture, on: selection.display)
     } catch ScreenCaptureError.permissionDenied {
       await askForPermission()

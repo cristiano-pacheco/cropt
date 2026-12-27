@@ -9,18 +9,20 @@ struct InMemoryCropt {
   let user = ScriptedUser()
   let clipboard: InMemoryClipboard
   let quickAccess = InMemoryQuickAccess()
+  let scrollingControls = InMemoryScrollingControls()
   let controller: AppController
 
   init(
     screen: InMemoryScreen = InMemoryScreen(), clipboard: InMemoryClipboard? = nil,
-    temporaryFiles: InMemoryTemporaryFiles? = nil
+    temporaryFiles: InMemoryTemporaryFiles? = nil, tallestScrollingCapture: Int = 60_000
   ) {
     let clipboard = clipboard ?? InMemoryClipboard()
     self.clipboard = clipboard
     controller = AppController(
-      application: application, screen: screen, areaSelector: user, clipboard: clipboard,
-      quickAccess: quickAccess, temporaryFiles: temporaryFiles ?? InMemoryTemporaryFiles(),
-      messages: user)
+      application: application, screen: screen, areaSelector: user,
+      scrollingControls: scrollingControls, clipboard: clipboard, quickAccess: quickAccess,
+      temporaryFiles: temporaryFiles ?? InMemoryTemporaryFiles(), messages: user,
+      tallestScrollingCapture: tallestScrollingCapture)
   }
 
   /// Lets the user capture `rect` of `display`.
