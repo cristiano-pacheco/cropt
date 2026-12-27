@@ -8,7 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private let quickAccess = QuickAccessStack()
   private let pinWindows = PinWindows()
   private let settingsWindow: SettingsWindow
-  private let globalShortcuts = GlobalShortcuts()
+  private let globalShortcuts: GlobalShortcuts
   private let controller: AppController
   private var menuBarIcon: MenuBarIcon?
 
@@ -16,13 +16,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     self.application = application
     let settingsWindow = SettingsWindow(application: application)
     self.settingsWindow = settingsWindow
+    let hotKeys = HotKeys()
+    let globalShortcuts = GlobalShortcuts(hotKeys: hotKeys)
+    self.globalShortcuts = globalShortcuts
     self.controller = AppController(
       application: RunningApplication(application),
       screen: DisplayScreen(),
       areaSelector: AreaSelectionOverlay(),
       windowSelector: WindowSelectionOverlay(),
       scrollingControls: ScrollingControls(),
-      selfTimer: SelfTimerPanel(),
+      selfTimer: SelfTimerPanel(hotKeys: hotKeys),
       clipboard: Clipboard(.general),
       quickAccess: quickAccess,
       pins: pinWindows,

@@ -13,4 +13,12 @@ public struct KeyCombination: Hashable, Codable, Sendable {
     self.keyCode = keyCode
     self.modifiers = modifiers
   }
+
+  /// Escape without modifiers. It always cancels, so it can never be a shortcut.
+  public static let escape = KeyCombination(keyCode: SpecialKey.escapeCode, modifiers: [])
+
+  /// Whether the user can still type everything while Cropt listens for these keys.
+  var leavesTypingAlone: Bool {
+    !modifiers.isDisjoint(with: [.command, .option, .control])
+  }
 }
