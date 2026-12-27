@@ -11,13 +11,19 @@ public struct Thumbnail: Identifiable, Sendable {
   /// Tells this Thumbnail from the others.
   public let id: ID
   /// A small copy of the Capture, only for showing on screen.
-  public let preview: CGImage
+  public internal(set) var preview: CGImage
   /// How large the Capture was on screen, in points.
-  public let sizeOnScreen: CGSize
+  public internal(set) var sizeOnScreen: CGSize
   /// The whole Capture. This is what leaves the app.
-  let export: Export
+  var export: Export
   /// Whether the user has saved this Capture.
   var isSaved = false
+
+  /// The largest preview, in pixels: sharp on a Retina display, which has 2 pixels per point.
+  static let previewLimit: CGSize = {
+    let size = QuickAccessLayout().thumbnailSize
+    return CGSize(width: size.width * 2, height: size.height * 2)
+  }()
 
   /// The buttons to show, in reading order.
   public var buttons: [ThumbnailButton] {
@@ -26,6 +32,7 @@ public struct Thumbnail: Identifiable, Sendable {
       isSaved
         ? ThumbnailButton(title: "Saved", symbol: "checkmark.circle.fill", action: .save)
         : ThumbnailButton(title: "Save", symbol: "square.and.arrow.down", action: .save),
+      ThumbnailButton(title: "Edit", symbol: "pencil", action: .edit),
       ThumbnailButton(title: "Pin", symbol: "pin", action: .pin),
       ThumbnailButton(title: "Close", symbol: "xmark", action: .close),
     ]
@@ -38,6 +45,8 @@ public enum ThumbnailAction: Equatable, Sendable {
   case copy
   /// Write the whole image to a new file in the user's folder.
   case save
+  /// Open the Capture in the Editor.
+  case edit
   /// Keep the image floating above other windows. The Thumbnail stays, as after Copy and Save.
   case pin
   /// Take the Thumbnail off the screen and discard its Capture.

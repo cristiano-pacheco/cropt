@@ -12,6 +12,7 @@ struct InMemoryCropt {
   let pins = InMemoryPins()
   let saveFolders: InMemorySaveFolders
   let settingsWindow = InMemorySettingsWindow()
+  let editorWindows = InMemoryEditorWindows()
   let clock = InMemoryClock()
   let scrollingControls = InMemoryScrollingControls()
   let selfTimer = InMemorySelfTimer()
@@ -33,9 +34,9 @@ struct InMemoryCropt {
       scrollingControls: scrollingControls, selfTimer: selfTimer, clipboard: clipboard,
       quickAccess: quickAccess, pins: pins,
       temporaryFiles: temporaryFiles ?? InMemoryTemporaryFiles(), saveFolders: saveFolders,
-      settingsStore: settings ?? InMemorySettings(), settingsWindow: settingsWindow, clock: clock,
-      messages: user, shortcutRegistrar: shortcuts, keyboard: keyboard,
-      tallestScrollingCapture: tallestScrollingCapture)
+      settingsStore: settings ?? InMemorySettings(), settingsWindow: settingsWindow,
+      editorWindows: editorWindows, clock: clock, messages: user, shortcutRegistrar: shortcuts,
+      keyboard: keyboard, tallestScrollingCapture: tallestScrollingCapture)
   }
 
   /// Lets the user capture `rect` of `display`.
@@ -51,6 +52,13 @@ struct InMemoryCropt {
   func saveNewestThumbnail() async throws {
     let newest = try #require(quickAccess.thumbnails.last)
     await controller.perform(.save, on: newest.id)
+  }
+
+  /// Opens the Editor from the newest Thumbnail.
+  func editNewestThumbnail() async throws -> Editor {
+    let newest = try #require(quickAccess.thumbnails.last)
+    await controller.perform(.edit, on: newest.id)
+    return try #require(editorWindows.open.last)
   }
 
   /// Copies from the newest Thumbnail and reads the clipboard, as the app that pastes would.
