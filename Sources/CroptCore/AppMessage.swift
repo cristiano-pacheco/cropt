@@ -1,0 +1,37 @@
+/// Something Cropt tells the user in a small window.
+public struct AppMessage: Equatable, Sendable {
+  /// What happened, in one short sentence.
+  public let title: String
+  /// What the user can do about it.
+  public let text: String
+  /// The title of the button that helps, or `nil` when the message can only be closed.
+  public let actionTitle: String?
+
+  static let permissionNeeded = AppMessage(
+    title: "Cropt needs your permission to capture the screen",
+    text: """
+      macOS calls this permission Screen Recording. Cropt only takes still images, and they \
+      never leave your Mac.
+
+      Turn on Cropt in System Settings > Privacy & Security > Screen & System Audio Recording. \
+      Then quit Cropt and open it again.
+      """,
+    actionTitle: "Open System Settings")
+
+  static let captureFailed = AppMessage(
+    title: "Cropt could not capture the screen",
+    text: "Nothing was copied. Try again.",
+    actionTitle: nil)
+
+  static let copyFailed = AppMessage(
+    title: "Cropt could not copy the capture",
+    text: "The image is not on the clipboard. Try again.",
+    actionTitle: nil)
+}
+
+/// Shows messages to the user.
+@MainActor
+public protocol MessagePresenting: AnyObject {
+  /// Shows `message` until the user closes it. Returns whether the user chose its action.
+  func present(_ message: AppMessage) async -> Bool
+}
