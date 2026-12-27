@@ -14,7 +14,10 @@ struct StyleOptions: View {
         ToolbarSeparator()
       }
       if let sizes = controls.sizes {
+        // Dimmed instead of hidden, so the buttons beside them do not move.
         sizeButtons(sizes)
+          .disabled(!controls.offersSizes(for: editor.style))
+          .opacity(controls.offersSizes(for: editor.style) ? 1 : 0.3)
         ToolbarSeparator()
       }
       ForEach(controls.choices, id: \.self) { choice in

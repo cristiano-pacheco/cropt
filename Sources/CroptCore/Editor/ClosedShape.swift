@@ -15,7 +15,7 @@ extension AnnotationChoice.Option {
   /// Only the outline is drawn.
   public static let outlined = Self(title: "Outlined", symbol: "square")
   /// All of the shape is drawn. It hides what is beneath it.
-  public static let filled = Self(title: "Filled", symbol: "square.fill")
+  public static let filled = Self(title: "Filled", symbol: "square.fill", usesSizes: false)
 }
 
 extension ClosedShape {

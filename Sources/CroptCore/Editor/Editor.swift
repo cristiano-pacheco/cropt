@@ -152,6 +152,7 @@ public final class Editor: Identifiable {
     }
     running = (drag, content, selection)
     selection = drag.selection
+    self.drag(to: point)  // A click alone can place something, such as a Counter.
     return true
   }
 

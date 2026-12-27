@@ -18,7 +18,8 @@ struct CropDrag: EditorDrag {
     var content = press.content
     let geometry = CropGeometry(
       image: press.imageSize, ratio: content.cropRatio.value(for: press.imageSize))
-    let distance = CGVector(dx: point.x - press.point.x, dy: point.y - press.point.y)
+    let distance = press.distance(to: point)
+    guard distance != .zero else { return content }
 
     switch part {
     case .inside:

@@ -82,7 +82,7 @@ An Annotation is a value the Editor keeps in order, from bottom to top. Undo kee
    `drawing` is for kinds that one drag draws. Another kind gives its own `EditorDrag`.
 5. Add the tool to its group in `EditorToolGroups.swift`. Its button, tooltip and key come from there.
 
-Selecting, moving, resizing, changing the style, deleting and undo then work by themselves. Add the tool's key to `drawingKeys` in `EditorSelectionTests` to prove it. Test the drawing through the Export, as `EditorShapeTests` does.
+Selecting, moving, resizing, changing the style, deleting and undo then work by themselves. When one drag draws it, add the tool's key to its group in `EditorSelectionTests` to prove it. Otherwise test the same things in a file of its own. Test the drawing through the Export, as `EditorShapeTests` does.
 
 ## Style
 

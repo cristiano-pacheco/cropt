@@ -3,11 +3,24 @@ import CroptCore
 import Foundation
 import Testing
 
-/// Every kind has to pass these tests. Add the key of each new tool to `drawingKeys`.
+/// Every kind that one drag draws has to pass these tests. Add the key of its tool to its group.
 @MainActor
 @Suite("Changing Annotations")
 struct EditorSelectionTests {
-  private nonisolated static let drawingKeys = ["a", "l", "r", "e"]
+  private nonisolated static let drawingKeys =
+    shapeKeys + writingKeys + markingKeys + hidingKeys
+
+  /// Arrow, line, rectangle and ellipse.
+  private nonisolated static let shapeKeys = ["a", "l", "r", "e"]
+
+  /// Text and Counter.
+  private nonisolated static let writingKeys: [String] = []
+
+  /// Pencil, highlighter and Spotlight.
+  private nonisolated static let markingKeys: [String] = []
+
+  /// Redaction.
+  private nonisolated static let hidingKeys: [String] = []
 
   /// Where a test Annotation goes from and to. The first point is on every kind.
   private let start = CGPoint(x: 20, y: 20)
@@ -254,6 +267,43 @@ struct EditorSelectionTests {
     editor.chooseTool(withKey: "r")
     editor.drag(from: CGPoint(x: 100, y: 60), to: CGPoint(x: 500, y: 500))
     #expect(try await changedArea(editor) == CGRect(x: 100, y: 60, width: 20, height: 20))
+  }
+
+  @Test("Nothing is drawn outside the image, where it could not be seen")
+  func drawingOutside() async throws {
+    let editor = try await open()
+    for key in Self.drawingKeys {
+      editor.chooseTool(withKey: key)
+      // Along the left margin, and straight down from the right edge.
+      editor.drag(from: CGPoint(x: -20, y: 10), to: CGPoint(x: -10, y: 60))
+      editor.undo()
+      editor.chooseTool(withKey: key)
+      editor.drag(from: CGPoint(x: 120, y: 10), to: CGPoint(x: 120, y: 60))
+      let isVisible = try await changedArea(editor) != .null
+      #expect(isVisible == editor.canUndo, "\(key)")
+      editor.undo()
+    }
+  }
+
+  @Test("An Annotation cannot be moved out of sight", arguments: drawingKeys)
+  func moveOut(key: String) async throws {
+    let editor = try await open(drawing: key)
+    for corner in [CGPoint(x: 900, y: 900), CGPoint(x: -900, y: -900)] {
+      editor.drag(from: middle, to: corner)
+      #expect(try await changedArea(editor).width >= 10)
+      editor.undo()
+    }
+  }
+
+  @Test("A filled shape has no thickness to choose")
+  func filledHasNoThickness() async throws {
+    let editor = try await open()
+    editor.chooseTool(withKey: "r")
+    #expect(editor.styleControls.offersSizes(for: editor.style))
+    editor.restyle { $0[.fill] = .filled }
+    #expect(!editor.styleControls.offersSizes(for: editor.style))
+    editor.chooseTool(withKey: "a")
+    #expect(editor.styleControls.offersSizes(for: editor.style))
   }
 
   // MARK: Selecting
