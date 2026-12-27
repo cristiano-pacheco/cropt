@@ -9,9 +9,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private let pinWindows = PinWindows()
   private let settingsWindow: SettingsWindow
   private let editorWindows: EditorWindows
+  private let globalShortcuts: GlobalShortcuts
   private let controller: AppController
   private var menuBarIcon: MenuBarIcon?
-  private var globalShortcuts: GlobalShortcuts?
 
   init(application: NSApplication) {
     self.application = application
@@ -19,13 +19,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     self.settingsWindow = settingsWindow
     let editorWindows = EditorWindows(application: application)
     self.editorWindows = editorWindows
+    let hotKeys = HotKeys()
+    let globalShortcuts = GlobalShortcuts(hotKeys: hotKeys)
+    self.globalShortcuts = globalShortcuts
     self.controller = AppController(
       application: RunningApplication(application),
       screen: DisplayScreen(),
       areaSelector: AreaSelectionOverlay(),
       windowSelector: WindowSelectionOverlay(),
       scrollingControls: ScrollingControls(),
-      selfTimer: SelfTimerPanel(),
+      selfTimer: SelfTimerPanel(hotKeys: hotKeys),
       clipboard: Clipboard(.general),
       quickAccess: quickAccess,
       pins: pinWindows,
@@ -35,7 +38,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       settingsWindow: settingsWindow,
       editorWindows: editorWindows,
       clock: SystemClock(),
-      messages: MessageWindow(application: application))
+      messages: MessageWindow(application: application),
+      shortcutRegistrar: globalShortcuts,
+      keyboard: Keyboard())
   }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
@@ -58,10 +63,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       fileForDragging: { [weak self] in self?.controller.fileForDragging(from: $0) },
       fileWasDropped: { [weak self] in self?.controller.fileWasDropped(from: $0) })
     pinWindows.controller = controller
-    menuBarIcon = MenuBarIcon(items: controller.menuItems) { [weak self] in self?.perform($0) }
-    globalShortcuts = GlobalShortcuts(controller.globalShortcuts) { [weak self] in
+    menuBarIcon = MenuBarIcon(items: { [controller] in controller.menuItems }) { [weak self] in
       self?.perform($0)
     }
+    globalShortcuts.perform = { [weak self] in self?.perform($0) }
     Task { await controller.start() }
   }
 
