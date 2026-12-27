@@ -659,10 +659,14 @@ public final class AppController {
   }
 
   /// Shows the Thumbnail again after its Editor closed. When something was exported, it holds that
-  /// image, so the unedited one cannot be shared by mistake.
+  /// image, so the unedited one cannot be shared by mistake. When the user undid every change, it
+  /// holds the original.
   private func bringThumbnailBack(from editor: Editor) {
     guard let id = editor.thumbnail else { return }
-    if let last = editor.lastExport, let index = thumbnails.firstIndex(where: { $0.id == id }) {
+    let index = thumbnails.firstIndex { $0.id == id }
+    if let index, editor.isUnchanged {
+      if editor.isSaved { thumbnails[index].isSaved = true }
+    } else if let index, let last = editor.lastExport {
       let pointsPerPixel =
         thumbnails[index].sizeOnScreen.width / editor.renderer.imageBounds.width
       thumbnails[index].sizeOnScreen = CGSize(

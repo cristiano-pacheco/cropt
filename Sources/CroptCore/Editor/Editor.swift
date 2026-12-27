@@ -35,6 +35,8 @@ public final class Editor: Identifiable {
   private let original: EditorContent
   private var exported: [EditorContent] = []
   private var saved: EditorContent?
+  /// Whether the newest copy or save did not work.
+  private var lastExportFailed = false
   private var nextExportNumber = 1
   private var history = EditHistory()
   /// The drag in progress, with the content before it.
@@ -299,7 +301,20 @@ public final class Editor: Identifiable {
 
   /// Whether closing now would lose changes: they have never left Cropt.
   public var hasUnexportedChanges: Bool {
-    !content.looksSame(as: original) && !exported.contains { $0.looksSame(as: content) }
+    !isUnchanged && !hasExportedContent
+  }
+
+  /// Whether the image is as it was when the Editor opened.
+  var isUnchanged: Bool { content.looksSame(as: original) }
+
+  /// Whether closing now would lose the Capture after the user tried to export it: no Thumbnail has
+  /// it, and the copy or save did not work.
+  var wouldLoseCapture: Bool {
+    thumbnail == nil && lastExportFailed && !hasExportedContent
+  }
+
+  private var hasExportedContent: Bool {
+    exported.contains { $0.looksSame(as: content) }
   }
 
   /// Whether what the window shows is what the user saved last.
@@ -309,10 +324,16 @@ public final class Editor: Identifiable {
 
   /// Remembers that `export` left Cropt.
   func didExport(_ export: EditorExport, asFile isSaved: Bool = false) {
+    lastExportFailed = false
     exported.append(export.content)
     if isSaved { saved = export.content }
     // A slow save can end after a newer version was copied.
     if export.number > (lastExport?.number ?? 0) { lastExport = export }
+  }
+
+  /// Remembers that a copy or save did not work, so closing does not lose the only copy.
+  func exportFailed() {
+    lastExportFailed = true
   }
 
   /// What the Editor shows now, ready to be exported even if the user goes on editing.

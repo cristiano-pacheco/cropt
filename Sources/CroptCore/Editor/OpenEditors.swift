@@ -125,6 +125,7 @@ final class OpenEditors {
     let task = Task {
       _ = await earlier?.value
       let isDone = await work()
+      if !isDone { editor.exportFailed() }
       running.removeAll { $0.id == id }
       return isDone
     }
@@ -161,15 +162,14 @@ final class OpenEditors {
     if let export = dragged.removeValue(forKey: editor.id) { editor.didExport(export) }
   }
 
-  /// Closes `editor`, unless the user wants to keep changes that never left Cropt. Returns whether
-  /// it closed.
+  /// Closes `editor`, unless the user wants to keep what never left Cropt. Returns whether it closed.
   func close(_ editor: Editor) async -> Bool {
     guard isOpen(editor), closing.insert(editor.id).inserted else { return false }
     defer { closing.remove(editor.id) }
     while let export = running.first(where: { $0.editor == editor.id }) {
       _ = await export.task.value
     }
-    guard await mayLoseChanges(of: editor) else { return false }
+    guard await mayClose(editor) else { return false }
 
     windows.close(editor)
     editors.removeAll { $0.id == editor.id }
@@ -186,7 +186,7 @@ final class OpenEditors {
     }
     for editor in editors where editor.hasUnexportedChanges {
       windows.bringToFront(editor)  // So the user sees which image the question is about.
-      guard await mayLoseChanges(of: editor) else { return false }
+      guard await mayClose(editor) else { return false }
     }
     return true
   }
@@ -202,9 +202,11 @@ final class OpenEditors {
     editors.contains { $0.id == id }
   }
 
-  private func mayLoseChanges(of editor: Editor) async -> Bool {
-    guard editor.hasUnexportedChanges else { return true }
-    return await messages.present(.unexportedChanges)
+  /// Asks the user when closing `editor` would lose something.
+  private func mayClose(_ editor: Editor) async -> Bool {
+    if editor.hasUnexportedChanges { return await messages.present(.unexportedChanges) }
+    if editor.wouldLoseCapture { return await messages.present(.onlyCopyInEditor) }
+    return true
   }
 
   /// The Export of exactly what `editor` shows now, when there is one already.

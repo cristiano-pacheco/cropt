@@ -70,6 +70,11 @@ public struct AppMessage: Equatable, Sendable {
     text: "You have not copied, saved or dragged out this version of the image. It will be lost.",
     actionTitle: "Discard Changes", dismissTitle: "Keep Editing", isDestructive: true)
 
+  static let onlyCopyInEditor = AppMessage(
+    title: "Close and lose this capture?",
+    text: "The last copy or save did not work, so this capture is only in this window.",
+    actionTitle: "Discard Capture", dismissTitle: "Keep Open", isDestructive: true)
+
   static let dragFailed = AppMessage(
     title: "Cropt could not prepare the image for dragging",
     text: "Your disk may be full. Copy the image instead, or free some space and try again.",
