@@ -168,7 +168,11 @@ final class TestApplication: NSApplication {
   override var mainWindow: NSWindow? { QuietMac.isOn ? QuietMac.mainWindow : super.mainWindow }
   override var isActive: Bool { QuietMac.isOn ? QuietMac.isActive : super.isActive }
   override var orderedWindows: [NSWindow] {
-    QuietMac.isOn ? QuietMac.orderedWindows : super.orderedWindows
+    if QuietMac.isOn { return QuietMac.orderedWindows }
+    // The one of `NSApplication` leaves panels out.
+    return (NSWindow.windowNumbers(options: []) ?? []).compactMap {
+      window(withWindowNumber: $0.intValue)
+    }
   }
   override var modalWindow: NSWindow? { hasOpenQuestion ? questionWindow : super.modalWindow }
 
