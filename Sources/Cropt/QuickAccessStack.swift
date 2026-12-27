@@ -79,6 +79,8 @@ private final class ThumbnailPanel: NSPanel {
     collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
     hidesOnDeactivate = false
     animationBehavior = .none
+    // Cropt is almost never the app in front, and the buttons are explained only by their tooltips.
+    allowsToolTipsWhenApplicationIsInactive = true
     title = "Thumbnail"
     contentView = thumbnailView
   }
