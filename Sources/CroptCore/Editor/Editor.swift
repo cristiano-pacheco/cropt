@@ -103,13 +103,9 @@ public final class Editor: Identifiable {
 
   /// What the pointer would take hold of at `point`, or `nil` when it is no Annotation.
   public func annotationPart(at point: CGPoint, tolerance: CGFloat) -> AnnotationPart? {
-    if let handle = selectedAnnotation?.handle(at: point, tolerance: tolerance) {
-      return .handle(handle.kind)
-    }
-    guard tool == .select, content.annotation(at: point, tolerance: tolerance) != nil else {
-      return nil
-    }
-    return .body
+    let hit = content.hit(at: point, tolerance: tolerance, selected: selectedAnnotation)
+    if let handle = hit?.handle { return .handle(handle.kind) }
+    return hit != nil && tool == .select ? .body : nil
   }
 
   /// Deletes the selected Annotation.
@@ -155,7 +151,7 @@ public final class Editor: Identifiable {
       return false
     }
     running = (drag, content, selection)
-    selection = drag.annotation
+    selection = drag.selection
     return true
   }
 

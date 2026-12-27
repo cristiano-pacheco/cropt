@@ -13,7 +13,7 @@ public struct AnnotationStyle: Equatable, Sendable {
   public init() {}
 
   /// Makes a style for a kind that needs its own.
-  public init(color: AnnotationColor, thickness: CGFloat) {
+  init(color: AnnotationColor, thickness: CGFloat) {
     self.color = color
     self.thickness = thickness
   }
@@ -26,12 +26,12 @@ public struct AnnotationStyle: Equatable, Sendable {
 }
 
 /// An opaque colour, in sRGB.
-public struct AnnotationColor: Hashable, Codable, Sendable {
+public struct AnnotationColor: Hashable, Sendable {
   /// From 0 to 1.
   public let red, green, blue: Double
 
   /// Makes a colour from parts between 0 and 1.
-  public init(red: Double, green: Double, blue: Double) {
+  init(red: Double, green: Double, blue: Double) {
     self.red = red
     self.green = green
     self.blue = blue
@@ -43,7 +43,7 @@ public struct AnnotationColor: Hashable, Codable, Sendable {
   /// The colour Annotations start with.
   public static let red = Self(red: 0.90, green: 0.16, blue: 0.16)
   /// The usual colour of a highlighter.
-  public static let yellow = Self(red: 1, green: 0.84, blue: 0)
+  static let yellow = Self(red: 1, green: 0.84, blue: 0)
   /// The usual colour to hide something with.
   public static let black = Self(red: 0, green: 0, blue: 0)
 
@@ -111,7 +111,7 @@ public struct StyleControls: Sendable {
   public static let none = StyleControls()
 
   /// Colour and thickness, as most kinds have.
-  static let line = StyleControls(
+  static let colorAndThickness = StyleControls(
     hasColor: true, sizes: Sizes(title: "Thickness", values: [2, 4, 6, 10, 16, 24]))
 
   /// The same, and something more.

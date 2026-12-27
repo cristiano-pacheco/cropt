@@ -12,8 +12,7 @@ extension BoxShaped {
   static var drawingHandle: AnnotationHandle.Kind { .box(.bottomRight) }
 
   init(at point: CGPoint, style: AnnotationStyle) {
-    let origin = CGPoint(x: point.x.rounded(), y: point.y.rounded())
-    self.init(box: CGRect(origin: origin, size: .zero), style: style)
+    self.init(box: CGRect(origin: point.onWholePixels, size: .zero), style: style)
   }
 
   var bounds: CGRect { box }

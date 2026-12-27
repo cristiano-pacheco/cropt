@@ -9,8 +9,8 @@ protocol LineShaped: DrawnByDragging {
 }
 
 extension LineShaped {
-  static var controls: StyleControls { .line }
-  static var drawingHandle: AnnotationHandle.Kind { .point(1) }
+  static var controls: StyleControls { .colorAndThickness }
+  static var drawingHandle: AnnotationHandle.Kind { .end }
 
   init(at point: CGPoint, style: AnnotationStyle) {
     self.init(start: point.onWholePixels, end: point.onWholePixels, style: style)
@@ -19,7 +19,7 @@ extension LineShaped {
   var selectionFrame: CGRect? { nil }
 
   var handles: [AnnotationHandle] {
-    [AnnotationHandle(.point(0), at: start), AnnotationHandle(.point(1), at: end)]
+    [AnnotationHandle(.start, at: start), AnnotationHandle(.end, at: end)]
   }
 
   mutating func move(by distance: CGVector) {
@@ -28,16 +28,27 @@ extension LineShaped {
   }
 
   mutating func resize(with handle: AnnotationHandle.Kind, to point: CGPoint) {
-    guard case .point(let index) = handle else { return }
     var point = point.onWholePixels
     // With both ends in one place there would be nothing to see or to take hold of.
-    if point == (index == 0 ? end : start) { point.x += 1 }
-    if index == 0 { start = point } else { end = point }
+    if point == (handle == .start ? end : start) { point.x += 1 }
+    switch handle {
+    case .start: start = point
+    case .end: end = point
+    default: break
+    }
   }
 }
 
+extension AnnotationHandle.Kind {
+  /// Where a line starts.
+  fileprivate static let start = Self.point(0)
+  /// Where a line ends, which is where an arrow points.
+  fileprivate static let end = Self.point(1)
+}
+
 extension CGPoint {
-  fileprivate var onWholePixels: CGPoint { CGPoint(x: x.rounded(), y: y.rounded()) }
+  /// The nearest corner of a pixel.
+  var onWholePixels: CGPoint { CGPoint(x: x.rounded(), y: y.rounded()) }
 }
 
 extension CGPath {

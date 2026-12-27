@@ -22,16 +22,10 @@ struct EditorCropTests {
     return editor
   }
 
-  private func drag(_ editor: Editor, from start: CGPoint, to end: CGPoint) {
-    #expect(editor.press(at: start, tolerance: 2))
-    editor.drag(to: end)
-    editor.release()
-  }
-
   @Test("The Export has only the pixels inside the crop")
   func export() async throws {
     let editor = try await cropEditor()
-    drag(editor, from: CGPoint(x: 30, y: 20), to: CGPoint(x: 70, y: 30))
+    editor.drag(from: CGPoint(x: 30, y: 20), to: CGPoint(x: 70, y: 30))
     #expect(editor.content.crop == CGRect(x: 30, y: 20, width: 40, height: 10))
 
     await cropt.controller.perform(.copy, in: editor)
@@ -46,11 +40,11 @@ struct EditorCropTests {
   @Test("A crop can be made larger again while the Editor is open")
   func enlarge() async throws {
     let editor = try await cropEditor()
-    drag(editor, from: CGPoint(x: 30, y: 20), to: CGPoint(x: 70, y: 30))
+    editor.drag(from: CGPoint(x: 30, y: 20), to: CGPoint(x: 70, y: 30))
     editor.choose(.select)
     editor.choose(.crop)
 
-    drag(editor, from: CGPoint(x: 30, y: 20), to: CGPoint(x: 10, y: 5))
+    editor.drag(from: CGPoint(x: 30, y: 20), to: CGPoint(x: 10, y: 5))
 
     #expect(editor.content.crop == CGRect(x: 10, y: 5, width: 60, height: 25))
   }
@@ -58,7 +52,7 @@ struct EditorCropTests {
   @Test("The crop tool shows the whole image, and the others only the crop")
   func shownArea() async throws {
     let editor = try await cropEditor()
-    drag(editor, from: CGPoint(x: 30, y: 20), to: CGPoint(x: 70, y: 30))
+    editor.drag(from: CGPoint(x: 30, y: 20), to: CGPoint(x: 70, y: 30))
     #expect(editor.shownArea == Self.whole)
 
     editor.choose(.select)
@@ -82,9 +76,9 @@ struct EditorCropTests {
     ])
   func handles(from start: CGPoint, expected: CGRect) async throws {
     let editor = try await cropEditor()
-    drag(editor, from: CGPoint(x: 20, y: 10), to: CGPoint(x: 80, y: 40))
+    editor.drag(from: CGPoint(x: 20, y: 10), to: CGPoint(x: 80, y: 40))
 
-    drag(editor, from: start, to: CGPoint(x: start.x + 5, y: start.y + 3))
+    editor.drag(from: start, to: CGPoint(x: start.x + 5, y: start.y + 3))
 
     #expect(editor.content.crop == expected)
   }
@@ -92,10 +86,10 @@ struct EditorCropTests {
   @Test("A drag outside the image stops at its edges, and the crop keeps its size when moved")
   func staysInside() async throws {
     let editor = try await cropEditor()
-    drag(editor, from: CGPoint(x: 60, y: 30), to: CGPoint(x: 500, y: 500))
+    editor.drag(from: CGPoint(x: 60, y: 30), to: CGPoint(x: 500, y: 500))
     #expect(editor.content.crop == CGRect(x: 60, y: 30, width: 40, height: 20))
 
-    drag(editor, from: CGPoint(x: 80, y: 40), to: CGPoint(x: -500, y: -500))
+    editor.drag(from: CGPoint(x: 80, y: 40), to: CGPoint(x: -500, y: -500))
 
     #expect(editor.content.crop == CGRect(x: 0, y: 0, width: 40, height: 20))
   }
@@ -103,10 +97,10 @@ struct EditorCropTests {
   @Test("A crop always keeps at least one pixel, and always covers whole pixels")
   func wholePixels() async throws {
     let editor = try await cropEditor()
-    drag(editor, from: CGPoint(x: 10.4, y: 10.6), to: CGPoint(x: 30.3, y: 20.2))
+    editor.drag(from: CGPoint(x: 10.4, y: 10.6), to: CGPoint(x: 30.3, y: 20.2))
     #expect(editor.content.crop == CGRect(x: 10, y: 11, width: 20, height: 9))
 
-    drag(editor, from: CGPoint(x: 30, y: 15), to: CGPoint(x: 10, y: 15))
+    editor.drag(from: CGPoint(x: 30, y: 15), to: CGPoint(x: 10, y: 15))
 
     #expect(editor.content.crop.width == 1)
   }
@@ -114,9 +108,9 @@ struct EditorCropTests {
   @Test("A click outside the crop changes nothing")
   func click() async throws {
     let editor = try await cropEditor()
-    drag(editor, from: CGPoint(x: 20, y: 10), to: CGPoint(x: 60, y: 40))
+    editor.drag(from: CGPoint(x: 20, y: 10), to: CGPoint(x: 60, y: 40))
 
-    drag(editor, from: CGPoint(x: 90, y: 45), to: CGPoint(x: 91, y: 45))
+    editor.drag(from: CGPoint(x: 90, y: 45), to: CGPoint(x: 91, y: 45))
 
     #expect(editor.content.crop == CGRect(x: 20, y: 10, width: 40, height: 30))
   }
@@ -130,15 +124,15 @@ struct EditorCropTests {
     #expect(editor.content.crop == CGRect(x: 25, y: 0, width: 50, height: 50))
 
     // A corner keeps the opposite corner where it is.
-    drag(editor, from: CGPoint(x: 75, y: 50), to: CGPoint(x: 55, y: 45))
+    editor.drag(from: CGPoint(x: 75, y: 50), to: CGPoint(x: 55, y: 45))
     #expect(editor.content.crop == CGRect(x: 25, y: 0, width: 45, height: 45))
 
     // An edge keeps the opposite edge, and the crop grows evenly to both sides of it.
-    drag(editor, from: CGPoint(x: 47, y: 45), to: CGPoint(x: 47, y: 21))
+    editor.drag(from: CGPoint(x: 47, y: 45), to: CGPoint(x: 47, y: 21))
     #expect(editor.content.crop == CGRect(x: 37, y: 0, width: 21, height: 21))
 
     // A new crop has the ratio too.
-    drag(editor, from: CGPoint(x: 90, y: 40), to: CGPoint(x: 70, y: 38))
+    editor.drag(from: CGPoint(x: 90, y: 40), to: CGPoint(x: 70, y: 38))
     #expect(editor.content.crop == CGRect(x: 70, y: 20, width: 20, height: 20))
   }
 
@@ -147,9 +141,9 @@ struct EditorCropTests {
     let editor = try await cropEditor()
     editor.chooseCropRatio(.wide)
 
-    drag(editor, from: CGPoint(x: 50, y: 25), to: CGPoint(x: 0, y: 0))
+    editor.drag(from: CGPoint(x: 50, y: 25), to: CGPoint(x: 0, y: 0))
     let crop = editor.content.crop
-    drag(editor, from: CGPoint(x: crop.maxX, y: crop.maxY), to: CGPoint(x: 900, y: 900))
+    editor.drag(from: CGPoint(x: crop.maxX, y: crop.maxY), to: CGPoint(x: 900, y: 900))
 
     let largest = editor.content.crop
     #expect(Self.whole.contains(largest))
@@ -161,10 +155,10 @@ struct EditorCropTests {
   func fixedRatioGrowsAtTheEdge() async throws {
     let editor = try await cropEditor()
     editor.chooseCropRatio(.square)
-    drag(editor, from: CGPoint(x: 0, y: 10), to: CGPoint(x: 20, y: 30))
+    editor.drag(from: CGPoint(x: 0, y: 10), to: CGPoint(x: 20, y: 30))
     #expect(editor.content.crop == CGRect(x: 0, y: 10, width: 20, height: 20))
 
-    drag(editor, from: CGPoint(x: 10, y: 30), to: CGPoint(x: 10, y: 40))
+    editor.drag(from: CGPoint(x: 10, y: 30), to: CGPoint(x: 10, y: 40))
 
     #expect(editor.content.crop == CGRect(x: 0, y: 10, width: 30, height: 30))
   }
@@ -172,7 +166,7 @@ struct EditorCropTests {
   @Test("Trying one ratio after another does not make the crop smaller and smaller")
   func ratiosDoNotShrink() async throws {
     let editor = try await cropEditor()
-    drag(editor, from: CGPoint(x: 40, y: 15), to: CGPoint(x: 60, y: 35))
+    editor.drag(from: CGPoint(x: 40, y: 15), to: CGPoint(x: 60, y: 35))
 
     for _ in 0..<10 {
       editor.chooseCropRatio(.wide)
@@ -190,7 +184,7 @@ struct EditorCropTests {
     editor.chooseCropRatio(.original)
     #expect(editor.content.crop == Self.whole)
 
-    drag(editor, from: CGPoint(x: 100, y: 50), to: CGPoint(x: 60, y: 30))
+    editor.drag(from: CGPoint(x: 100, y: 50), to: CGPoint(x: 60, y: 30))
 
     #expect(editor.content.crop == CGRect(x: 0, y: 0, width: 60, height: 30))
   }
@@ -231,7 +225,7 @@ struct EditorCropTests {
     editor.chooseCropRatio(.square)
     editor.undo()
 
-    drag(editor, from: CGPoint(x: 10, y: 10), to: CGPoint(x: 40, y: 30))
+    editor.drag(from: CGPoint(x: 10, y: 10), to: CGPoint(x: 40, y: 30))
 
     #expect(!editor.canRedo)
   }

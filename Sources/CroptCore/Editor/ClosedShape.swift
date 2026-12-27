@@ -2,8 +2,8 @@ import CoreGraphics
 
 /// A box with an outline, which can be filled.
 protocol ClosedShape: BoxShaped {
-  /// The outline of the shape that fills `box`.
-  static func path(in box: CGRect) -> CGPath
+  /// Adds the outline of the shape that fills `box` to `path`.
+  static func add(_ box: CGRect, to path: CGMutablePath)
 }
 
 extension AnnotationChoice {
@@ -19,7 +19,13 @@ extension AnnotationChoice.Option {
 }
 
 extension ClosedShape {
-  static var controls: StyleControls { .line.with(.fill) }
+  private static func path(in box: CGRect) -> CGPath {
+    let path = CGMutablePath()
+    add(box, to: path)
+    return path
+  }
+
+  static var controls: StyleControls { .colorAndThickness.with(.fill) }
 
   private var isFilled: Bool { style[.fill] == .filled }
 
@@ -48,32 +54,4 @@ extension ClosedShape {
       canvas.context.strokePath()
     }
   }
-}
-
-/// A rectangle. Filled, it is the safest way to hide something.
-struct RectangleAnnotation: ClosedShape {
-  let id = AnnotationID()
-  var box: CGRect
-  var style: AnnotationStyle
-
-  static func path(in box: CGRect) -> CGPath { unsafe CGPath(rect: box, transform: nil) }
-}
-
-/// An ellipse, or a circle.
-struct EllipseAnnotation: ClosedShape {
-  let id = AnnotationID()
-  var box: CGRect
-  var style: AnnotationStyle
-
-  static func path(in box: CGRect) -> CGPath { unsafe CGPath(ellipseIn: box, transform: nil) }
-}
-
-extension EditorTool {
-  /// Draws rectangles.
-  static let rectangle = drawing(
-    RectangleAnnotation.self, title: "Rectangle", symbol: "rectangle", key: "r")
-
-  /// Draws ellipses.
-  static let ellipse = drawing(
-    EllipseAnnotation.self, title: "Ellipse", symbol: "circle", key: "e")
 }
