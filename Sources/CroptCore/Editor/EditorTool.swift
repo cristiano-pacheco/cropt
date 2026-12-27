@@ -71,7 +71,7 @@ struct EditorPress {
 /// One drag with a tool, from press to release. The Editor makes one undo step of it.
 protocol EditorDrag {
   /// The Annotation to select from the press on, or `nil` to select none.
-  var annotation: AnnotationID? { get }
+  var selection: AnnotationID? { get }
   /// What the content becomes when the pointer is at `point`. It starts from the content at the
   /// press. A drag that needs the whole way of the pointer, such as a pencil, can collect it here.
   mutating func content(at point: CGPoint) -> EditorContent
@@ -79,5 +79,5 @@ protocol EditorDrag {
 
 extension EditorDrag {
   /// Most drags select nothing.
-  var annotation: AnnotationID? { nil }
+  var selection: AnnotationID? { nil }
 }

@@ -29,7 +29,7 @@ struct DrawingDrag<Kind: DrawnByDragging>: EditorDrag {
     start = DragStart(tolerance: press.tolerance)
   }
 
-  var annotation: AnnotationID? { new.id }
+  var selection: AnnotationID? { new.id }
 
   mutating func content(at point: CGPoint) -> EditorContent {
     var content = press.content
@@ -56,22 +56,14 @@ struct SelectionDrag: EditorDrag {
   /// Takes hold of the topmost Annotation under the pointer, or of a handle of the selected one.
   /// Returns `nil` when there is neither.
   init?(_ press: EditorPress) {
-    if let drag = SelectionDrag(handleAt: press) {
-      self = drag
-      return
-    }
-    guard let hit = press.content.annotation(at: press.point, tolerance: press.tolerance) else {
-      return nil
-    }
-    self.init(press, original: hit, handle: nil)
+    guard let hit = press.hit else { return nil }
+    self.init(press, original: hit.annotation, handle: hit.handle)
   }
 
   /// Takes hold only of a handle of the selected Annotation.
   init?(handleAt press: EditorPress) {
-    guard let selected = press.selected,
-      let handle = selected.handle(at: press.point, tolerance: press.tolerance)
-    else { return nil }
-    self.init(press, original: selected, handle: handle)
+    guard let hit = press.hit, let handle = hit.handle else { return nil }
+    self.init(press, original: hit.annotation, handle: handle)
   }
 
   private init(_ press: EditorPress, original: any Annotation, handle: AnnotationHandle?) {
@@ -82,7 +74,7 @@ struct SelectionDrag: EditorDrag {
     start = DragStart(tolerance: press.tolerance / 3)
   }
 
-  var annotation: AnnotationID? { original.id }
+  var selection: AnnotationID? { original.id }
 
   mutating func content(at point: CGPoint) -> EditorContent {
     var content = press.content
@@ -99,6 +91,25 @@ struct SelectionDrag: EditorDrag {
     }
     content.replace(with: annotation)
     return content
+  }
+}
+
+extension EditorPress {
+  fileprivate var hit: (annotation: any Annotation, handle: AnnotationHandle?)? {
+    content.hit(at: point, tolerance: tolerance, selected: selected)
+  }
+}
+
+extension EditorContent {
+  /// What the select tool takes hold of at `point`: a handle of the selected Annotation, or else the
+  /// topmost Annotation as a whole.
+  func hit(
+    at point: CGPoint, tolerance: CGFloat, selected: (any Annotation)?
+  ) -> (annotation: any Annotation, handle: AnnotationHandle?)? {
+    if let selected, let handle = selected.handle(at: point, tolerance: tolerance) {
+      return (selected, handle)
+    }
+    return annotation(at: point, tolerance: tolerance).map { ($0, nil) }
   }
 }
 

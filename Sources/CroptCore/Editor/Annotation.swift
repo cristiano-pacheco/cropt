@@ -58,7 +58,7 @@ public struct AnnotationHandle: Equatable, Sendable {
   public let position: CGPoint
 
   /// Describes a handle.
-  public init(_ kind: Kind, at position: CGPoint) {
+  init(_ kind: Kind, at position: CGPoint) {
     self.kind = kind
     self.position = position
   }
