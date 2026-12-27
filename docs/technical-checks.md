@@ -100,3 +100,12 @@ The script was also run on three copies signed the wrong way. It rejected the on
 ## Menu bar
 
 With `dist/Cropt.app` running, the macOS window list showed a new visible menu bar item on each of the three displays. macOS created the app's sandbox container. The app ended when it received a standard quit request. Nobody has clicked **Quit Cropt** in the menu yet; the automated test covers what the item does, not the click.
+
+## Area Capture
+
+On 2026-12-27, a person used Cropt signed with `Cropt Signing` on a Mac with three displays:
+
+- An area captured from the menu and pasted into another app was sharp and showed only the selected area, without the dimming, border or size label.
+- The person was asked to check a capture on each of the other two displays, Escape leaving the clipboard unchanged, and the permission message with Screen Recording turned off. They answered that it worked, without details for each check.
+
+Not observed: Option+Shift+4 firing (ticket 291), the image's pixel size compared with the size label, and the permission surviving a rebuild. Full resolution rests on the scale tests and the sharp image.
