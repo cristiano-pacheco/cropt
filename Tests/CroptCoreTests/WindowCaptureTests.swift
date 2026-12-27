@@ -58,6 +58,18 @@ struct WindowCaptureTests {
     #expect(try KnownImage.alphas(of: thumbnail.preview) == Self.plain)
   }
 
+  @Test("A Window Capture works the same with Frozen Screen turned on")
+  func ignoresFrozenScreen() async throws {
+    let cropt = try makeCropt()
+    cropt.controller.settings[.includesShadow] = false
+    cropt.controller.settings[.freezesScreen] = true
+
+    await cropt.controller.perform(.captureWindow)
+
+    let thumbnail = try #require(cropt.quickAccess.thumbnails.first)
+    #expect(try KnownImage.alphas(of: thumbnail.preview) == Self.plain)
+  }
+
   @Test("Option+Shift+5 starts a Window Capture")
   func startFromShortcut() async throws {
     let cropt = try makeCropt()

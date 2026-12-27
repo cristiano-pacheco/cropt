@@ -74,24 +74,10 @@ final class ThumbnailView: NSView {
 
   private func makeButton(_ button: ThumbnailButton) -> NSButton {
     let view = ActionButton(title: button.title, target: nil, action: nil)
+    // Icons leave room for every action.
+    view.showIcon(button.symbol)
     view.clicked = { [id, handlers] in handlers.perform(button.action, id) }
     return view
-  }
-}
-
-/// A button that works on the first click, although its window never takes the keyboard.
-final class ActionButton: NSButton {
-  var clicked: (() -> Void)?
-
-  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
-  override func sendAction(_ action: Selector?, to target: Any?) -> Bool {
-    // The second click of a double click would save a second file.
-    if let event = NSApp.currentEvent, event.type == .leftMouseUp, event.clickCount > 1 {
-      return true
-    }
-    clicked?()
-    return true
   }
 }
 
