@@ -1,0 +1,86 @@
+import CoreGraphics
+import CoreText
+
+/// The text the user is writing, for the view that takes the keys.
+///
+/// The Editor already draws the letters. So the view shows only the insertion point and what is
+/// selected, and has to break lines and place letters as described here.
+public struct TypingField {
+  /// Stays the same while the user writes in the same text.
+  public let id: AnnotationID
+  /// What is written now.
+  public let text: String
+  /// The font, for a view in which one unit is one pixel of the image.
+  public let font: CTFont
+  /// How far each line is from the next, in pixels of the image.
+  public let lineHeight: CGFloat
+  /// Where the text is, in pixels of the original image.
+  public let box: CGRect
+  /// The colour of the letters.
+  public let color: AnnotationColor
+
+  init(_ text: TextAnnotation) {
+    id = text.id
+    self.text = text.text
+    font = text.font
+    lineHeight = TextAnnotation.lineHeight(of: font)
+    box = text.box
+    color = text.style.color
+  }
+
+  /// Prepares text from another app: it keeps its lines, and loses what cannot be seen or placed.
+  public static func cleaned(_ pasted: String) -> String {
+    pasted.reduce(into: "") { result, character in
+      if character.isNewline {
+        result.append("\n")
+      } else if character == "\t" {
+        result.append("    ")
+      } else if character.unicodeScalars.contains(where: {
+        $0.properties.generalCategory != .control
+      }) {
+        result.append(character)
+      }
+    }
+  }
+}
+
+/// One session of typing, from the click that starts it until the user does something else. The
+/// Editor makes one undo step of it.
+struct Typing {
+  /// The content before the session.
+  let before: EditorContent
+  private(set) var text: TextAnnotation
+  private let start: CGPoint
+  private let area: CGRect
+
+  init(in text: TextAnnotation, of content: EditorContent) {
+    before = content
+    self.text = text
+    start = text.origin
+    let isNew = content.annotation(text.id) == nil
+    area = isNew ? content.crop : content.crop.union(text.box)
+    change { _ in }
+  }
+
+  /// Changes the text, and moves it back into the image when it grew past the edge.
+  mutating func change(_ body: (inout TextAnnotation) -> Void) {
+    body(&text)
+    let size = text.box.size
+    text.origin = CGPoint(
+      x: max(area.minX, min(start.x, area.maxX - size.width)),
+      y: max(area.minY, min(start.y, area.maxY - size.height)))
+  }
+
+  /// The content with what is written so far. A text without letters is not in it.
+  var content: EditorContent {
+    var content = before
+    if !text.isVisible {
+      content.annotations.removeAll { $0.id == text.id }
+    } else if before.annotation(text.id) == nil {
+      content.annotations.append(text)
+    } else {
+      content.replace(with: text)
+    }
+    return content
+  }
+}
