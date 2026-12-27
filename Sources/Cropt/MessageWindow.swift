@@ -19,8 +19,14 @@ final class MessageWindow: MessagePresenting {
     alert.window.level = .floating
     alert.window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
     if let actionTitle = message.actionTitle {
-      alert.addButton(withTitle: actionTitle)
-      alert.addButton(withTitle: "Not Now")
+      let action = alert.addButton(withTitle: actionTitle)
+      let dismiss = alert.addButton(withTitle: message.dismissTitle)
+      if message.isDestructive {
+        // Return, the easiest key to press, must not lose anything.
+        action.hasDestructiveAction = true
+        action.keyEquivalent = ""
+        dismiss.keyEquivalent = "\r"
+      }
     } else {
       alert.addButton(withTitle: "OK")
     }

@@ -6,6 +6,10 @@ public struct AppMessage: Equatable, Sendable {
   public let text: String
   /// The title of the button that helps, or `nil` when the message can only be closed.
   public let actionTitle: String?
+  /// The title of the button that only closes the message, when there is also an action.
+  public private(set) var dismissTitle = "Not Now"
+  /// Whether the action loses something, so it must not be chosen by pressing Return in a hurry.
+  public private(set) var isDestructive = false
 
   static let permissionNeeded = AppMessage(
     title: "Cropt needs your permission to capture the screen",
@@ -51,10 +55,20 @@ public struct AppMessage: Equatable, Sendable {
   static let saveFailed = AppMessage(
     title: "Cropt could not save the capture",
     text: """
-      The capture is still in its Thumbnail. The disk may be full or may not accept the file name. \
+      The capture is still open in Cropt. The disk may be full or may not accept the file name. \
       Free some space, or choose another folder or name in Settings, and save again.
       """,
     actionTitle: nil)
+
+  static let editorFailed = AppMessage(
+    title: "Cropt could not open the Editor",
+    text: "Your Mac may be low on memory. Close some windows and try again.",
+    actionTitle: nil)
+
+  static let unexportedChanges = AppMessage(
+    title: "Close without exporting your changes?",
+    text: "You have not copied, saved or dragged out this version of the image. It will be lost.",
+    actionTitle: "Discard Changes", dismissTitle: "Keep Editing", isDestructive: true)
 
   static let dragFailed = AppMessage(
     title: "Cropt could not prepare the image for dragging",

@@ -54,34 +54,32 @@ public final class AppController {
   private let windowSelector: any WindowSelecting
   private let scrollingControls: any ScrollingControlsPresenting
   private let selfTimer: any SelfTimerPresenting
-  private let clipboard: any ClipboardWriting
   private let quickAccess: any QuickAccessPresenting
   private let temporaryFiles: any TemporaryFileStoring
   private let settingsWindow: any SettingsPresenting
   private let clock: any Timekeeping
   private let messages: any MessagePresenting
   private let saver: ExportSaver
+  private let copier: ExportCopier
+  private let editors: OpenEditors
+  private let draggedFiles: DraggedFiles
   private let pinBoard: PinBoard
   private let tallestScrollingCapture: Int
   private var isCapturing = false
+  /// Whether the user already agreed to quit, so nothing is asked twice.
+  private var isQuitting = false
 
   /// The Thumbnails on screen, oldest first.
   private var thumbnails: [Thumbnail] = []
   /// Where the stack is: the display of the newest Capture.
   private var quickAccessDisplay: Display?
   private var nextThumbnailNumber = 1
-  /// The temporary files made for dragging. A Thumbnail has several when the user changed how files
-  /// are named between two drags.
-  private var draggedFiles: [Thumbnail.ID: Set<URL>] = [:]
+  /// The Thumbnails whose Capture is in an Editor. They are not on screen until it closes, because
+  /// they would give away the unedited image.
+  private var beingEdited: Set<Thumbnail.ID> = []
   private var runningSaves: [Thumbnail.ID: Task<Bool, Never>] = [:]
   /// The Thumbnails the user closed while they were being saved.
   private var closeAfterSave: Set<Thumbnail.ID> = []
-
-  /// The largest preview, in pixels: sharp on a Retina display, which has 2 pixels per point.
-  private static let previewLimit: CGSize = {
-    let size = QuickAccessLayout().thumbnailSize
-    return CGSize(width: size.width * 2, height: size.height * 2)
-  }()
 
   /// Creates a controller that reaches macOS only through these parameters.
   ///
@@ -100,6 +98,7 @@ public final class AppController {
     saveFolders: any SaveFolderAccessing,
     settingsStore: any SettingsStoring,
     settingsWindow: any SettingsPresenting,
+    editorWindows: any EditorPresenting,
     clock: any Timekeeping,
     messages: any MessagePresenting,
     shortcutRegistrar: any GlobalShortcutRegistering,
@@ -112,7 +111,6 @@ public final class AppController {
     self.windowSelector = windowSelector
     self.scrollingControls = scrollingControls
     self.selfTimer = selfTimer
-    self.clipboard = clipboard
     self.quickAccess = quickAccess
     self.temporaryFiles = temporaryFiles
     self.settingsWindow = settingsWindow
@@ -124,6 +122,10 @@ public final class AppController {
       settings: settings, registrar: shortcutRegistrar, keyboard: keyboard)
     self.saver = ExportSaver(
       folders: saveFolders, settings: settings, clock: clock, messages: messages)
+    self.copier = ExportCopier(clipboard: clipboard, messages: messages)
+    self.editors = OpenEditors(
+      windows: editorWindows, copier: copier, saver: saver, messages: messages)
+    self.draggedFiles = DraggedFiles(temporaryFiles)
     self.pinBoard = PinBoard(presenter: pins, messages: messages)
     self.tallestScrollingCapture = tallestScrollingCapture
   }
@@ -296,12 +298,14 @@ public final class AppController {
 
   /// Does what the user asked for with one Thumbnail, and returns when it is done.
   public func perform(_ action: ThumbnailAction, on id: Thumbnail.ID) async {
-    guard let thumbnail = thumbnails.first(where: { $0.id == id }) else { return }
+    guard let thumbnail = thumbnailOnScreen(id) else { return }
     switch action {
     case .copy:
-      await copy(thumbnail.export)
+      _ = await copier.copy(thumbnail.export)
     case .save:
       await save(thumbnail)
+    case .edit:
+      await edit(id)
     case .pin:
       // The stack is on the display where the user clicked.
       guard let quickAccessDisplay else { return }
@@ -339,26 +343,29 @@ public final class AppController {
   private func close(_ id: Thumbnail.ID) async {
     thumbnails.removeAll { $0.id == id }
     showThumbnails()
-    let files = draggedFiles.removeValue(forKey: id) ?? []
-    await deleteTemporaryFiles {
-      for file in files { try temporaryFiles.remove(file) }
-    }
+    await deleteTemporaryFiles { try draggedFiles.remove(for: .thumbnail(id)) }
   }
 
-  /// Quits after the running saves, so no file is cut short. When one fails, the user was told and
-  /// Cropt stays open, because its Capture is only in its Thumbnail.
   private func quit() async {
-    for save in runningSaves.values {
-      guard await save.value else { return }
-    }
-    application.quit()
+    if await mayQuit() { application.quit() }
   }
 
-  private func copy(_ export: Export) async {
-    guard let png = await export.dataInBackground(as: .png), clipboard.write(png: png) else {
-      _ = await messages.present(.copyFailed)
-      return
+  /// Whether Cropt has to wait for `mayQuit` before it ends. When not, it can end at once.
+  public var needsTimeToQuit: Bool {
+    !isQuitting && (!runningSaves.isEmpty || editors.needsTimeToQuit)
+  }
+
+  /// Waits for the running saves, so no file is cut short, and asks about changes in the Editors
+  /// that never left Cropt. Returns whether Cropt may end now.
+  ///
+  /// When a save fails, the user was told and Cropt stays open, because its image is nowhere else.
+  public func mayQuit() async -> Bool {
+    for save in runningSaves.values {
+      guard await save.value else { return false }
     }
+    guard await editors.mayQuit() else { return false }
+    isQuitting = true
+    return true
   }
 
   /// Writes the whole image to a temporary file that the user can drag into another app.
@@ -366,32 +373,24 @@ public final class AppController {
   /// The file exists until the Thumbnail closes. Returns `nil`, and tells the user, when it could
   /// not be written.
   public func fileForDragging(_ id: Thumbnail.ID) -> URL? {
-    guard let thumbnail = thumbnails.first(where: { $0.id == id }) else { return nil }
+    guard let thumbnail = thumbnailOnScreen(id) else { return nil }
+    return fileForDragging(thumbnail.export, from: .thumbnail(id))
+  }
+
+  /// `export` is `nil` when it could not be made.
+  private func fileForDragging(_ export: Export?, from owner: DraggedFiles.Owner) -> URL? {
     do {
       // Written again for every drag, because macOS may clear old temporary files by itself.
       // Encoded here and now, because macOS wants the file before the drag starts.
-      guard let data = thumbnail.export.data(as: settings[.imageFormat]) else {
+      guard let export, let data = export.data(as: settings[.imageFormat]) else {
         throw CocoaError(.fileWriteUnknown)
       }
-      let file = try temporaryFiles.write(data, named: nameForDragging(thumbnail))
-      draggedFiles[id, default: []].insert(file)
-      return file
+      return try draggedFiles.write(data, named: saver.fileName(for: export), for: owner)
     } catch {
       // The drag cannot wait for the user to read a message.
       Task { _ = await messages.present(.dragFailed) }
       return nil
     }
-  }
-
-  /// The name of the file, with a number when another Thumbnail already has a file with that name.
-  private func nameForDragging(_ thumbnail: Thumbnail) -> String {
-    let others = draggedFiles.filter { $0.key != thumbnail.id }.values.joined()
-    // Most Macs treat `A.png` and `a.png` as the same file.
-    let taken = Set(others.map { $0.lastPathComponent.lowercased() })
-    let fileName = saver.fileName(for: thumbnail.export)
-    var number = 1
-    while taken.contains(fileName.numbered(number).lowercased()) { number += 1 }
-    return fileName.numbered(number)
   }
 
   private func deleteTemporaryFiles(_ delete: () throws -> Void) async {
@@ -403,7 +402,7 @@ public final class AppController {
   }
 
   private func addThumbnail(of capture: Capture, on display: Display) async throws {
-    async let preview = capture.preview(fitting: Self.previewLimit)
+    async let preview = capture.preview(fitting: Thumbnail.previewLimit)
     guard let export = await Export(of: capture.image, takenAt: clock.now),
       let preview = await preview
     else {
@@ -424,7 +423,81 @@ public final class AppController {
 
   private func showThumbnails() {
     guard let quickAccessDisplay else { return }
-    quickAccess.show(thumbnails, on: quickAccessDisplay)
+    quickAccess.show(
+      thumbnails.filter { !beingEdited.contains($0.id) }, on: quickAccessDisplay)
+  }
+
+  private func thumbnailOnScreen(_ id: Thumbnail.ID) -> Thumbnail? {
+    beingEdited.contains(id) ? nil : thumbnails.first { $0.id == id }
+  }
+
+  // MARK: Editor
+
+  /// Does what the user asked for with the image in `editor`, and returns when it is done.
+  public func perform(_ action: EditorAction, in editor: Editor) async {
+    guard editors.isOpen(editor) else { return }
+    switch action {
+    case .copy:
+      await editors.copy(from: editor)
+    case .save:
+      await editors.save(from: editor)
+    case .close:
+      guard await editors.close(editor) else { return }
+      bringThumbnailBack(from: editor)
+      await deleteTemporaryFiles { try draggedFiles.remove(for: .editor(editor.id)) }
+    }
+  }
+
+  /// Gets the edited image ready, because a drag has to start at once and a large image takes a
+  /// moment. Call it when the user is likely to drag.
+  public func prepareForDragging(from editor: Editor) async {
+    await editors.prepareForDragging(from: editor)
+  }
+
+  /// Writes the edited image to a temporary file that the user can drag into another app.
+  ///
+  /// The file exists until the Editor closes. Returns `nil`, and tells the user, when it could not
+  /// be written. Call `fileWasDropped` when another app took it.
+  public func fileForDragging(from editor: Editor) -> URL? {
+    guard editors.isOpen(editor) else { return nil }
+    return fileForDragging(editors.exportForDragging(from: editor), from: .editor(editor.id))
+  }
+
+  /// Remembers that another app took the file from `fileForDragging`.
+  public func fileWasDropped(from editor: Editor) {
+    editors.fileWasDropped(from: editor)
+  }
+
+  private func edit(_ id: Thumbnail.ID) async {
+    // At once, so a second click cannot open a second Editor.
+    beingEdited.insert(id)
+    showThumbnails()
+    if let save = runningSaves[id] { _ = await save.value }
+    // The user may have closed the Thumbnail during that save.
+    if let thumbnail = thumbnails.first(where: { $0.id == id }),
+      await editors.open(thumbnail.export, from: id)
+    {
+      return
+    }
+    beingEdited.remove(id)
+    showThumbnails()
+  }
+
+  /// Shows the Thumbnail again after its Editor closed. When something was exported, it holds that
+  /// image, so the unedited one cannot be shared by mistake.
+  private func bringThumbnailBack(from editor: Editor) {
+    guard let id = editor.thumbnail else { return }
+    if let last = editor.lastExport, let index = thumbnails.firstIndex(where: { $0.id == id }) {
+      let pointsPerPixel =
+        thumbnails[index].sizeOnScreen.width / editor.renderer.imageBounds.width
+      thumbnails[index].sizeOnScreen = CGSize(
+        width: last.size.width * pointsPerPixel, height: last.size.height * pointsPerPixel)
+      thumbnails[index].preview = last.preview
+      thumbnails[index].export = last.export
+      thumbnails[index].isSaved = editor.isLastExportSaved
+    }
+    beingEdited.remove(id)
+    showThumbnails()
   }
 
   private func askForPermission() async {

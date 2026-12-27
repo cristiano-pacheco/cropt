@@ -15,6 +15,11 @@ struct Export: Sendable {
   /// when macOS cannot encode it.
   @concurrent
   init?(of image: CGImage, takenAt: Date) async {
+    self.init(encoding: image, takenAt: takenAt)
+  }
+
+  /// The same, here and now.
+  init?(encoding image: CGImage, takenAt: Date) {
     guard let png = image.encoded(as: .png) else { return nil }
     self.png = png
     self.takenAt = takenAt
@@ -23,8 +28,18 @@ struct Export: Sendable {
   /// The file to write, or `nil` when macOS cannot encode the image.
   func data(as format: ImageFormat) -> Data? {
     guard format != .png else { return png }
+    return image()?.encoded(as: format)
+  }
+
+  private func image() -> CGImage? {
     guard let source = CGImageSourceCreateWithData(png as CFData, nil) else { return nil }
-    return CGImageSourceCreateImageAtIndex(source, 0, nil)?.encoded(as: format)
+    return CGImageSourceCreateImageAtIndex(source, 0, nil)
+  }
+
+  /// The whole image, away from the main thread.
+  @concurrent
+  func imageInBackground() async -> CGImage? {
+    image()
   }
 
   /// The same as `data(as:)`, away from the main thread.

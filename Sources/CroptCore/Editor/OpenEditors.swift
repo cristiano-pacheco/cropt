@@ -1,0 +1,200 @@
+import CoreGraphics
+import Foundation
+
+/// Something the user can do with the image in an Editor.
+public enum EditorAction: Equatable, Sendable {
+  /// Put the edited image on the clipboard.
+  case copy
+  /// Write the edited image to a new file in the user's folder.
+  case save
+  /// Close the window.
+  case close
+}
+
+/// What Cropt needs to show Editors, each in its own window.
+@MainActor
+public protocol EditorPresenting: AnyObject {
+  /// Opens a window for `editor`, or brings its window to the front.
+  func show(_ editor: Editor)
+  /// Closes the window of `editor` without asking anything.
+  func close(_ editor: Editor)
+}
+
+/// The open Editors, and how their images leave Cropt.
+@MainActor
+final class OpenEditors {
+  private let windows: any EditorPresenting
+  private let copier: ExportCopier
+  private let saver: ExportSaver
+  private let messages: any MessagePresenting
+
+  private var editors: [Editor] = []
+  private var nextNumber = 1
+  /// The copies and saves that have not ended, and whether each one worked.
+  private var running: [RunningExport] = []
+  private var nextRunningID = 1
+  /// The Editors that wait for a copy, a save or for the user's answer before they close.
+  private var closing: Set<Editor.ID> = []
+  /// Made while the pointer comes near the drag handle, so that the drag starts at once.
+  private var prepared: [Editor.ID: EditorExport] = [:]
+  private var preparing: Set<Editor.ID> = []
+  /// What the user is dragging out of each Editor. It counts as exported once it is dropped.
+  private var dragged: [Editor.ID: EditorExport] = [:]
+
+  init(
+    windows: any EditorPresenting, copier: ExportCopier, saver: ExportSaver,
+    messages: any MessagePresenting
+  ) {
+    self.windows = windows
+    self.copier = copier
+    self.saver = saver
+    self.messages = messages
+  }
+
+  /// Opens an Editor for `capture`, and tells the user when it cannot. Returns whether it worked.
+  ///
+  /// `thumbnail` is where the Capture came from, or `nil` when it has no Thumbnail.
+  func open(_ capture: Export, from thumbnail: Thumbnail.ID?) async -> Bool {
+    guard let image = await capture.imageInBackground(), let levels = await ImageLevels(of: image)
+    else {
+      _ = await messages.present(.editorFailed)
+      return false
+    }
+    let editor = Editor(
+      id: Editor.ID(number: nextNumber), image: levels, takenAt: capture.takenAt,
+      thumbnail: thumbnail)
+    nextNumber += 1
+    editors.append(editor)
+    windows.show(editor)
+    return true
+  }
+
+  /// Copies one after another, so the clipboard ends with what the user copied last.
+  func copy(from editor: Editor) async {
+    let snapshot = editor.makeSnapshot()
+    await run(.copy, of: snapshot, from: editor) { [copier] in
+      let export = await snapshot.exportInBackground()
+      guard await copier.copy(export?.export), let export else { return false }
+      editor.didExport(export)
+      return true
+    }
+  }
+
+  func save(from editor: Editor) async {
+    // Once for each version, or an impatient second click would write a second file.
+    let last = running.last { $0.action == .save && $0.editor == editor.id }
+    guard last?.content.looksSame(as: editor.content) != true else { return }
+    let snapshot = editor.makeSnapshot()
+    await run(.save, of: snapshot, from: editor) { [saver, messages] in
+      guard let export = await snapshot.exportInBackground() else {
+        _ = await messages.present(.saveFailed)
+        return false
+      }
+      guard await saver.save(export.export) else { return false }
+      editor.didExport(export, asFile: true)
+      return true
+    }
+  }
+
+  /// A copy or save that has not ended.
+  private struct RunningExport {
+    let id: Int
+    let action: EditorAction
+    let editor: Editor.ID
+    let content: EditorContent
+    let task: Task<Bool, Never>
+  }
+
+  /// Runs `work` after every earlier `action`, and lets closing and quitting wait for it.
+  private func run(
+    _ action: EditorAction, of snapshot: EditorSnapshot, from editor: Editor,
+    _ work: @escaping @MainActor () async -> Bool
+  ) async {
+    let earlier = running.last { $0.action == action }?.task
+    let id = nextRunningID
+    nextRunningID += 1
+    let task = Task {
+      _ = await earlier?.value
+      let isDone = await work()
+      running.removeAll { $0.id == id }
+      return isDone
+    }
+    running.append(
+      RunningExport(
+        id: id, action: action, editor: editor.id, content: snapshot.content, task: task))
+    _ = await task.value
+  }
+
+  /// Makes what `exportForDragging` needs, away from the main thread.
+  func prepareForDragging(from editor: Editor) async {
+    guard isOpen(editor), currentExport(of: editor) == nil,
+      preparing.insert(editor.id).inserted
+    else { return }
+    let export = await editor.makeSnapshot().exportInBackground()
+    preparing.remove(editor.id)
+    if isOpen(editor) { prepared[editor.id] = export }
+  }
+
+  /// Gives what the user starts to drag out. macOS cannot wait for it, so what was not prepared is
+  /// made here and now.
+  func exportForDragging(from editor: Editor) -> Export? {
+    let export =
+      currentExport(of: editor) ?? editor.makeSnapshot().export()
+    dragged[editor.id] = export
+    return export?.export
+  }
+
+  func fileWasDropped(from editor: Editor) {
+    if let export = dragged.removeValue(forKey: editor.id) { editor.didExport(export) }
+  }
+
+  /// Closes `editor`, unless the user wants to keep changes that never left Cropt. Returns whether
+  /// it closed.
+  func close(_ editor: Editor) async -> Bool {
+    guard isOpen(editor), closing.insert(editor.id).inserted else { return false }
+    defer { closing.remove(editor.id) }
+    while let export = running.first(where: { $0.editor == editor.id }) {
+      _ = await export.task.value
+    }
+    guard await mayLoseChanges(of: editor) else { return false }
+
+    windows.close(editor)
+    editors.removeAll { $0.id == editor.id }
+    dragged[editor.id] = nil
+    prepared[editor.id] = nil
+    return true
+  }
+
+  /// Gets every Editor ready for Cropt to quit. Returns `false` when the user wants to stay.
+  func mayQuit() async -> Bool {
+    while let export = running.first {
+      // The user was told why it failed, and the image is only in the Editor.
+      guard await export.task.value else { return false }
+    }
+    for editor in editors where editor.hasUnexportedChanges {
+      windows.show(editor)  // So the user sees which image the question is about.
+      guard await mayLoseChanges(of: editor) else { return false }
+    }
+    return true
+  }
+
+  /// Whether quitting now would lose something or cut a file short.
+  var needsTimeToQuit: Bool {
+    !running.isEmpty || editors.contains(where: \.hasUnexportedChanges)
+  }
+
+  func isOpen(_ editor: Editor) -> Bool {
+    editors.contains { $0.id == editor.id }
+  }
+
+  private func mayLoseChanges(of editor: Editor) async -> Bool {
+    guard editor.hasUnexportedChanges else { return true }
+    return await messages.present(.unexportedChanges)
+  }
+
+  /// The Export of exactly what `editor` shows now, when there is one already.
+  private func currentExport(of editor: Editor) -> EditorExport? {
+    [prepared[editor.id], editor.lastExport].compactMap(\.self)
+      .first { $0.content.looksSame(as: editor.content) }
+  }
+}
