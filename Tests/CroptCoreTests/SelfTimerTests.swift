@@ -83,6 +83,22 @@ struct SelfTimerTests {
     #expect(cropt.selfTimer.display == nil)
   }
 
+  @Test("With Frozen Screen on, the user still chooses on the live screen and gets it as it ends")
+  func frozenScreen() async throws {
+    let cropt = try makeCropt()
+    cropt.controller.settings[.freezesScreen] = true
+    let screenWithMenu = try KnownImage.make(width: 100, height: 50, blue: 2)
+    cropt.user.whileSelecting = {
+      #expect(cropt.user.aids?.frozenImage(of: Self.display) == nil)
+    }
+    cropt.clock.whileWaiting = { [screen] in screen.images[1] = screenWithMenu }
+
+    try await choose("Capture Area with Self-Timer", in: cropt)
+
+    let image = try await cropt.copyNewestThumbnail()
+    #expect(try KnownImage.rows(of: image).joined().allSatisfy { $0.blue == 2 })
+  }
+
   // MARK: Interval
 
   @Test("The user chooses the interval, and it lasts after Cropt restarts")

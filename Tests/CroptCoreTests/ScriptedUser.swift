@@ -12,11 +12,15 @@ final class ScriptedUser: AreaSelecting, WindowSelecting, MessagePresenting {
   var acceptsMessages = false
   /// Runs while the selection is on screen.
   var whileSelecting: (() async -> Void)?
+  /// What the user sees during the selection, or `nil` when no selection is open.
+  private(set) var aids: SelectionAids?
   private(set) var timesAskedToSelect = 0
   private(set) var messages: [AppMessage] = []
 
-  func selectArea() async -> AreaSelection? {
+  func selectArea(with aids: SelectionAids) async -> AreaSelection? {
     timesAskedToSelect += 1
+    self.aids = aids
+    defer { self.aids = nil }
     await whileSelecting?()
     return selection
   }

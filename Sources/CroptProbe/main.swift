@@ -25,9 +25,11 @@ report("sandbox: \(ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID
 switch mode {
 case "capture":
   exit(await CaptureProbe.run().rawValue)
+case "freeze":
+  exit(await FreezeProbe.run().rawValue)
 case "hotkey":
   exit(HotKeyProbe.run(waitingFor: 30).rawValue)
 default:
-  report("usage: CroptProbe capture|hotkey")
+  report("usage: CroptProbe capture|freeze|hotkey")
   exit(64)
 }
