@@ -26,23 +26,38 @@ final class RedactionColors: Sendable {
   /// How far each part of a cell's colour moves at most, up or down.
   private static let shift: Float = 32
   /// The colour of a cell that macOS could not read.
-  private static let unknown = Color(repeating: 128)
+  static let unknown = Color(repeating: 128)
 
   private let pixelsPerPoint: CGFloat
   /// New for each Editor, from the system's generator. It is never written anywhere.
   private let key = SymmetricKey(size: .bits256)
   /// Averaging takes long, and the window draws at every scroll step.
-  private let known = Mutex<[AnnotationID: Known]>([:])
+  private let cache = Mutex<[AnnotationID: CachedColors]>([:])
 
-  /// The colours beneath one Redaction, as long as nothing beneath it changes.
-  private struct Known {
-    let annotationsBelow: [any Annotation]
-    let cellSize: Int
+  /// The colours beneath one Redaction, as long as nothing that changes them does.
+  private struct CachedColors {
+    let source: Source
     var colors: [Cell: Color] = [:]
+  }
 
-    func isValid(below annotations: [any Annotation], cellSize: Int) -> Bool {
-      self.cellSize == cellSize && annotationsBelow.count == annotations.count
-        && zip(annotationsBelow, annotations).allSatisfy { $0.isEqual(to: $1) }
+  /// All that decides the colours beneath one Redaction, besides the image.
+  private struct Source: Equatable {
+    let cellSize: Int
+    let countBelow: Int
+    /// The Annotations below, and those above that change the whole image. The darkening of all
+    /// Spotlights lies where the lowest one is, so one above can change what is beneath.
+    let annotations: [any Annotation]
+
+    init(beneath redaction: RedactionAnnotation, among all: [any Annotation], cellSize: Int) {
+      self.cellSize = cellSize
+      let below = all.prefix { $0.id != redaction.id }
+      countBelow = below.count
+      annotations = below + all.dropFirst(below.count).filter { $0.bounds == .infinite }
+    }
+
+    static func == (one: Source, other: Source) -> Bool {
+      one.cellSize == other.cellSize && one.countBelow == other.countBelow
+        && one.annotations.isEqual(to: other.annotations)
     }
   }
 
@@ -65,7 +80,9 @@ final class RedactionColors: Sendable {
       default: 1
       }
     let side = Int(min(redaction.box.width, redaction.box.height))
-    let fitting = side > 2 * smallest ? 4 : side > smallest ? 2 : 1
+    var fitting = 1
+    if side > smallest { fitting = 2 }
+    if side > 2 * smallest { fitting = 4 }
     return smallest * max(chosen, fitting)
   }
 
@@ -75,11 +92,9 @@ final class RedactionColors: Sendable {
     on canvas: AnnotationCanvas
   ) -> [Cell: Color] {
     let size = cellSize(for: redaction)
-    let below = Array(canvas.annotations.prefix { $0.id != redaction.id })
-    var colors =
-      known.withLock { known in
-        known[redaction.id].flatMap { $0.isValid(below: below, cellSize: size) ? $0.colors : nil }
-      } ?? [:]
+    let source = Source(beneath: redaction, among: canvas.annotations, cellSize: size)
+    let cached = cache.withLock { $0[redaction.id] }
+    var colors = cached?.source == source ? cached?.colors ?? [:] : [:]
 
     // Not under the lock: what is beneath may be another Redaction, which asks here too.
     var hasNew = false
@@ -98,31 +113,38 @@ final class RedactionColors: Sendable {
           colors[cell] = Self.unknown
           continue
         }
-        colors[cell] = blurredColor(of: sums[index], cell: cell, size: size)
+        colors[cell] = randomizedColor(of: sums[index], cell: cell, size: size)
       }
     }
     guard hasNew else { return colors }
     let result = colors
-    known.withLock {
-      $0[redaction.id] = Known(annotationsBelow: below, cellSize: size, colors: result)
-    }
+    cache.withLock { $0[redaction.id] = CachedColors(source: source, colors: result) }
     return colors
   }
 
   /// The average of a cell, with its random change. The same pixels always give the same colour, and
   /// other pixels an unrelated change, so two Exports cannot be subtracted to remove it.
-  private func blurredColor(of sum: ColorSum, cell: Cell, size: Int) -> Color {
-    let random = random(for: [0, size, cell.column, cell.row, sum.red, sum.green, sum.blue])
+  private func randomizedColor(of sum: ColorSum, cell: Cell, size: Int) -> Color {
+    let random = random(for: .cell, [size, cell.column, cell.row, sum.red, sum.green, sum.blue])
     let average = Color(Float(sum.red), Float(sum.green), Float(sum.blue)) / Float(sum.count)
     let color = average + Color(random[0], random[1], random[2]) * Self.shift
     return color.clamped(lowerBound: Color(repeating: 0), upperBound: Color(repeating: 255))
   }
 
-  /// 16 random numbers from -1 to 1. The same `input` gives the same ones in this Editor, and nobody
+  /// What random numbers are for. Different uses never get the same ones.
+  enum RandomUse: Int {
+    case cell
+    case tiles
+  }
+
+  /// How many numbers `random` gives.
+  static let randomCount = SHA256.byteCount / 2
+
+  /// Random numbers from -1 to 1. The same `input` gives the same ones in this Editor, and nobody
   /// can calculate them without its key.
-  func random(for input: [Int]) -> [Float] {
-    var message = Data(capacity: input.count * 8)
-    for number in input {
+  func random(for use: RandomUse, _ input: [Int]) -> [Float] {
+    var message = Data(capacity: (input.count + 1) * 8)
+    for number in [use.rawValue] + input {
       let bits = UInt64(bitPattern: Int64(number))
       for byte in 0..<8 { message.append(UInt8(truncatingIfNeeded: bits >> (UInt64(byte) * 8))) }
     }
@@ -134,7 +156,7 @@ final class RedactionColors: Sendable {
 }
 
 /// The sum of the colours of many pixels.
-struct ColorSum {
+private struct ColorSum {
   var red = 0
   var green = 0
   var blue = 0
@@ -142,29 +164,10 @@ struct ColorSum {
 }
 
 extension CGImage {
-  /// Adds up the colours of the pixels in each group of `size` columns, on white where the image is
-  /// transparent. Returns `nil` when macOS cannot draw the image.
-  func sumsOfColors(inColumnsOf size: Int) -> [ColorSum]? {
-    guard let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
-    let area = CGRect(x: 0, y: 0, width: width, height: height)
-    var pixels = [UInt32](repeating: 0, count: width * height)
-    // The canvas writes straight into `pixels`, and does not outlive this closure.
-    let isDrawn = unsafe pixels.withUnsafeMutableBytes { bytes in
-      guard
-        let canvas = unsafe CGContext(
-          data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8,
-          bytesPerRow: width * 4, space: space,
-          bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue
-            | CGBitmapInfo.byteOrder32Little.rawValue)
-      else { return false }
-      canvas.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
-      canvas.fill(area)
-      canvas.interpolationQuality = .none
-      canvas.draw(self, in: area)
-      return true
-    }
-    guard isDrawn else { return nil }
-
+  /// Adds up the colours of the pixels in each group of `size` columns. Returns `nil` when macOS
+  /// cannot draw the image.
+  fileprivate func sumsOfColors(inColumnsOf size: Int) -> [ColorSum]? {
+    guard let pixels = RedactionBitmap.pixels(of: self) else { return nil }
     var sums = [ColorSum](repeating: ColorSum(), count: (width + size - 1) / size)
     for row in 0..<height {
       for index in sums.indices {

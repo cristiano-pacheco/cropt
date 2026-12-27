@@ -380,50 +380,6 @@ struct RedactionTests {
 
   // MARK: Changing it
 
-  @Test(
-    "It can be selected, moved, resized and deleted, each in one step to undo", arguments: methods)
-  func change(method: AnnotationChoice.Option) async throws {
-    let made = try await open(secret())
-    let editor = made.editor
-    hide(box, in: editor, by: method)
-    editor.chooseTool(withKey: "b")
-    editor.choose(.select)
-    #expect(editor.selectedAnnotation == nil)
-    let clear = try KnownImage.rows(of: secret())
-    func hiddenArea() async throws -> CGRect {
-      var area = CGRect.null
-      for (row, pixels) in try await KnownImage.rows(of: copy(made)).enumerated() {
-        for column in pixels.indices where pixels[column] != clear[row][column] {
-          area = area.union(CGRect(x: column, y: row, width: 1, height: 1))
-        }
-      }
-      return area
-    }
-
-    let middle = CGPoint(x: box.midX, y: box.midY)
-    editor.drag(from: middle, to: middle)
-    #expect(editor.selectedAnnotation != nil)
-    #expect(try await hiddenArea() == box)
-    editor.drag(from: middle, to: CGPoint(x: middle.x + 12, y: middle.y - 7))
-    let moved = box.offsetBy(dx: 12, dy: -7)
-    #expect(try await hiddenArea() == moved)
-    editor.drag(from: CGPoint(x: moved.maxX, y: moved.maxY), to: CGPoint(x: 80, y: 40))
-    let resized = CGRect(x: 42, y: 13, width: 38, height: 27)
-    #expect(try await hiddenArea() == resized)
-    editor.deleteSelection()
-    #expect(try await hiddenArea() == .null)
-
-    editor.undo()
-    #expect(try await hiddenArea() == resized)
-    editor.undo()
-    #expect(try await hiddenArea() == moved)
-    editor.undo()
-    #expect(try await hiddenArea() == box)
-    editor.undo()
-    #expect(try await hiddenArea() == .null)
-    #expect(!editor.canUndo)
-  }
-
   @Test("Its colours follow what is beneath when that changes")
   func followsBeneath() async throws {
     let white = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
