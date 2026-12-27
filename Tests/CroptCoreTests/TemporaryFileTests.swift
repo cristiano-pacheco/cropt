@@ -129,6 +129,22 @@ struct TemporaryFileTests {
     #expect(disk.files[second] != nil)
   }
 
+  @Test("When another app changed the file, the next drag gives the original image")
+  func changedByAnotherApp() async throws {
+    await cropt.capture(CGRect(x: 0, y: 0, width: 40, height: 10))
+    let id = try #require(cropt.quickAccess.thumbnails.first?.id)
+    let first = try #require(cropt.controller.fileForDragging(id))
+    let original = disk.files[first]
+    disk.changeInAnotherApp(first)
+
+    let second = try #require(cropt.controller.fileForDragging(id))
+
+    #expect(second != first)
+    #expect(disk.files[second] == original)
+    await cropt.controller.perform(.close, on: id)
+    #expect(disk.files.isEmpty)
+  }
+
   @Test("A drag prepared in advance follows the settings that change before it starts")
   func preparedDrag() async throws {
     await cropt.capture()

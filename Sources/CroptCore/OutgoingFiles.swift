@@ -19,6 +19,8 @@ final class OutgoingFiles {
   private let settings: AppSettings
   private let messages: any MessagePresenting
   private var files: [ExportSource: [Version: URL]] = [:]
+  /// Files that are not given out again. The app that has them may still need them.
+  private var replaced: [ExportSource: [URL]] = [:]
 
   init(
     _ temporaryFiles: any TemporaryFileStoring, clipboard: any ClipboardWriting,
@@ -74,11 +76,14 @@ final class OutgoingFiles {
   }
 
   private func existingFile(_ version: Version, from source: ExportSource) -> URL? {
-    files[source]?[version].flatMap { temporaryFiles.contains($0) ? $0 : nil }
+    files[source]?[version].flatMap { temporaryFiles.isUnchanged($0) ? $0 : nil }
   }
 
   private func remember(_ file: URL, as version: Version, from source: ExportSource) -> URL {
-    files[source, default: [:]][version] = file
+    // Another app changed the earlier one, and nobody would delete it later.
+    if let changed = files[source, default: [:]].updateValue(file, forKey: version) {
+      replaced[source, default: []].append(changed)
+    }
     return file
   }
 
@@ -88,12 +93,13 @@ final class OutgoingFiles {
   /// the clipboard. When some cannot be deleted, deletes the others and tells the user.
   func deleteUnused(isOpen: (ExportSource) -> Bool) async {
     var hasFailed = false
-    for (source, versions) in files where !isOpen(source) {
-      let unused = versions.filter { !clipboard.offers($0.value) }
+    for source in Set(files.keys).union(replaced.keys) where !isOpen(source) {
+      let all = (files[source] ?? [:]).map(\.value) + (replaced[source] ?? [])
       // Forgotten even after a failure, so the user is told once. `deleteAll` tries again.
-      let kept = versions.filter { unused[$0.key] == nil }
-      files[source] = kept.isEmpty ? nil : kept
-      for file in unused.values {
+      files[source] = nil
+      let kept = all.filter(clipboard.offers)
+      replaced[source] = kept.isEmpty ? nil : kept
+      for file in all where !kept.contains(file) {
         do { try temporaryFiles.remove(file) } catch { hasFailed = true }
       }
     }

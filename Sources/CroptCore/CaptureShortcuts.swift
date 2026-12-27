@@ -1,6 +1,6 @@
 import Observation
 
-/// The global shortcuts that start a Capture: what they are, and how the user changes it.
+/// The global shortcuts that start a Capture: what they are, and how the user changes them.
 @MainActor
 @Observable
 public final class CaptureShortcuts {

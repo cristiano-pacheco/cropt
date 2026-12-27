@@ -94,6 +94,7 @@ final class QuickAccess {
   /// Remembers that quitting does not lose this Capture any more.
   private func markAsKept(_ id: Thumbnail.ID) {
     update(id) { $0.export.info.isKeptElsewhere = true }
+    editors.markAsKept(from: id)
   }
 
   /// How many Captures quitting would lose, without counting those in an Editor.
@@ -145,17 +146,24 @@ final class QuickAccess {
     await run(.saveFromThumbnail, on: thumbnail.id) { [self] in
       guard await saver.save(thumbnail.export) else { return false }
       markAsKept(thumbnail.id)
-      update(thumbnail.id) { $0.isSaved = true }
+      update(thumbnail.id) { current in
+        // It may hold an edited image by now, which is not saved.
+        if current.export.id == thumbnail.export.id { current.isSaved = true }
+      }
       show()
       return true
     }
   }
 
   private func pin(_ thumbnail: Thumbnail, on display: Display) async -> Bool {
-    let isPinned = await pinBoard.pin(
-      thumbnail.export, sizeOnScreen: thumbnail.sizeOnScreen, on: display)
-    if isPinned { markAsKept(thumbnail.id) }
-    return isPinned
+    await run(.pin, on: thumbnail.id) { [self] in
+      guard
+        await pinBoard.pin(
+          thumbnail.export, sizeOnScreen: thumbnail.sizeOnScreen, on: display)
+      else { return false }
+      markAsKept(thumbnail.id)
+      return true
+    }
   }
 
   /// Runs `work`, and then closes the Thumbnail if the user asked for that in the meantime. After a
@@ -228,6 +236,10 @@ final class QuickAccess {
     if let thumbnail = thumbnails.first(where: { $0.id == id }),
       await editors.open(thumbnail.export, from: id, on: display)
     {
+      // A copy may have ended while the Editor opened.
+      if thumbnails.contains(where: { $0.id == id && $0.export.info.isKeptElsewhere }) {
+        editors.markAsKept(from: id)
+      }
       return
     }
     beingEdited.remove(id)

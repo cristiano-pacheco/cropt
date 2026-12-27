@@ -1,17 +1,11 @@
-/// Where an image leaves Cropt from.
-enum ExportSource: Hashable {
-  case thumbnail(Thumbnail.ID)
-  case editor(Editor.ID)
-}
-
-/// The copies, saves and After-Capture Actions that have not ended.
+/// The copies, saves, Pins and After-Capture Actions that have not ended.
 ///
 /// Closing and quitting wait for them here, so no file is cut short and no image is lost when one
 /// fails. Everything slow that may hold the only copy of an image goes through `run`.
 @MainActor
 final class RunningWork {
   enum Kind {
-    case copy, saveFromThumbnail, saveFromEditor, afterCapture
+    case copy, saveFromThumbnail, saveFromEditor, pin, afterCapture
 
     /// Whether each one waits for those that started before it. The clipboard then ends with what
     /// the user copied last.
@@ -19,7 +13,7 @@ final class RunningWork {
       switch self {
       case .copy, .saveFromEditor: true
       // A slow save must not hold up the next Capture.
-      case .saveFromThumbnail, .afterCapture: false
+      case .saveFromThumbnail, .pin, .afterCapture: false
       }
     }
   }
@@ -34,6 +28,7 @@ final class RunningWork {
   /// Oldest first.
   private var items: [Item] = []
   private var nextNumber = 1
+  private var failures = 0
 
   /// Does `work`, and returns what it returns: whether it worked.
   ///
@@ -48,6 +43,7 @@ final class RunningWork {
     let task = Task {
       _ = await earlier?.value
       let hasWorked = await work()
+      if !hasWorked { failures += 1 }
       items.removeAll { $0.number == number }
       return hasWorked
     }
@@ -74,8 +70,11 @@ final class RunningWork {
   /// Waits for all work, also for what starts in the meantime. Stops and returns `false` when
   /// something fails: the user was told, and its image may be nowhere else.
   func finishAll() async -> Bool {
+    let failuresBefore = failures
     while let item = items.first {
-      guard await item.task.value else { return false }
+      _ = await item.task.value
+      // Not only of this item: another one may have failed in the meantime.
+      guard failures == failuresBefore else { return false }
     }
     return true
   }

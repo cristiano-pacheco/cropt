@@ -31,7 +31,7 @@ public final class Editor: Identifiable {
   public var isTyping: Bool { typing != nil }
 
   /// What Cropt remembers about the Capture. Its Exports keep it.
-  let info: CaptureInfo
+  private(set) var info: CaptureInfo
   /// The Thumbnail the Capture came from, or `nil` when the Editor was opened another way.
   let thumbnail: Thumbnail.ID?
   /// The newest Export, which replaces the Capture in its Thumbnail.
@@ -315,7 +315,7 @@ public final class Editor: Identifiable {
   /// Whether closing now would lose the Capture after the user tried to export it: no Thumbnail has
   /// it, and the copy or save did not work.
   var wouldLoseCapture: Bool {
-    thumbnail == nil && lastExportFailed && !hasExportedContent
+    thumbnail == nil && lastExportFailed && !info.isKeptElsewhere && !hasExportedContent
   }
 
   /// Whether quitting would not lose the Capture: some version of it left Cropt or is pinned.
@@ -346,9 +346,19 @@ public final class Editor: Identifiable {
 
   /// What the Editor shows now, ready to be exported even if the user goes on editing.
   func makeSnapshot() -> EditorSnapshot {
+    EditorSnapshot(
+      content: content, renderer: renderer, info: info, number: takeExportNumber())
+  }
+
+  /// A number higher than all before, for the image that the user exports now.
+  func takeExportNumber() -> Int {
     defer { nextExportNumber += 1 }
-    return EditorSnapshot(
-      content: content, renderer: renderer, info: info, number: nextExportNumber)
+    return nextExportNumber
+  }
+
+  /// Remembers that the Capture left Cropt from somewhere else.
+  func markAsKept() {
+    info.isKeptElsewhere = true
   }
 
   /// Whether the newest Export is also the one saved last.
