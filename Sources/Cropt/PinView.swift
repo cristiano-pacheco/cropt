@@ -85,7 +85,7 @@ final class PinView: NSView {
   private func makeButton(
     _ title: String, symbol: String, clicked: @escaping () -> Void
   ) -> NSButton {
-    let button = ActionButton(title: title, target: nil, action: nil)
+    let button = RoundButton(title: title, target: nil, action: nil)
     if let icon = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) {
       button.image = icon
       button.imagePosition = .imageOnly
@@ -181,6 +181,11 @@ final class PinView: NSView {
     }
     NSCursor.frameResize(position: handle.cursorPosition, directions: .all).set()
   }
+}
+
+/// A button whose layer is exactly as large as its constraints say, so its disc is round.
+private final class RoundButton: ActionButton {
+  override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsetsZero }
 }
 
 extension PinHandle {
