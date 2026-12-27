@@ -2,8 +2,8 @@ import CoreGraphics
 
 /// An image kept floating above other windows.
 ///
-/// A Pin has its own copy of the image, only in memory. It does not need the Thumbnail it came from,
-/// and nothing done to it changes the Capture.
+/// A Pin has its own copy of the image, only in memory. It does not need the Thumbnail it came
+/// from, and nothing done to it changes the Capture.
 public struct Pin: Identifiable, Sendable {
   /// Tells one Pin from another while Cropt runs.
   public struct ID: Hashable, Sendable {

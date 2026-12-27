@@ -2,8 +2,8 @@ import CoreGraphics
 import Foundation
 
 extension CGImage {
-  /// Cuts off the fully transparent rows and columns at the edges, away from the main thread because
-  /// large images take a while. Returns `nil` when nothing is left.
+  /// Cuts off the fully transparent rows and columns at the edges, away from the main thread
+  /// because large images take a while. Returns `nil` when nothing is left.
   @concurrent
   func trimmed() async -> CGImage? {
     guard

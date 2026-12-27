@@ -2,8 +2,8 @@ import Foundation
 
 /// The temporary files made for dragging and copying images into other apps.
 ///
-/// Another app may read a file long after it got it. So a file never changes, and another version of
-/// the image, perhaps without what the user had hidden, always gets a file of its own.
+/// Another app may read a file long after it got it. So a file never changes, and another version
+/// of the image, perhaps without what the user had hidden, always gets a file of its own.
 @MainActor
 final class OutgoingFiles {
   /// Everything that decides what a file holds and what it is called.
@@ -33,11 +33,11 @@ final class OutgoingFiles {
 
   // MARK: Writing
 
-  /// Gives the file for a drag, here and now, because macOS wants it before the drag starts. With an
-  /// Export that is already prepared, only the writing is left to do.
+  /// Gives the file for a drag, here and now, because macOS wants it before the drag starts. With
+  /// an Export that is already prepared, only the writing is left to do.
   ///
-  /// `export` is `nil` when it could not be made. Returns `nil`, and tells the user, when there is no
-  /// file.
+  /// `export` is `nil` when it could not be made. Returns `nil`, and tells the user, when there is
+  /// no file.
   func fileForDragging(_ export: Export?, from source: ExportSource) -> URL? {
     do {
       guard let export else { throw CocoaError(.fileWriteUnknown) }

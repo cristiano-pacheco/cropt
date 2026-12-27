@@ -1,7 +1,7 @@
 import CoreGraphics
 
-/// An Annotation that goes straight from one point to another. It gets moving, resizing and a handle
-/// at each end from here.
+/// An Annotation that goes straight from one point to another. It gets moving, resizing and a
+/// handle at each end from here.
 protocol LineShaped: DrawnByDragging {
   var start: CGPoint { get set }
   var end: CGPoint { get set }

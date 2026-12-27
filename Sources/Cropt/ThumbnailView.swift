@@ -90,7 +90,8 @@ final class ThumbnailView: NSView {
     let view = ActionButton(title: button.title, target: nil, action: nil)
     // Icons leave room for every action.
     view.showIcon(button.symbol)
-    // In a small Thumbnail the buttons are narrower than macOS wants. Otherwise they would widen it.
+    // In a small Thumbnail the buttons are narrower than macOS wants. Otherwise they would widen
+    // it.
     view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     view.clicked = { [id, handlers] in handlers.perform(button.action, id) }
     return view

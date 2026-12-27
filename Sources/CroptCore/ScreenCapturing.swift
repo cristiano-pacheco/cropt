@@ -15,8 +15,8 @@ public struct WindowImage: Sendable {
   let image: CGImage
   let pixelsPerPoint: CGFloat
 
-  /// `pixelsPerPoint` is the scale of the image itself. The window may have moved to another display
-  /// since the user chose it.
+  /// `pixelsPerPoint` is the scale of the image itself. The window may have moved to another
+  /// display since the user chose it.
   public init(image: CGImage, pixelsPerPoint: CGFloat) {
     self.image = image
     self.pixelsPerPoint = pixelsPerPoint

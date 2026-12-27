@@ -17,8 +17,8 @@ public struct PinLayout: Equatable, Sendable {
   private static let shortestSide: CGFloat = 24
   /// A Pin smaller than this has no room for its buttons and something to grab.
   private static let smallestWithButtons = CGSize(width: 90, height: 50)
-  /// A tall image is shown whole when that makes it only a little smaller. Below this scale its text
-  /// would be hard to read.
+  /// A tall image is shown whole when that makes it only a little smaller. Below this scale its
+  /// text would be hard to read.
   private static let smallestLegibleScale: CGFloat = 0.8
 
   /// Whether a Pin of `size` shows its buttons.
@@ -98,9 +98,9 @@ public struct PinLayout: Equatable, Sendable {
 
   /// The new frame when the user drags `handle` of a Pin that was at `start`.
   ///
-  /// `offset` is how far the pointer is from where the drag began. The opposite corner or edge stays
-  /// in place. When a Pin shows only a part of a tall image, its top and bottom edges change how much
-  /// of it shows.
+  /// `offset` is how far the pointer is from where the drag began. The opposite corner or edge
+  /// stays in place. When a Pin shows only a part of a tall image, its top and bottom edges change
+  /// how much of it shows.
   public func frame(dragging handle: PinHandle, of start: CGRect, by offset: CGVector) -> CGRect {
     // How much the pointer asks to grow each side. An edge ignores the other direction.
     let growth = CGSize(

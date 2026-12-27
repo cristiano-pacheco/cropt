@@ -11,7 +11,8 @@ public protocol TemporaryFileStoring: AnyObject {
   func write(_ data: Data, named name: String) throws -> URL
   /// The same as `write`, away from the main thread.
   func writeInBackground(_ data: Data, named name: String) async throws -> URL
-  /// Whether a file that `write` returned is still there. macOS may clear temporary files by itself.
+  /// Whether a file that `write` returned is still there. macOS may clear temporary files by
+  /// itself.
   func contains(_ file: URL) -> Bool
   /// Deletes a file that `write` returned. Does nothing when the file is already gone.
   func remove(_ file: URL) throws

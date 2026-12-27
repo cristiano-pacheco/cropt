@@ -197,8 +197,8 @@ public final class AppController {
       settingsWindow.showSettings()
     case .openAgain:
       editors.bringAllToFront()
-      // Last, so the small settings window ends in front. With the menu bar icon hidden, there is no
-      // other way to it.
+      // Last, so the small settings window ends in front. With the menu bar icon hidden, there is
+      // no other way to it.
       settingsWindow.showSettings()
     case .quit:
       await quit()
@@ -263,8 +263,8 @@ public final class AppController {
     if let new { await quickAccess.run(actions, on: new.thumbnail, display: new.display) }
   }
 
-  /// The part of `capture` that only one Capture at a time can be in. Returns `nil` when there is no
-  /// Capture. The user was told why, unless the user cancelled.
+  /// The part of `capture` that only one Capture at a time can be in. Returns `nil` when there is
+  /// no Capture. The user was told why, unless the user cancelled.
   private func newCapture<Selection: SelectionOnDisplay>(
     _ select: () async throws -> Selection?, withSelfTimer: Bool,
     take: (Selection) async throws -> Capture?, whenDone: () -> Void,
@@ -432,9 +432,9 @@ public final class AppController {
     !isQuitting && (!running.isEmpty || editors.hasUnexportedChanges || unkeptCaptures > 0)
   }
 
-  /// Waits for the running copies, saves and After-Capture Actions, so nothing is cut short. Then it
-  /// asks about changes in the Editors that never left Cropt, and once about all Captures that are
-  /// nowhere else. Returns whether Cropt may end now.
+  /// Waits for the running copies, saves and After-Capture Actions, so nothing is cut short. Then
+  /// it asks about changes in the Editors that never left Cropt, and once about all Captures that
+  /// are nowhere else. Returns whether Cropt may end now.
   ///
   /// When something fails, the user was told and Cropt stays open, because its image is nowhere
   /// else.
