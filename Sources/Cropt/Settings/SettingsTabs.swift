@@ -6,6 +6,9 @@ import SwiftUI
 func settingsTabs(for controller: AppController) -> [SettingsTab] {
   [
     SettingsTab("General", symbol: "gearshape") { GeneralSettings(controller: controller) },
+    SettingsTab("Shortcuts", symbol: "keyboard") {
+      ShortcutsSettings(shortcuts: controller.shortcuts)
+    },
     SettingsTab("Screenshots", symbol: "camera.viewfinder") {
       ScreenshotsSettings(settings: controller.settings)
     },
