@@ -122,3 +122,7 @@ On 2026-12-27, a throwaway app compiled from Cropt's own window and disk code ra
 - A file left by `kill -9` was still there when the app opened again, and gone once it had started.
 
 Not observed there: a real drag into another app, because it needs a person.
+
+The same day, a person was asked to check the finished app: a real capture, **Copy**, a drag to the Desktop and into an app, Thumbnails stacking while typing, and **Close**. They answered that it worked, without details for each check. The Thumbnails were in the bottom right corner then; they moved to the bottom left afterwards, at that person's request.
+
+Not observed: whether macOS asked for Screen Recording again after the rebuild, and the pixel size of an image dragged by a person.
