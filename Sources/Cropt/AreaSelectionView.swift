@@ -9,14 +9,56 @@ final class AreaSelectionView: NSView {
   private let finish: (AreaSelection?) -> Void
   private var drag: AreaDrag?
 
-  init(display: Display, finish: @escaping (AreaSelection?) -> Void) {
+  private let crosshair: [CrosshairLineView]
+  private let magnifier: Magnifier
+  private let magnifierView: MagnifierView?
+  /// Brings the images that the magnifier enlarges.
+  private var magnifying: Task<Void, Never>?
+  private var displayImage: CGImage?
+  /// Where the pointer is, or `nil` while it is on another display.
+  private var pointer: CGPoint?
+
+  init(display: Display, aids: SelectionAids, finish: @escaping (AreaSelection?) -> Void) {
     self.display = display
     self.finish = finish
+    crosshair =
+      aids.showsCrosshair
+      ? [true, false].map { CrosshairLineView(isVertical: $0, size: display.size) } : []
+    magnifier = Magnifier(on: display)
+    magnifierView = aids.showsMagnifier ? MagnifierView() : nil
     super.init(frame: CGRect(origin: .zero, size: display.size))
+    for view in crosshair { addSubview(view) }
+    if let magnifierView {
+      addSubview(magnifierView)
+      let images = aids.magnifierImages(of: display)
+      magnifying = Task { [weak self] in
+        do {
+          for try await image in images {
+            // One may still arrive after `close`.
+            guard !Task.isCancelled else { return }
+            self?.magnify(image)
+          }
+        } catch {
+          // The user can still select without the magnifier. If the screen really cannot be
+          // captured, the capture that follows says so.
+          self?.magnify(nil)
+        }
+      }
+    }
     addTrackingArea(
       NSTrackingArea(
-        rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseMoved, .cursorUpdate],
+        rect: .zero,
+        options: [
+          .activeAlways, .inVisibleRect, .mouseMoved, .mouseEnteredAndExited, .cursorUpdate,
+        ],
         owner: self))
+  }
+
+  /// Stops and lets go of the images of the screen now. macOS may keep a closed window for a while.
+  func close() {
+    magnifying?.cancel()
+    magnifying = nil
+    magnify(nil)
   }
 
   @available(*, unavailable)
@@ -38,15 +80,23 @@ final class AreaSelectionView: NSView {
 
   override func mouseMoved(with event: NSEvent) {
     NSCursor.crosshair.set()
+    movePointer(to: location(of: event))
+  }
+
+  override func mouseExited(with event: NSEvent) {
+    // During a drag, the area still follows the pointer along the edge of this display.
+    if drag == nil { movePointer(to: nil) }
   }
 
   override func mouseDown(with event: NSEvent) {
     drag = AreaDrag(on: display, from: location(of: event))
+    movePointer(to: location(of: event))
     needsDisplay = true
   }
 
   override func mouseDragged(with event: NSEvent) {
     drag?.move(to: location(of: event))
+    movePointer(to: location(of: event))
     needsDisplay = true
   }
 
@@ -54,6 +104,8 @@ final class AreaSelectionView: NSView {
     drag?.move(to: location(of: event))
     let selection = drag?.selection
     drag = nil
+    let end = location(of: event)
+    movePointer(to: bounds.contains(end) ? end : nil)
     needsDisplay = true
     // A click without a drag chooses nothing, so the user can try again.
     if let selection { finish(selection) }
@@ -77,6 +129,31 @@ final class AreaSelectionView: NSView {
 
   private func location(of event: NSEvent) -> CGPoint {
     convert(event.locationInWindow, from: nil)
+  }
+
+  // MARK: Crosshair and magnifier
+
+  /// Moves the crosshair and the magnifier to `point`, or hides them when it is `nil`.
+  func movePointer(to point: CGPoint?) {
+    pointer = point
+    let corner = point.map(display.pixelCorner)
+    for line in crosshair { line.move(to: corner) }
+    updateMagnifier()
+  }
+
+  private func magnify(_ image: CGImage?) {
+    displayImage = image
+    updateMagnifier()
+  }
+
+  private func updateMagnifier() {
+    guard let magnifierView else { return }
+    guard let displayImage, let corner = pointer.map(display.pixelCorner) else {
+      magnifierView.pixels = nil
+      return
+    }
+    magnifierView.frame = magnifier.frame(at: corner, selecting: drag?.selection?.rect)
+    magnifierView.pixels = magnifier.image(around: corner, in: displayImage)
   }
 
   // MARK: Drawing

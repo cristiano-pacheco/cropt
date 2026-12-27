@@ -24,6 +24,8 @@ public struct AreaSelection: Equatable, Sendable {
 /// Lets the user choose an area.
 @MainActor
 public protocol AreaSelecting: AnyObject {
-  /// Waits for the user to choose an area. Returns `nil` when the user cancels.
-  func selectArea() async -> AreaSelection?
+  /// Shows `aids` and waits for the user to choose an area. Returns `nil` when the user cancels.
+  ///
+  /// The images in `aids` must be released before this returns.
+  func selectArea(with aids: SelectionAids) async -> AreaSelection?
 }

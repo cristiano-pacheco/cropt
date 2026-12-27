@@ -14,15 +14,15 @@ final class AreaSelectionOverlay: AreaSelecting {
       name: NSApplication.didChangeScreenParametersNotification, object: nil)
   }
 
-  func selectArea() async -> AreaSelection? {
+  func selectArea(with aids: SelectionAids) async -> AreaSelection? {
     finish(nil)
     return await withCheckedContinuation { continuation in
       self.continuation = continuation
-      open()
+      open(with: aids)
     }
   }
 
-  private func open() {
+  private func open(with aids: SelectionAids) {
     for screen in NSScreen.screens {
       guard let display = Display(screen) else { continue }
       let panel = SelectionPanel(covering: screen)
@@ -30,10 +30,14 @@ final class AreaSelectionOverlay: AreaSelecting {
         // Wait for macOS to finish moving the keyboard, perhaps to the panel of another display.
         Task { self?.keepKeyboard() }
       }
-      let view = AreaSelectionView(display: display) { [weak self] in self?.finish($0) }
-      panel.contentView = view
-      panel.makeFirstResponder(view)
+      let view = AreaSelectionView(display: display, aids: aids) { [weak self] in self?.finish($0) }
+      panel.show(view, over: aids.frozenImage(of: display))
       panel.orderFrontRegardless()
+      // Before the pointer moves for the first time.
+      let pointer = NSEvent.mouseLocation
+      if NSMouseInRect(pointer, panel.frame, false) {
+        view.movePointer(to: view.convert(panel.convertPoint(fromScreen: pointer), from: nil))
+      }
       panels.append(panel)
     }
     guard !panels.isEmpty else { return finish(nil) }
@@ -56,7 +60,7 @@ final class AreaSelectionOverlay: AreaSelecting {
     self.continuation = nil
     let closing = panels
     panels = []
-    for panel in closing { panel.orderOut(nil) }
+    for panel in closing { panel.end() }
     NSCursor.arrow.set()
     continuation.resume(returning: selection)
   }
@@ -71,6 +75,9 @@ final class AreaSelectionOverlay: AreaSelecting {
 private final class SelectionPanel: NSPanel {
   /// Called when another window takes the keyboard.
   var keyboardLost: (() -> Void)?
+
+  private var selectionView: AreaSelectionView?
+  private var frozenImageView: FrozenImageView?
 
   init(covering screen: NSScreen) {
     super.init(
@@ -87,6 +94,27 @@ private final class SelectionPanel: NSPanel {
     hidesOnDeactivate = false
     ignoresMouseEvents = false
     animationBehavior = .none
+  }
+
+  /// Puts `view` over `frozenImage`, or over the display itself when there is none.
+  func show(_ view: AreaSelectionView, over frozenImage: CGImage?) {
+    let content = NSView(frame: view.frame)
+    if let frozenImage {
+      let frozenImageView = FrozenImageView(frozenImage, size: view.frame.size)
+      content.addSubview(frozenImageView)
+      self.frozenImageView = frozenImageView
+    }
+    content.addSubview(view)
+    selectionView = view
+    contentView = content
+    makeFirstResponder(view)
+  }
+
+  /// Closes the panel and lets go of every image of the screen.
+  func end() {
+    orderOut(nil)
+    selectionView?.close()
+    frozenImageView?.close()
   }
 
   override var canBecomeKey: Bool { true }

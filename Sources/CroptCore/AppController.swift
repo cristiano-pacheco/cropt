@@ -160,8 +160,11 @@ public final class AppController {
   }
 
   private func captureArea() async {
-    await capture { selection in
-      let displayImage = try await screen.image(of: selection.display)
+    await capture(freezingScreen: settings[.freezesScreen]) { selection, frozenImage in
+      let displayImage =
+        if let frozenImage { frozenImage } else {
+          try await screen.image(of: selection.display)
+        }
       guard let capture = Capture(of: selection, in: displayImage) else {
         throw ScreenCaptureError.failed
       }
@@ -172,16 +175,22 @@ public final class AppController {
   private func captureScrolling() async {
     let session = ScrollingSession(
       screen: screen, controls: scrollingControls, tallestImage: tallestScrollingCapture)
-    // Closes only after the Thumbnail is there, because a tall image takes a moment.
-    await capture(
-      { try await session.capture($0) }, whenDone: { scrollingControls.close() })
+    // Never on a Frozen Screen: the user scrolls what is there now, not what was there before.
+    await capture(freezingScreen: false) { selection, _ in
+      try await session.capture(selection)
+    } whenDone: {
+      // Only after the Thumbnail is there, because a tall image takes a moment.
+      scrollingControls.close()
+    }
   }
 
   /// Lets the user choose an area and shows a Thumbnail of the Capture that `take` makes of it.
-  /// `take` returns `nil` when the user cancels.
+  /// `take` also gets the Frozen Screen of the chosen display when `freezingScreen` is on. It
+  /// returns `nil` when the user cancels.
   /// `whenDone` runs once the Thumbnail is there or nothing was captured, before any message.
   private func capture(
-    _ take: (AreaSelection) async throws -> Capture?, whenDone: () -> Void = {}
+    freezingScreen: Bool, _ take: (AreaSelection, CGImage?) async throws -> Capture?,
+    whenDone: () -> Void = {}
   ) async {
     // One at a time: a second shortcut press must not open another selection.
     guard !isCapturing else { return }
@@ -189,16 +198,34 @@ public final class AppController {
     defer { isCapturing = false }
 
     guard screen.hasPermission else { return await askForPermission() }
-    guard let selection = await areaSelector.selectArea() else { return }
     do {
+      guard let (selection, frozenImage) = try await selectArea(freezingScreen: freezingScreen)
+      else { return }
       defer { whenDone() }
-      guard let capture = try await take(selection) else { return }
+      guard let capture = try await take(selection, frozenImage) else { return }
       try await addThumbnail(of: capture, on: selection.display)
     } catch ScreenCaptureError.permissionDenied {
       await askForPermission()
     } catch {
       _ = await messages.present(.captureFailed)
     }
+  }
+
+  /// Lets the user choose an area. With `freezingScreen`, also gives what the chosen display showed
+  /// before the selection opened. The images of the other displays are gone when this returns.
+  private func selectArea(
+    freezingScreen: Bool
+  ) async throws -> (selection: AreaSelection, frozenImage: CGImage?)? {
+    let aids = SelectionAids(
+      settings: settings, screen: screen,
+      frozenImages: freezingScreen ? try await screen.imagesOfAllDisplays() : nil)
+    guard let selection = await areaSelector.selectArea(with: aids) else { return nil }
+    guard freezingScreen else { return (selection, nil) }
+    // A live image would not be what the user saw, so a missing one is a failure.
+    guard let frozenImage = aids.frozenImage(of: selection.display) else {
+      throw ScreenCaptureError.failed
+    }
+    return (selection, frozenImage)
   }
 
   // MARK: Settings
