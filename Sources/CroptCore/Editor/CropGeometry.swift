@@ -15,7 +15,7 @@ struct CropGeometry {
 
   /// Resizes `crop` so that `handle` follows the pointer to `point`. What is opposite the handle
   /// stays where it is.
-  func resizing(_ crop: CGRect, with handle: CropHandle, to point: CGPoint) -> CGRect {
+  func resizing(_ crop: CGRect, with handle: BoxHandle, to point: CGPoint) -> CGRect {
     let anchor = CGPoint(
       x: crop.midX - handle.horizontal * crop.width / 2,
       y: crop.midY - handle.vertical * crop.height / 2)

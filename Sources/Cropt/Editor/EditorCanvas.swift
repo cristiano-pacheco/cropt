@@ -43,8 +43,9 @@ final class EditorCanvas: NSView {
   private var area: CGRect
   /// What `draw` showed last, or will show.
   private var drawn: EditorContent
-  /// Drawn apart from the image, so dragging the crop does not redraw the image.
-  private let cropOverlay = CropOverlay()
+  /// The crop, or the handles of the selected Annotation. They are drawn apart from the image: a crop
+  /// drag does not redraw the image, and the handles can never be in the Export.
+  private let overlay = EditorOverlay()
   /// Whether the zoom follows the size of the window, to keep the whole image visible.
   private var isFitted = true
 
@@ -53,10 +54,9 @@ final class EditorCanvas: NSView {
     area = editor.shownArea
     drawn = editor.content
     super.init(frame: .zero)
-    cropOverlay.isHidden = editor.tool != .crop
-    cropOverlay.autoresizingMask = [.width, .height]
-    cropOverlay.drawCrop = { [weak self] in self?.drawCrop() }
-    addSubview(cropOverlay)
+    overlay.autoresizingMask = [.width, .height]
+    overlay.drawContent = { [weak self] in self?.drawOverlay() }
+    addSubview(overlay)
     addTrackingArea(
       NSTrackingArea(
         rect: .zero, options: [.activeInKeyWindow, .inVisibleRect, .mouseMoved, .cursorUpdate],
@@ -127,7 +127,7 @@ final class EditorCanvas: NSView {
         width: area.width * pointsPerPixel + 2 * Self.margin,
         height: area.height * pointsPerPixel + 2 * Self.margin))
     needsDisplay = true
-    cropOverlay.needsDisplay = true
+    overlay.needsDisplay = true
   }
 
   /// Scrolls until `onImage` is `offset` away from the top left corner of the visible part.
@@ -154,8 +154,7 @@ final class EditorCanvas: NSView {
         keep(onImage, at: offset)
       }
     }
-    cropOverlay.isHidden = editor.tool != .crop
-    cropOverlay.needsDisplay = true
+    overlay.needsDisplay = true
     unsafe window?.isDocumentEdited = editor.hasUnexportedChanges
   }
 
@@ -246,8 +245,22 @@ final class EditorCanvas: NSView {
   }
 
   private func updateCursor(at point: CGPoint) {
-    guard editor.tool == .crop else { return NSCursor.openHand.set() }
-    switch editor.cropPart(at: imagePoint(at: point), tolerance: toleranceInPixels) {
+    let point = imagePoint(at: point)
+    guard editor.tool != .crop else { return updateCropCursor(at: point) }
+    switch editor.annotationPart(at: point, tolerance: toleranceInPixels) {
+    case .handle(.box(let handle)):
+      NSCursor.frameResize(position: handle.cursorPosition, directions: .all).set()
+    case .handle(.point), .body:
+      NSCursor.pointingHand.set()
+    case nil where editor.tool == .select:
+      NSCursor.openHand.set()
+    case nil:
+      NSCursor.crosshair.set()
+    }
+  }
+
+  private func updateCropCursor(at point: CGPoint) {
+    switch editor.cropPart(at: point, tolerance: toleranceInPixels) {
     case .handle(let handle):
       NSCursor.frameResize(position: handle.cursorPosition, directions: .all).set()
     case .inside where editor.content.crop != area:
@@ -278,11 +291,13 @@ final class EditorCanvas: NSView {
 
   override func doCommand(by selector: Selector) {
     switch selector {
-    case #selector(cancelOperation) where press != nil:
-      editor.cancelDrag()
-    case #selector(cancelOperation), #selector(insertNewline):
+    case #selector(cancelOperation):
+      editor.stepBack()
+    case #selector(insertNewline) where editor.tool == .crop:
       // Leaves the crop as it is and shows the result.
       editor.choose(.select)
+    case #selector(deleteBackward), #selector(deleteForward):
+      editor.deleteSelection()
     default:
       break
     }
@@ -313,6 +328,15 @@ final class EditorCanvas: NSView {
     context.restoreGState()
   }
 
+  private func drawOverlay() {
+    if editor.tool == .crop {
+      drawCrop()
+    } else if let annotation = editor.selectedAnnotation {
+      if let frame = annotation.selectionFrame { drawFrame(viewRect(of: frame)) }
+      for handle in annotation.handles { drawHandle(at: handle.position) }
+    }
+  }
+
   private func drawCrop() {
     let crop = viewRect(of: editor.content.crop)
     let shade = NSBezierPath(rect: viewRect(of: area))
@@ -321,29 +345,37 @@ final class EditorCanvas: NSView {
     NSColor.black.withAlphaComponent(0.5).setFill()
     shade.fill()
 
-    // White with a dark edge, so it is visible on any image.
+    drawFrame(crop)
+    for handle in BoxHandle.allCases {
+      drawHandle(at: handle.position(on: editor.content.crop))
+    }
+  }
+
+  /// White with a dark edge, so it is visible on any image. `rect` is in this view.
+  private func drawFrame(_ rect: CGRect) {
     for (color, width) in [(NSColor.black, 3), (NSColor.white, 1)] as [(NSColor, CGFloat)] {
-      let border = NSBezierPath(rect: crop)
+      let border = NSBezierPath(rect: rect)
       border.lineWidth = width
       color.setStroke()
       border.stroke()
     }
-    for handle in CropHandle.allCases {
-      let position = viewPoint(of: handle.position(on: editor.content.crop))
-      let square = NSBezierPath(
-        rect: CGRect(x: position.x, y: position.y, width: 0, height: 0)
-          .insetBy(dx: -Self.handleSize / 2, dy: -Self.handleSize / 2))
-      NSColor.white.setFill()
-      square.fill()
-      NSColor.black.setStroke()
-      square.stroke()
-    }
+  }
+
+  /// `position` is on the image.
+  private func drawHandle(at position: CGPoint) {
+    let square = NSBezierPath(
+      rect: CGRect(origin: viewPoint(of: position), size: .zero)
+        .insetBy(dx: -Self.handleSize / 2, dy: -Self.handleSize / 2))
+    NSColor.white.setFill()
+    square.fill()
+    NSColor.black.setStroke()
+    square.stroke()
   }
 }
 
-/// Lies over the image and shows what the crop leaves out.
-private final class CropOverlay: NSView {
-  var drawCrop: () -> Void = {}
+/// Lies over the image, for what is not part of it.
+private final class EditorOverlay: NSView {
+  var drawContent: () -> Void = {}
 
   // The same coordinates as the canvas below it.
   override var isFlipped: Bool { true }
@@ -351,11 +383,11 @@ private final class CropOverlay: NSView {
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
   override func draw(_ dirtyRect: NSRect) {
-    drawCrop()
+    drawContent()
   }
 }
 
-extension CropHandle {
+extension BoxHandle {
   fileprivate var cursorPosition: NSCursor.FrameResizePosition {
     switch self {
     case .topLeft: .topLeft
