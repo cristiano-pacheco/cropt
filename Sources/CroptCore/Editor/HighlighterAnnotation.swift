@@ -26,8 +26,8 @@ struct HighlighterAnnotation: Freehand {
     let color = style.color
     func tint(_ mode: CGBlendMode, _ part: (Double) -> Double) {
       context.setBlendMode(mode)
-      // The layer puts the finished stroke on the image at once, so it is no darker where it crosses
-      // itself.
+      // The layer puts the finished stroke on the image at once, so it is no darker where it
+      // crosses itself.
       context.beginTransparencyLayer(
         in: bounds.intersection(context.boundingBoxOfClipPath), auxiliaryInfo: nil)
       paint(

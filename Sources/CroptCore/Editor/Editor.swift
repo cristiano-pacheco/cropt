@@ -48,8 +48,8 @@ public final class Editor: Identifiable {
   private var running: (drag: any EditorDrag, before: EditorContent, selection: AnnotationID?)?
   /// The text being written. `content` always has what was typed so far.
   private var typing: Typing?
-  /// The Annotation the user chose. It is not part of `content`, so undo does not change it, and the
-  /// Annotation may be gone.
+  /// The Annotation the user chose. It is not part of `content`, so undo does not change it, and
+  /// the Annotation may be gone.
   private var selection: AnnotationID?
   /// The style of new Annotations.
   private var styles: NewAnnotationStyles

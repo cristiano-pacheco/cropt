@@ -50,8 +50,8 @@ extension AppMessage {
 extension Export {
   /// Draws the image with its own colours, away from the main thread.
   ///
-  /// It keeps every pixel, because the user can enlarge a Pin. The limit of a Scrolling Capture also
-  /// limits its memory.
+  /// It keeps every pixel, because the user can enlarge a Pin. The limit of a Scrolling Capture
+  /// also limits its memory.
   @concurrent
   fileprivate func imageForPin() async -> CGImage? {
     guard let image = image() else { return nil }

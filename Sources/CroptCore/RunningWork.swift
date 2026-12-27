@@ -13,8 +13,8 @@ final class RunningWork {
   enum Kind {
     case copy, saveFromThumbnail, saveFromEditor, afterCapture
 
-    /// Whether each one waits for those that started before it. The clipboard then ends with what the
-    /// user copied last.
+    /// Whether each one waits for those that started before it. The clipboard then ends with what
+    /// the user copied last.
     fileprivate var isInOrder: Bool {
       switch self {
       case .copy, .saveFromEditor: true

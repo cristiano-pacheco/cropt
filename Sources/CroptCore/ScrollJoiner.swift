@@ -28,8 +28,8 @@ actor ScrollJoiner {
   /// The image so far, or `nil` before the first frame.
   var image: CGImage? { joined?.image() }
 
-  /// Adds what is new in `frame`. A frame that cannot be joined changes only the status. Throws when
-  /// macOS cannot read the frame.
+  /// Adds what is new in `frame`. A frame that cannot be joined changes only the status. Throws
+  /// when macOS cannot read the frame.
   func add(_ frame: CGImage) throws -> ScrollingProgress {
     // Once full, the image is final.
     guard status != .full else { return progress }

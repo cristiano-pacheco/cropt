@@ -148,7 +148,8 @@ final class OpenEditors {
     if let export = dragged.removeValue(forKey: editor.id) { editor.didExport(export) }
   }
 
-  /// Closes `editor`, unless the user wants to keep what never left Cropt. Returns whether it closed.
+  /// Closes `editor`, unless the user wants to keep what never left Cropt. Returns whether it
+  /// closed.
   func close(_ editor: Editor) async -> Bool {
     guard isOpen(editor), closing.insert(editor.id).inserted else { return false }
     defer { closing.remove(editor.id) }
@@ -163,8 +164,8 @@ final class OpenEditors {
     return true
   }
 
-  /// Asks about every Editor with changes that never left Cropt. Returns `false` when the user wants
-  /// to stay.
+  /// Asks about every Editor with changes that never left Cropt. Returns `false` when the user
+  /// wants to stay.
   func mayQuit() async -> Bool {
     for editor in editors where editor.hasUnexportedChanges {
       windows.bringToFront(editor)  // So the user sees which image the question is about.

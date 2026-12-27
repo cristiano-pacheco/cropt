@@ -3,8 +3,8 @@ import CoreGraphics
 /// Which part of its image a Pin shows. Only an image taller than the display has more to show than
 /// fits. All of it is measured from the top left.
 public struct PinScroll: Equatable, Sendable {
-  /// Where the visible part starts, as a multiple of the width of the image. So it stays at the same
-  /// place when the Pin is resized.
+  /// Where the visible part starts, as a multiple of the width of the image. So it stays at the
+  /// same place when the Pin is resized.
   private var top: CGFloat = 0
 
   /// Starts at the top.

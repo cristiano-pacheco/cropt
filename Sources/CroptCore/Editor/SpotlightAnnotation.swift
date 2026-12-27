@@ -5,11 +5,11 @@ import CoreGraphics
 /// All Spotlights share one darkening, so every box stays clear, also where they overlap. It lies
 /// where the lowest Spotlight is: Annotations below it are darkened with the image, and Annotations
 /// above it stand out. More Spotlights therefore change nothing about what already stands out.
-/// Deleting the lowest one moves the darkening up to the next. A crop changes nothing: when it leaves
-/// out every box, all that remains is dark, until the user undoes or resets the crop.
+/// Deleting the lowest one moves the darkening up to the next. A crop changes nothing: when it
+/// leaves out every box, all that remains is dark, until the user undoes or resets the crop.
 ///
-/// A clear box only leaves the darkening out. It never draws the image again, so what a Redaction or
-/// a filled rectangle hides stays hidden in it, above and below.
+/// A clear box only leaves the darkening out. It never draws the image again, so what a Redaction
+/// or a filled rectangle hides stays hidden in it, above and below.
 struct SpotlightAnnotation: BoxShaped {
   let id = AnnotationID()
   var box: CGRect

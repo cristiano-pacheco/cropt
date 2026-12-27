@@ -42,8 +42,8 @@ public final class CaptureShortcuts {
       menuBarIconIsShown: settings[.showsMenuBarIcon])
   }
 
-  /// Waits for the new keys of `start`. Until then no shortcut works, so the user can press the keys
-  /// of another one.
+  /// Waits for the new keys of `start`. Until then no shortcut works, so the user can press the
+  /// keys of another one.
   public func startRecording(_ start: CaptureStart) {
     recording = start
     refused = nil

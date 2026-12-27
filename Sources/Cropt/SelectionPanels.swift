@@ -17,8 +17,8 @@ final class SelectionPanels<Selection: Sendable> {
     }
   }
 
-  /// Opens the panels and returns what `finish` gets. `fill` puts a view in the panel of one screen,
-  /// or returns `false` to leave that screen out.
+  /// Opens the panels and returns what `finish` gets. `fill` puts a view in the panel of one
+  /// screen, or returns `false` to leave that screen out.
   func choose(
     with cursor: NSCursor, fill: (SelectionPanel, NSScreen) -> Bool
   ) async -> Selection? {

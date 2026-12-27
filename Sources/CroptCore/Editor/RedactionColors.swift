@@ -68,8 +68,8 @@ final class RedactionColors: Sendable {
 
   /// The side of a cell for `redaction`, in pixels.
   ///
-  /// It is at least twice the shorter side of the box, up to the largest size, because a tall box may
-  /// hide large letters. Each size is twice the one before.
+  /// It is at least twice the shorter side of the box, up to the largest size, because a tall box
+  /// may hide large letters. Each size is twice the one before.
   func cellSize(for redaction: RedactionAnnotation) -> Int {
     let tile = (Self.smallestCell * pixelsPerPoint / CGFloat(Self.tilesPerCell)).rounded(.up)
     let smallest = Int(tile) * Self.tilesPerCell
@@ -135,8 +135,8 @@ final class RedactionColors: Sendable {
     .intersection(image)
   }
 
-  /// The average of a cell, with its random change. The same pixels always give the same colour, and
-  /// other pixels an unrelated change, so two Exports cannot be subtracted to remove it.
+  /// The average of a cell, with its random change. The same pixels always give the same colour,
+  /// and other pixels an unrelated change, so two Exports cannot be subtracted to remove it.
   private func randomizedColor(of sum: ColorSum, cell: Cell, size: Int) -> Color {
     let random = random(
       for: .cell, [size, cell.column, cell.row, sum.red, sum.green, sum.blue])

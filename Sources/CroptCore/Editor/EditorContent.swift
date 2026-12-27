@@ -16,7 +16,8 @@ public struct EditorContent: Equatable, Sendable {
   }
 
   /// The topmost Annotation at `point`, or `nil`. One that others can be seen through comes last,
-  /// or a Spotlight would keep the user from what it lights. `tolerance` is how far a click may miss.
+  /// or a Spotlight would keep the user from what it lights. `tolerance` is how far a click may
+  /// miss.
   public func annotation(at point: CGPoint, tolerance: CGFloat) -> (any Annotation)? {
     let hits = annotations.filter { $0.contains(point, tolerance: tolerance) }
     return hits.last { !$0.isSeeThrough } ?? hits.last
