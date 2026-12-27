@@ -13,6 +13,9 @@ public struct EditorTool: Identifiable, Sendable {
   public let key: Character
   /// Whether the window shows what the crop leaves out.
   var showsWholeImage = false
+  /// Whether an Editor can open with it. Set it to `false` for a tool that is needed only now and
+  /// then and has to be left again.
+  var canStart = true
   /// The kind of Annotation it draws, or `nil`. It decides what the toolbar offers.
   var kind: (any Annotation.Type)?
   /// Starts a drag, or returns `nil` when there is nothing to take hold of.
@@ -28,7 +31,7 @@ public struct EditorTool: Identifiable, Sendable {
 
   /// Changes the crop.
   public static let crop = EditorTool(
-    title: "Crop", symbol: "crop", key: "c", showsWholeImage: true
+    title: "Crop", symbol: "crop", key: "c", showsWholeImage: true, canStart: false
   ) { CropDrag($0) }
 
   /// Makes a tool that draws one Annotation with each drag. It can also take hold of the handles of

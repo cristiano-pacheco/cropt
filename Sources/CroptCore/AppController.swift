@@ -47,6 +47,8 @@ public final class AppController {
   public let settings: AppSettings
   /// The global shortcuts, and how the user changes them.
   public let shortcuts: CaptureShortcuts
+  /// Whether Cropt starts at login, and how the user changes it.
+  public let startAtLogin: StartAtLogin
 
   private let application: any ApplicationControlling
   private let screen: any ScreenCapturing
@@ -59,6 +61,8 @@ public final class AppController {
   private let settingsWindow: any SettingsPresenting
   private let clock: any Timekeeping
   private let messages: any MessagePresenting
+  private let menuBar: any MenuBarPresenting
+  private let sounds: any SoundPlaying
   private let names: ExportNames
   private let saver: ExportSaver
   private let copier: ExportCopier
@@ -75,6 +79,8 @@ public final class AppController {
   private var thumbnails: [Thumbnail] = []
   /// Where the stack is: the display of the newest Capture.
   private var quickAccessDisplay: Display?
+  /// How the stack was last shown.
+  private var quickAccessLayout: QuickAccessLayout?
   private var nextThumbnailNumber = 1
   /// The Thumbnails whose Capture is in an Editor. They are not on screen until it closes, because
   /// they would give away the unedited image.
@@ -108,6 +114,9 @@ public final class AppController {
     shortcutRegistrar: any GlobalShortcutRegistering,
     keyboard: any KeyboardReading,
     namePrompt: any NameAsking,
+    menuBar: any MenuBarPresenting,
+    sounds: any SoundPlaying,
+    loginItem: any LoginItemControlling,
     tallestScrollingCapture: Int = 60_000
   ) {
     self.application = application
@@ -121,6 +130,9 @@ public final class AppController {
     self.settingsWindow = settingsWindow
     self.clock = clock
     self.messages = messages
+    self.menuBar = menuBar
+    self.sounds = sounds
+    self.startAtLogin = StartAtLogin(loginItem: loginItem, messages: messages)
     let settings = AppSettings(store: settingsStore)
     self.settings = settings
     self.shortcuts = CaptureShortcuts(
@@ -136,16 +148,21 @@ public final class AppController {
       clipboard: clipboard, files: outgoingFiles, names: names, settings: settings,
       messages: messages)
     self.editors = OpenEditors(
-      windows: editorWindows, copier: copier, saver: saver, messages: messages)
+      windows: editorWindows, copier: copier, saver: saver, messages: messages,
+      settings: settings)
     self.pinBoard = PinBoard(presenter: pins, messages: messages)
     self.tallestScrollingCapture = tallestScrollingCapture
+    settings.whenChanged = { [weak self] in self?.applySettings() }
   }
 
   /// Gets Cropt ready. Call it once, when the application opens.
   ///
   /// Starts listening for the global shortcuts and deletes the temporary files that a forced quit
-  /// left behind.
-  public func start() async {
+  /// left behind. With the menu bar icon hidden, it also opens the settings, because nothing else
+  /// would show that Cropt is open. After a start `atLogin`, nobody is waiting for that.
+  public func start(atLogin: Bool = false) async {
+    menuBar.showsIcon = showsMenuBarIcon
+    if !showsMenuBarIcon, !atLogin { settingsWindow.showSettings() }
     // First, so the shortcuts work while a message below waits for an answer.
     let refusedShortcuts = shortcuts.start()
     await deleteTemporaryFiles { try temporaryFiles.removeAll() }
@@ -286,6 +303,7 @@ public final class AppController {
         guard let capture = try await take(selection) else { return nil }
         thumbnail = try await makeThumbnail(of: capture, on: display)
       }
+      if settings[.playsSounds] { sounds.playCaptureSound() }
       thumbnail.export.info.name = await names.askForName(of: thumbnail.export.info)
       return NewCapture(thumbnail: thumbnail, display: display)
     } catch ScreenCaptureError.permissionDenied {
@@ -315,6 +333,25 @@ public final class AppController {
   }
 
   // MARK: Settings
+
+  /// Makes what is on screen follow the settings.
+  private func applySettings() {
+    if quickAccessLayout != settings.quickAccessLayout { showThumbnails() }
+  }
+
+  /// Whether the user wants the Cropt icon in the menu bar.
+  public var showsMenuBarIcon: Bool { settings[.showsMenuBarIcon] }
+
+  /// Shows or hides the icon in the menu bar. The first time, it explains how to open Cropt without
+  /// it, and the user can still keep it.
+  public func changeMenuBarIcon(isShown: Bool) async {
+    if !isShown, !settings[.knowsHiddenIcon] {
+      guard await messages.present(.hidingMenuBarIcon) else { return }
+      settings[.knowsHiddenIcon] = true
+    }
+    settings[.showsMenuBarIcon] = isShown
+    menuBar.showsIcon = isShown
+  }
 
   /// Asks the user where to save captures from now on.
   public func chooseSaveFolder() async {
@@ -553,8 +590,10 @@ public final class AppController {
 
   private func showThumbnails() {
     guard let quickAccessDisplay else { return }
+    let layout = settings.quickAccessLayout
+    quickAccessLayout = layout
     quickAccess.show(
-      thumbnails.filter { !beingEdited.contains($0.id) }, on: quickAccessDisplay)
+      thumbnails.filter { !beingEdited.contains($0.id) }, on: quickAccessDisplay, layout: layout)
   }
 
   private func thumbnailOnScreen(_ id: Thumbnail.ID) -> Thumbnail? {

@@ -76,19 +76,38 @@ public struct AppMessage: Equatable, Sendable {
     actionTitle: nil)
 
   /// `shortcuts` are lines such as `Capture Area (⌥⇧4)`.
-  static func shortcutsNotWorking(_ shortcuts: [String]) -> AppMessage {
-    AppMessage(
+  static func shortcutsNotWorking(
+    _ shortcuts: [String], menuBarIconIsShown: Bool
+  ) -> AppMessage {
+    let otherWay = " The Cropt icon in the menu bar still does everything."
+    return AppMessage(
       title: "Some keyboard shortcuts do not work",
       text: """
         Cropt could not turn these on. Another app may be using the same keys.
 
         \(shortcuts.joined(separator: "\n"))
 
-        Choose other keys or remove them in Settings > Shortcuts. The Cropt icon in the menu bar \
-        still does everything.
+        Choose other keys or remove them in Settings > Shortcuts.\
+        \(menuBarIconIsShown ? otherWay : "")
         """,
       actionTitle: "Open Settings")
   }
+
+  static let hidingMenuBarIcon = AppMessage(
+    title: "Hide the Cropt icon?",
+    text: """
+      Cropt keeps running, and your keyboard shortcuts keep working. To see these settings or to \
+      quit, open Cropt again, for example from the Applications folder or with Spotlight.
+      """,
+    actionTitle: "Hide Icon", dismissTitle: "Keep Icon")
+
+  static let startAtLoginFailed = AppMessage(
+    title: "Cropt could not change whether it starts at login",
+    text: """
+      macOS did not accept the change. Make sure that Cropt is in your Applications folder and try \
+      again, or change it in System Settings > General > Login Items & Extensions.
+      """,
+    actionTitle: "Open System Settings")
 
   static let temporaryFileNotDeleted = AppMessage(
     title: "Cropt could not delete a temporary image",

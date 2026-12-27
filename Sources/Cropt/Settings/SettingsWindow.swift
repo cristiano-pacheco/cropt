@@ -9,18 +9,43 @@ final class SettingsWindow: SettingsPresenting {
   var makeTabs: (() -> [SettingsTab])?
 
   private let application: NSApplication
+  private let height = SettingsHeight()
   private var window: NSWindow?
 
   init(application: NSApplication) {
     self.application = application
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(displaysChanged),
+      name: NSApplication.didChangeScreenParametersNotification, object: nil)
   }
 
   func showSettings() {
     let window = window ?? makeWindow()
     self.window = window
+    limitHeight(of: window)
     // A menu bar app is never in front by itself.
     application.activate()
     window.makeKeyAndOrderFront(nil)
+  }
+
+  @objc private func displaysChanged() {
+    if let window { limitHeight(of: window) }
+  }
+
+  /// Keeps every tab on the smallest display, because the user can move the window to any of them.
+  private func limitHeight(of window: NSWindow) {
+    let heights = NSScreen.screens.map(\.visibleFrame.height)
+    guard let smallest = heights.min() else { return }
+    let titleAndTabs = window.frame.height - window.contentLayoutRect.height
+    height.limit = max(200, smallest - titleAndTabs)
+  }
+
+  /// Another tab can be taller, and the window grows downwards.
+  @objc private func windowResized() {
+    guard let window, let area = window.screen?.visibleFrame, window.frame.minY < area.minY else {
+      return
+    }
+    window.setFrameOrigin(CGPoint(x: window.frame.minX, y: area.minY))
   }
 
   private func makeWindow() -> NSWindow {
@@ -29,7 +54,7 @@ final class SettingsWindow: SettingsPresenting {
     let tabs = NSTabViewController()
     tabs.tabStyle = .toolbar
     tabs.tabViewItems = (makeTabs?() ?? []).map { tab in
-      let item = NSTabViewItem(viewController: tab.makeViewController())
+      let item = NSTabViewItem(viewController: tab.makeViewController(height: height))
       item.label = tab.title
       item.image = NSImage(systemSymbolName: tab.symbol, accessibilityDescription: nil)
       return item
@@ -42,6 +67,9 @@ final class SettingsWindow: SettingsPresenting {
     window.appearance = NSAppearance(named: .aqua)
     window.isReleasedWhenClosed = false
     window.center()
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(windowResized), name: NSWindow.didResizeNotification,
+      object: window)
     return window
   }
 }
@@ -60,13 +88,12 @@ struct SettingsTab {
     self.content = AnyView(content())
   }
 
-  fileprivate func makeViewController() -> NSViewController {
+  fileprivate func makeViewController(height: SettingsHeight) -> NSViewController {
     let controller = NSHostingController(
       rootView:
         content
         .formStyle(.grouped)
-        .scrollDisabled(true)
-        .fixedSize(horizontal: false, vertical: true)
+        .modifier(HeightLimited(height: height))
         .frame(width: 500))
     // The window follows the height of the open tab.
     controller.sizingOptions = .preferredContentSize
