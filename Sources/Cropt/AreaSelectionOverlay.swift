@@ -68,7 +68,7 @@ final class AreaSelectionOverlay: AreaSelecting {
 
 /// A clear window over a whole display that takes the keyboard without activating Cropt, so the
 /// app in front does not change while the user selects.
-private final class SelectionPanel: NSPanel {
+final class SelectionPanel: NSPanel {
   /// Called when another window takes the keyboard.
   var keyboardLost: (() -> Void)?
 
@@ -104,7 +104,7 @@ private final class SelectionPanel: NSPanel {
 
 extension Display {
   /// Describes a macOS screen, or returns `nil` when macOS does not say which display it is.
-  fileprivate init?(_ screen: NSScreen) {
+  init?(_ screen: NSScreen) {
     guard let id = screen.displayID else { return nil }
     self.init(id: id, size: screen.frame.size, scale: screen.backingScaleFactor)
   }
