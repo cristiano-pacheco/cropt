@@ -45,6 +45,8 @@ final class DisplayScreen: ScreenCapturing {
       guard !filters.isEmpty else { throw ScreenCaptureError.failed }
       // Starts every image before waiting for the first one, so all show nearly the same moment.
       let captures = filters.map { id, filter in (id, Task { try await Self.image(filter) }) }
+      // When one fails, the others stop too. Finished ones ignore this.
+      defer { for (_, capture) in captures { capture.cancel() } }
       var images: [Display.ID: CGImage] = [:]
       for (id, capture) in captures { images[id] = try await capture.value }
       // Only a duration and a count: nothing here says what was on screen.
