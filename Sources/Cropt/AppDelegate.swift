@@ -6,12 +6,15 @@ import CroptCore
 final class AppDelegate: NSObject, NSApplicationDelegate {
   private let application: NSApplication
   private let quickAccess = QuickAccessStack()
+  private let settingsWindow: SettingsWindow
   private let controller: AppController
   private var menuBarIcon: MenuBarIcon?
   private var globalShortcuts: GlobalShortcuts?
 
   init(application: NSApplication) {
     self.application = application
+    let settingsWindow = SettingsWindow(application: application)
+    self.settingsWindow = settingsWindow
     self.controller = AppController(
       application: RunningApplication(application),
       screen: DisplayScreen(),
@@ -19,14 +22,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       clipboard: Clipboard(.general),
       quickAccess: quickAccess,
       temporaryFiles: TemporaryFolder(),
+      saveFolders: SaveFolders(application: application),
+      settingsStore: SettingsStore(.standard),
+      settingsWindow: settingsWindow,
+      clock: SystemClock(),
       messages: MessageWindow(application: application))
   }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     // Cropt is always light with dark text, whatever the system theme.
     application.appearance = NSAppearance(named: .aqua)
+    application.mainMenu = makeMainMenu()
+    settingsWindow.makeTabs = { [controller] in settingsTabs(for: controller) }
     quickAccess.handlers = ThumbnailHandlers(
-      buttons: controller.thumbnailButtons,
       perform: { [weak self] action, id in
         Task { await self?.controller.perform(action, on: id) }
       },
@@ -36,6 +44,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       self?.perform($0)
     }
     Task { await controller.start() }
+  }
+
+  /// macOS calls this when the user opens Cropt while it is already running.
+  func applicationShouldHandleReopen(
+    _ application: NSApplication, hasVisibleWindows: Bool
+  ) -> Bool {
+    perform(.openSettings)
+    return false
   }
 
   func applicationWillTerminate(_ notification: Notification) {

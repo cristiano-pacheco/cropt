@@ -40,6 +40,22 @@ public protocol ApplicationControlling: AnyObject {
 
 The app implements the protocol with real macOS calls, and the tests implement it in memory.
 
+### Add a setting
+
+1. Name it in CroptCore, in an extension of `SettingKey` like the ones in `SavingSettings.swift`:
+
+   ```swift
+   extension SettingKey where Value == Bool {
+     /// Whether a Window Capture includes the shadow.
+     public static var includesShadow: Self { Self("includesShadow", default: true) }
+   }
+   ```
+
+2. Read it where it matters: `settings[.includesShadow]`.
+3. Add a control to a tab in `Sources/Cropt/Settings`, one file for each tab: `Toggle("Include the shadow", isOn: settings.binding(.includesShadow))`.
+
+It is kept across restarts by itself. A new tab is a new file and one line in `SettingsTabs.swift`.
+
 ## Style
 
 Follow the [Swift API Design Guidelines](https://swift.org/documentation/api-design-guidelines/) for names and the [Google Swift Style Guide](https://google.github.io/swift/) for the rest. The most important rule is clarity where the code is used:

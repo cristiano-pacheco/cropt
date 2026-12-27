@@ -9,18 +9,25 @@ struct InMemoryCropt {
   let user = ScriptedUser()
   let clipboard: InMemoryClipboard
   let quickAccess = InMemoryQuickAccess()
+  let saveFolders: InMemorySaveFolders
+  let settingsWindow = InMemorySettingsWindow()
+  let clock = InMemoryClock()
   let controller: AppController
 
   init(
     screen: InMemoryScreen = InMemoryScreen(), clipboard: InMemoryClipboard? = nil,
-    temporaryFiles: InMemoryTemporaryFiles? = nil
+    temporaryFiles: InMemoryTemporaryFiles? = nil, saveFolders: InMemorySaveFolders? = nil,
+    settings: InMemorySettings? = nil
   ) {
     let clipboard = clipboard ?? InMemoryClipboard()
     self.clipboard = clipboard
+    let saveFolders = saveFolders ?? InMemorySaveFolders()
+    self.saveFolders = saveFolders
     controller = AppController(
       application: application, screen: screen, areaSelector: user, clipboard: clipboard,
       quickAccess: quickAccess, temporaryFiles: temporaryFiles ?? InMemoryTemporaryFiles(),
-      messages: user)
+      saveFolders: saveFolders, settingsStore: settings ?? InMemorySettings(),
+      settingsWindow: settingsWindow, clock: clock, messages: user)
   }
 
   /// Lets the user capture `rect` of `display`.
@@ -32,10 +39,16 @@ struct InMemoryCropt {
     await controller.perform(.captureArea)
   }
 
+  /// Saves from the newest Thumbnail.
+  func saveNewestThumbnail() async throws {
+    let newest = try #require(quickAccess.thumbnails.last)
+    await controller.perform(.save, on: newest.id)
+  }
+
   /// Copies from the newest Thumbnail and reads the clipboard, as the app that pastes would.
   func copyNewestThumbnail() async throws -> CGImage {
     let newest = try #require(quickAccess.thumbnails.last)
     await controller.perform(.copy, on: newest.id)
-    return try KnownImage.decode(png: try #require(clipboard.png))
+    return try KnownImage.decode(try #require(clipboard.png))
   }
 }
