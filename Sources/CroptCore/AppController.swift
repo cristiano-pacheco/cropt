@@ -12,8 +12,12 @@ public protocol ApplicationControlling: AnyObject {
 public enum AppCommand: Equatable, Sendable {
   /// Let the user drag a rectangle and show a Thumbnail of that part of the screen.
   case captureArea
+  /// Like `captureArea`, with a Self-Timer between choosing and capturing.
+  case captureAreaWithSelfTimer
   /// Let the user click a window and show a Thumbnail of that window alone.
   case captureWindow
+  /// Like `captureWindow`, with a Self-Timer between choosing and capturing.
+  case captureWindowWithSelfTimer
   /// Let the user drag a rectangle and scroll what is under it, and show a Thumbnail of all of it.
   case captureScrolling
   /// Open the settings window.
@@ -26,8 +30,9 @@ public enum AppCommand: Equatable, Sendable {
 public struct AppMenuItem: Equatable, Sendable {
   /// The text the user reads.
   public let title: String
-  /// The keys shown beside the title. They also choose the item while the menu is open.
-  public let shortcut: Shortcut
+  /// The keys shown beside the title, or `nil` for none. They also choose the item while the menu
+  /// is open.
+  public let shortcut: Shortcut?
   /// What happens when the user chooses the item.
   public let command: AppCommand
 }
@@ -46,6 +51,7 @@ public final class AppController {
   private let areaSelector: any AreaSelecting
   private let windowSelector: any WindowSelecting
   private let scrollingControls: any ScrollingControlsPresenting
+  private let selfTimer: any SelfTimerPresenting
   private let clipboard: any ClipboardWriting
   private let quickAccess: any QuickAccessPresenting
   private let temporaryFiles: any TemporaryFileStoring
@@ -87,6 +93,7 @@ public final class AppController {
     areaSelector: any AreaSelecting,
     windowSelector: any WindowSelecting,
     scrollingControls: any ScrollingControlsPresenting,
+    selfTimer: any SelfTimerPresenting,
     clipboard: any ClipboardWriting,
     quickAccess: any QuickAccessPresenting,
     temporaryFiles: any TemporaryFileStoring,
@@ -102,6 +109,7 @@ public final class AppController {
     self.areaSelector = areaSelector
     self.windowSelector = windowSelector
     self.scrollingControls = scrollingControls
+    self.selfTimer = selfTimer
     self.clipboard = clipboard
     self.quickAccess = quickAccess
     self.temporaryFiles = temporaryFiles
@@ -138,6 +146,11 @@ public final class AppController {
         title: "Capture Scrolling Content", shortcut: Self.captureScrollingShortcut,
         command: .captureScrolling),
       AppMenuItem(
+        title: "Capture Area with Self-Timer", shortcut: nil, command: .captureAreaWithSelfTimer),
+      AppMenuItem(
+        title: "Capture Window with Self-Timer", shortcut: nil,
+        command: .captureWindowWithSelfTimer),
+      AppMenuItem(
         title: "Settings…", shortcut: Shortcut(key: ",", modifiers: [.command]),
         command: .openSettings),
       AppMenuItem(
@@ -159,8 +172,12 @@ public final class AppController {
     switch command {
     case .captureArea:
       await captureArea()
+    case .captureAreaWithSelfTimer:
+      await captureArea(withSelfTimer: true)
     case .captureWindow:
       await captureWindow()
+    case .captureWindowWithSelfTimer:
+      await captureWindow(withSelfTimer: true)
     case .captureScrolling:
       await captureScrolling()
     case .openSettings:
@@ -170,8 +187,8 @@ public final class AppController {
     }
   }
 
-  private func captureArea() async {
-    await capture(areaSelector.selectArea) { selection in
+  private func captureArea(withSelfTimer: Bool = false) async {
+    await capture(areaSelector.selectArea, withSelfTimer: withSelfTimer) { selection in
       let displayImage = try await screen.image(of: selection.display)
       guard let capture = Capture(of: selection, in: displayImage) else {
         throw ScreenCaptureError.failed
@@ -180,8 +197,8 @@ public final class AppController {
     }
   }
 
-  private func captureWindow() async {
-    await capture(windowSelector.selectWindow) { selection in
+  private func captureWindow(withSelfTimer: Bool = false) async {
+    await capture(windowSelector.selectWindow, withSelfTimer: withSelfTimer) { selection in
       let image = try await screen.image(
         of: selection.window, includesShadow: settings[.includesShadow])
       guard let trimmed = await image.trimmed() else { throw ScreenCaptureError.failed }
@@ -200,18 +217,25 @@ public final class AppController {
 
   /// Lets the user choose with `select`, and shows a Thumbnail of the Capture that `take` makes of
   /// the choice, on the display of the choice. `take` returns `nil` when the user cancels.
+  /// With `withSelfTimer`, it waits between the two, and the user can cancel the wait.
   /// `whenDone` runs once the Thumbnail is there or nothing was captured, before any message.
   private func capture<Selection: SelectionOnDisplay>(
-    _ select: () async -> Selection?, take: (Selection) async throws -> Capture?,
-    whenDone: () -> Void = {}
+    _ select: () async -> Selection?, withSelfTimer: Bool = false,
+    take: (Selection) async throws -> Capture?, whenDone: () -> Void = {}
   ) async {
-    // One at a time: a second shortcut press must not open another selection.
+    // One at a time: a second shortcut press must not open another selection. During a Self-Timer,
+    // that selection would cover what the user is preparing, so the Self-Timer goes on.
     guard !isCapturing else { return }
     isCapturing = true
     defer { isCapturing = false }
 
     guard screen.hasPermission else { return await askForPermission() }
     guard let selection = await select() else { return }
+    if withSelfTimer {
+      let timer = SelfTimer(
+        seconds: settings[.selfTimerSeconds], clock: clock, presenter: selfTimer)
+      guard await timer.run(on: selection.display) else { return }
+    }
     do {
       defer { whenDone() }
       guard let capture = try await take(selection) else { return }

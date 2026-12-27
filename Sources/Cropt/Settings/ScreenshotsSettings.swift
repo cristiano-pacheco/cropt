@@ -18,6 +18,15 @@ struct ScreenshotsSettings: View {
         Toggle("Include the window’s shadow", isOn: settings.binding(.includesShadow))
         SettingsNote("What is outside the window is transparent in a PNG and white in a JPG.")
       }
+      Section("Self-Timer") {
+        let seconds = settings[.selfTimerSeconds]
+        Stepper(
+          "Wait \(seconds) \(seconds == 1 ? "second" : "seconds")",
+          value: settings.binding(.selfTimerSeconds), in: AppSettings.selfTimerLimits)
+        SettingsNote(
+          "The time to prepare the screen before the capture. To include an open menu, capture an "
+            + "area: a window capture shows only the window.")
+      }
     }
   }
 }
