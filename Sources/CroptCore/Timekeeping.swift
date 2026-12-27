@@ -7,4 +7,6 @@ public protocol Timekeeping: AnyObject {
   var now: Date { get }
   /// Where the user is, which decides the date and time they see on a clock.
   var timeZone: TimeZone { get }
+  /// Waits for `duration`. Throws as soon as the task is cancelled.
+  func wait(for duration: Duration) async throws
 }
