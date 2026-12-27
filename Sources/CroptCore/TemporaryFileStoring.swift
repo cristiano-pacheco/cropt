@@ -1,6 +1,6 @@
 import Foundation
 
-/// What Cropt needs from the disk for files that must not outlive their Thumbnail.
+/// What Cropt needs from the disk for files that other apps read, such as dragged and copied ones.
 ///
 /// Everything is kept in one folder that belongs to Cropt alone, so `removeAll` cannot touch the
 /// user's files.

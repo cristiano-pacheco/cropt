@@ -1,5 +1,4 @@
 import CoreGraphics
-import ImageIO
 
 /// Creates, changes and closes Pins.
 @MainActor
@@ -19,16 +18,18 @@ final class PinBoard {
     self.messages = messages
   }
 
-  /// Pins an image on `display`. It needs no Thumbnail.
-  func pin(_ export: Export, sizeOnScreen: CGSize, on display: Display) async {
+  /// Pins an image on `display`, and tells the user when it cannot. Returns whether it worked. It
+  /// needs no Thumbnail.
+  func pin(_ export: Export, sizeOnScreen: CGSize, on display: Display) async -> Bool {
     guard let image = await export.image(fitting: Self.imageLimit) else {
       _ = await messages.present(.pinFailed)
-      return
+      return false
     }
     let id = Pin.ID(number: nextNumber)
     nextNumber += 1
     pins.append(Pin(id: id, image: image, sizeOnScreen: sizeOnScreen, display: display))
     presenter.show(pins)
+    return true
   }
 
   func perform(_ action: PinAction, on id: Pin.ID) {
@@ -54,10 +55,7 @@ extension Export {
   /// Draws the image with its own colours in at most `limit` pixels, away from the main thread.
   @concurrent
   fileprivate func image(fitting limit: CGSize) async -> CGImage? {
-    guard let png = data(as: .png),
-      let source = CGImageSourceCreateWithData(png as CFData, nil),
-      let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
-    else { return nil }
+    guard let image = image() else { return nil }
     // Drawn even at full size: the image from the PNG would only be decoded on the main thread,
     // when it first appears.
     return image.redrawn(fitting: limit, in: image.colorSpace?.name ?? CGColorSpace.displayP3)

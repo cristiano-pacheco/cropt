@@ -56,6 +56,10 @@ The app implements the protocol with real macOS calls, and the tests implement i
 
 It is kept across restarts by itself. A new tab is a new file and one line in `SettingsTabs.swift`.
 
+### Change how images leave
+
+[docs/exports.md](docs/exports.md) explains the After-Capture Actions, the Export options and their order, and how long temporary files exist. For a new option, add a setting as above, a property of `ExportOptions` that reads it, and a step in `applying(_:pixelsPerPoint:)`.
+
 ### Add an Annotation
 
 An Annotation is a value the Editor keeps in order, from bottom to top. Undo keeps earlier copies of the whole list, so it needs no code of its own.
