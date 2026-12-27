@@ -12,7 +12,10 @@ final class InMemoryScreen: ScreenCapturing {
   var scrolling: [CGImage] = []
   /// Ends the scrolling with an error after the last image, as when a display is unplugged.
   var scrollingFailure: ScreenCaptureError?
-  private let images: [Display.ID: CGImage]
+  /// What each display shows now.
+  var images: [Display.ID: CGImage]
+  /// What each open window looks like.
+  var windows: [ScreenWindow.ID: InMemoryWindow] = [:]
 
   init(images: [Display.ID: CGImage] = [:]) {
     self.images = images
@@ -28,11 +31,36 @@ final class InMemoryScreen: ScreenCapturing {
     return image
   }
 
+  func imagesOfAllDisplays() async throws(ScreenCaptureError) -> [Display.ID: CGImage] {
+    if let failure { throw failure }
+    return images
+  }
+
+  func image(
+    of window: ScreenWindow, includesShadow: Bool
+  ) async throws(ScreenCaptureError) -> CGImage {
+    if let failure { throw failure }
+    guard let window = windows[window.id] else { throw .windowGone }
+    return includesShadow ? window.withShadow : window.withoutShadow
+  }
+
   func frames(of area: AreaSelection) -> AsyncThrowingStream<CGImage, any Error> {
     AsyncThrowingStream { continuation in
-      for image in scrolling { continuation.yield(image) }
+      // Without a script, the area shows its part of the display and nothing moves.
+      let still = images[area.display.id]?.cropping(
+        to: area.rect.applying(
+          CGAffineTransform(scaleX: area.display.scale, y: area.display.scale)))
+      for image in scrolling.isEmpty ? [still].compactMap(\.self) : scrolling {
+        continuation.yield(image)
+      }
       // Without a failure the stream stays open, as the real one does while nothing moves.
       if let scrollingFailure { continuation.finish(throwing: scrollingFailure) }
     }
   }
+}
+
+/// Stands in for a window: macOS draws it with or without its shadow.
+struct InMemoryWindow {
+  let withShadow: CGImage
+  let withoutShadow: CGImage
 }

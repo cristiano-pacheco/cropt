@@ -4,107 +4,37 @@ import CroptCore
 /// Puts a selection view over every display and waits for the user.
 @MainActor
 final class AreaSelectionOverlay: AreaSelecting {
-  private var panels: [SelectionPanel] = []
-  private var continuation: CheckedContinuation<AreaSelection?, Never>?
+  private let panels = SelectionPanels<AreaSelection>()
 
-  init() {
-    // An area chosen before the displays changed could end up somewhere else, so start over.
-    NotificationCenter.default.addObserver(
-      self, selector: #selector(displaysChanged),
-      name: NSApplication.didChangeScreenParametersNotification, object: nil)
-  }
-
-  func selectArea() async -> AreaSelection? {
-    finish(nil)
-    return await withCheckedContinuation { continuation in
-      self.continuation = continuation
-      open()
-    }
-  }
-
-  private func open() {
-    for screen in NSScreen.screens {
-      guard let display = Display(screen) else { continue }
-      let panel = SelectionPanel(covering: screen)
-      panel.keyboardLost = { [weak self] in
-        // Wait for macOS to finish moving the keyboard, perhaps to the panel of another display.
-        Task { self?.keepKeyboard() }
+  func selectArea(with aids: SelectionAids) async -> AreaSelection? {
+    var views: [AreaSelectionView] = []
+    var frozenImageViews: [FrozenImageView] = []
+    let selection = await panels.choose(with: .crosshair) { panel, screen in
+      guard let display = Display(screen) else { return false }
+      let view = AreaSelectionView(display: display, aids: aids) { [panels] in panels.finish($0) }
+      let frozenImageView = aids.frozenImage(of: display).map {
+        FrozenImageView($0, size: display.size)
       }
-      let view = AreaSelectionView(display: display) { [weak self] in self?.finish($0) }
-      panel.contentView = view
-      panel.makeFirstResponder(view)
-      panel.orderFrontRegardless()
-      panels.append(panel)
+      panel.show(view, over: frozenImageView)
+      // Before the pointer moves for the first time.
+      let pointer = NSEvent.mouseLocation
+      if NSMouseInRect(pointer, panel.frame, false) {
+        view.movePointer(to: view.convert(panel.convertPoint(fromScreen: pointer), from: nil))
+      }
+      views.append(view)
+      if let frozenImageView { frozenImageViews.append(frozenImageView) }
+      return true
     }
-    guard !panels.isEmpty else { return finish(nil) }
-
-    keepKeyboard()
-    NSCursor.crosshair.set()
-  }
-
-  /// Makes sure one panel has the keyboard, so Escape always cancels, even after the user switches
-  /// to another app during the selection.
-  private func keepKeyboard() {
-    guard !panels.contains(where: \.isKeyWindow) else { return }
-    let pointer = NSEvent.mouseLocation
-    let underPointer = panels.first { NSMouseInRect(pointer, $0.frame, false) }
-    (underPointer ?? panels.first)?.makeKey()
-  }
-
-  private func finish(_ selection: AreaSelection?) {
-    guard let continuation else { return }
-    self.continuation = nil
-    let closing = panels
-    panels = []
-    for panel in closing { panel.orderOut(nil) }
-    NSCursor.arrow.set()
-    continuation.resume(returning: selection)
-  }
-
-  @objc private func displaysChanged() {
-    finish(nil)
-  }
-}
-
-/// A clear window over a whole display that takes the keyboard without activating Cropt, so the
-/// app in front does not change while the user selects.
-private final class SelectionPanel: NSPanel {
-  /// Called when another window takes the keyboard.
-  var keyboardLost: (() -> Void)?
-
-  init(covering screen: NSScreen) {
-    super.init(
-      contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
-      defer: false)
-    setFrame(screen.frame, display: false)
-    appearance = NSAppearance(named: .aqua)
-    isReleasedWhenClosed = false
-    backgroundColor = .clear
-    isOpaque = false
-    hasShadow = false
-    level = .screenSaver
-    collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-    hidesOnDeactivate = false
-    ignoresMouseEvents = false
-    animationBehavior = .none
-  }
-
-  override var canBecomeKey: Bool { true }
-
-  override func resignKey() {
-    super.resignKey()
-    keyboardLost?()
-  }
-
-  // Keeps macOS from moving the panel below the menu bar.
-  override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
-    frameRect
+    // Lets go of every image of the screen, also when the user cancelled.
+    for view in views { view.close() }
+    for view in frozenImageViews { view.close() }
+    return selection
   }
 }
 
 extension Display {
   /// Describes a macOS screen, or returns `nil` when macOS does not say which display it is.
-  fileprivate init?(_ screen: NSScreen) {
+  init?(_ screen: NSScreen) {
     guard let id = screen.displayID else { return nil }
     self.init(id: id, size: screen.frame.size, scale: screen.backingScaleFactor)
   }

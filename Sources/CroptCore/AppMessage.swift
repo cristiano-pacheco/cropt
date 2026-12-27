@@ -27,6 +27,11 @@ public struct AppMessage: Equatable, Sendable {
     text: "Nothing was captured. Try again.",
     actionTitle: nil)
 
+  static let windowGone = AppMessage(
+    title: "That window is no longer on screen",
+    text: "It was closed, hidden or minimised before Cropt captured it. Choose a window again.",
+    actionTitle: nil)
+
   static let copyFailed = AppMessage(
     title: "Cropt could not copy the capture",
     text: "The image is not on the clipboard. Try again.",
