@@ -1,6 +1,10 @@
 import CoreGraphics
 
-/// Decides where a Pin appears and how large it can be. It always keeps the image's proportions.
+/// Decides where a Pin appears and how large it can be.
+///
+/// A Pin has the proportions of its image. Only an image taller than the display, such as a
+/// Scrolling Capture, can be larger than the display. The Pin then shows a part of it, and
+/// `PinScroll` decides which.
 ///
 /// Everything uses macOS screen coordinates, in points measured from the bottom left.
 public struct PinLayout: Equatable, Sendable {
@@ -11,6 +15,16 @@ public struct PinLayout: Equatable, Sendable {
   private static let step: CGFloat = 24
   /// The shorter side of the smallest Pin, so the user can still grab it.
   private static let shortestSide: CGFloat = 24
+  /// A Pin smaller than this has no room for its buttons and something to grab.
+  private static let smallestWithButtons = CGSize(width: 90, height: 50)
+  /// A tall image is shown whole when that makes it only a little smaller. Below this scale its text
+  /// would be hard to read.
+  private static let smallestLegibleScale: CGFloat = 0.8
+
+  /// Whether a Pin of `size` shows its buttons.
+  public static func hasRoomForButtons(_ size: CGSize) -> Bool {
+    size.width >= smallestWithButtons.width && size.height >= smallestWithButtons.height
+  }
 
   /// Describes a Pin of an image that was `sizeOnScreen` large, on a display with `area` free.
   public init(sizeOnScreen: CGSize, in area: CGRect) {
@@ -18,19 +32,36 @@ public struct PinLayout: Equatable, Sendable {
     self.area = area
   }
 
-  /// The scale that fills the display.
-  private var largestScale: CGFloat {
+  /// Whether the image is taller than the display at its own size.
+  private var isTall: Bool { sizeOnScreen.height > area.height }
+
+  /// The scale at which the whole image fills the display.
+  private var wholeScale: CGFloat {
     min(area.width / sizeOnScreen.width, area.height / sizeOnScreen.height)
   }
 
-  private var firstScale: CGFloat { min(1, largestScale) }
-
-  private var smallestScale: CGFloat {
-    min(firstScale, Self.shortestSide / min(sizeOnScreen.width, sizeOnScreen.height))
+  private var largestScale: CGFloat {
+    isTall ? area.width / sizeOnScreen.width : wholeScale
   }
 
+  private var firstScale: CGFloat {
+    guard isTall else { return min(1, wholeScale) }
+    let scale = wholeScale >= Self.smallestLegibleScale ? wholeScale : min(1, largestScale)
+    return max(scale, smallestScale)
+  }
+
+  private var smallestScale: CGFloat {
+    // A tall image has room to be wider, so its Pin always keeps the buttons.
+    if isTall { return Self.smallestWithButtons.width / sizeOnScreen.width }
+    return min(
+      min(1, wholeScale), Self.shortestSide / min(sizeOnScreen.width, sizeOnScreen.height))
+  }
+
+  /// The size of the Pin with the image at `scale`, showing as much of it as the display can.
   private func size(at scale: CGFloat) -> CGSize {
-    CGSize(width: sizeOnScreen.width * scale, height: sizeOnScreen.height * scale)
+    let height = sizeOnScreen.height * scale
+    return CGSize(
+      width: sizeOnScreen.width * scale, height: isTall ? min(height, area.height) : height)
   }
 
   /// Where a new Pin appears: in the middle, or beside the middle when another Pin is there.
@@ -68,7 +99,8 @@ public struct PinLayout: Equatable, Sendable {
   /// The new frame when the user drags `handle` of a Pin that was at `start`.
   ///
   /// `offset` is how far the pointer is from where the drag began. The opposite corner or edge stays
-  /// in place.
+  /// in place. When a Pin shows only a part of a tall image, its top and bottom edges change how much
+  /// of it shows.
   public func frame(dragging handle: PinHandle, of start: CGRect, by offset: CGVector) -> CGRect {
     // How much the pointer asks to grow each side. An edge ignores the other direction.
     let growth = CGSize(
@@ -82,11 +114,35 @@ public struct PinLayout: Equatable, Sendable {
       / (sides.width * sides.width + sides.height * sides.height)
 
     let wanted = start.width / sizeOnScreen.width * (1 + change)
-    let size = size(at: min(max(wanted, smallestScale), largestScale))
+    let scale = min(max(wanted, smallestScale), largestScale)
+    var size = size(at: scale)
+    if showsPart(start) {
+      let change =
+        handle.horizontal == 0
+        ? CGSize(width: 0, height: growth.height)
+        // The Pin keeps its shape, as every other Pin does.
+        : CGSize(
+          width: size.width - start.width,
+          height: start.height * (size.width / start.width - 1))
+      size = resized(start.size, by: change)
+    }
     return CGRect(
       x: start.midX - size.width / 2 + handle.horizontal * (size.width - start.width) / 2,
       y: start.midY - size.height / 2 + handle.vertical * (size.height - start.height) / 2,
       width: size.width, height: size.height)
+  }
+
+  private func showsPart(_ frame: CGRect) -> Bool {
+    // Less than a point is only rounding.
+    isTall && frame.height + 1 < sizeOnScreen.height * frame.width / sizeOnScreen.width
+  }
+
+  /// Changes the size of a Pin that shows only a part of its image.
+  private func resized(_ size: CGSize, by change: CGSize) -> CGSize {
+    let width = size.width + change.width
+    let most = self.size(at: width / sizeOnScreen.width).height
+    let height = max(size.height + change.height, Self.smallestWithButtons.height)
+    return CGSize(width: width, height: min(height, most))
   }
 }
 
