@@ -1,0 +1,25 @@
+// swift-tools-version: 6.2
+
+import PackageDescription
+
+/// The rules every target follows. See CONTRIBUTING.md for what they mean.
+let strictSettings: [SwiftSetting] = [
+  .swiftLanguageMode(.v6),
+  .strictMemorySafety(),
+  .treatAllWarnings(as: .error),
+]
+
+let package = Package(
+  name: "Cropt",
+  platforms: [.macOS(.v26)],
+  targets: [
+    // All behaviour. No direct access to the screen, clipboard, disk or clock.
+    .target(name: "CroptCore", swiftSettings: strictSettings),
+    // The thin app: gives CroptCore access to macOS and draws the windows.
+    .executableTarget(name: "Cropt", dependencies: ["CroptCore"], swiftSettings: strictSettings),
+    // Technical checks that need a real macOS session. Never shipped.
+    .executableTarget(name: "CroptProbe", swiftSettings: strictSettings),
+    .testTarget(
+      name: "CroptCoreTests", dependencies: ["CroptCore"], swiftSettings: strictSettings),
+  ]
+)
