@@ -4,15 +4,18 @@ import ImageIO
 
 /// What Cropt remembers about a Capture besides its pixels. None of it is written inside a file.
 struct CaptureInfo: Sendable {
+  /// Tells one Capture from another. Every edited version keeps it.
+  struct ID: Hashable, Sendable {
+    private let value = UUID()
+  }
+
+  let id = ID()
   /// When the Capture was taken. Files are named after it.
   let takenAt: Date
   /// How many pixels fit in one point: 2 for what a Retina display showed.
   let pixelsPerPoint: CGFloat
   /// What the user called it, or `nil` for the usual name.
   var name: String?
-  /// Whether the user copied, saved, pinned or dropped it into another app, so quitting does not
-  /// lose it.
-  var isKeptElsewhere = false
 }
 
 /// The flat image that leaves the app by copy, save or drag.
@@ -24,7 +27,7 @@ struct Export: Identifiable, Sendable {
     private let value = UUID()
   }
 
-  let id = ID()
+  let id: ID
   var info: CaptureInfo
   /// The whole image at full resolution, without the user's options. Kept as a PNG, which takes far
   /// less memory than pixels.
@@ -39,9 +42,10 @@ struct Export: Identifiable, Sendable {
     self.init(encoding: image, info: info)
   }
 
-  /// The same, here and now.
-  init?(encoding image: CGImage, info: CaptureInfo) {
+  /// The same, here and now. Give the `id` of an earlier Export when the image is the same.
+  init?(encoding image: CGImage, info: CaptureInfo, id: ID = ID()) {
     guard let png = image.encoded(as: .png) else { return nil }
+    self.id = id
     self.png = png
     self.info = info
   }

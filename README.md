@@ -35,7 +35,7 @@ Scrolling captures only join content from top to bottom, and you do the scrollin
 - Saving takes one click and never replaces an existing file. The first time, Cropt asks you to confirm the folder, starting at the Desktop.
 - A pin keeps an image above other windows. You can move it, resize it and change its opacity. A tall scrolling capture opens at a size you can read, and you scroll over the pin to see the rest.
 
-Cropt keeps no history. If you close a thumbnail before you copy, save or drag the image out, the capture is gone. Before it quits, Cropt asks about captures you have not copied, saved, pinned or dragged out. Quitting closes pins too, and a file you copied can no longer be pasted.
+Cropt keeps no history. If you close a thumbnail before you copy, save or drag the image out, the capture is gone. Before it quits, Cropt asks about captures you have not saved, copied as an image or dragged out. Quitting closes pins, ends a scrolling capture and deletes files you copied, so these do not keep a capture.
 
 ### Edit
 
@@ -65,7 +65,7 @@ Copies made before you edited the image do not change. If Cropt copies or saves 
 - Cropt has no network access. It runs in the macOS App Sandbox without the network entitlement, so macOS blocks connections. The link in the About tab opens in your browser.
 - If you use Universal Clipboard, macOS may offer an image you copy to your other Apple devices nearby.
 - It uses only Apple frameworks, with no third-party packages.
-- Temporary copies stay in Cropt's private folder. Cropt deletes them when it no longer needs them, and deletes any that are left when it quits or starts.
+- Temporary copies stay in Cropt's private folder. Cropt deletes a file you dropped into another app after 10 minutes. It deletes the others when you close the thumbnail or editor, but keeps a copied file while you can still paste it. Quitting deletes them all, except files dropped in the last 10 minutes. Those go the next time Cropt starts.
 
 To report a vulnerability, see [SECURITY.md](SECURITY.md).
 

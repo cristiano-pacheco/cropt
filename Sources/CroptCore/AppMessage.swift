@@ -85,17 +85,22 @@ public struct AppMessage: Equatable, Sendable {
 
   static let onlyCopyInEditor = AppMessage(
     title: "Close and lose this capture?",
-    text: "The last copy or save did not work, so this capture is only in this window.",
+    text: """
+      The last copy or save did not work. After this window closes, you cannot copy or save this \
+      capture any more.
+      """,
     actionTitle: "Discard Capture", dismissTitle: "Keep Open", isDestructive: true)
 
   /// Quitting would lose `count` Captures.
   static func quittingLosesCaptures(_ count: Int) -> AppMessage {
     let isOne = count == 1
+    let them = isOne ? "it" : "them"
     return AppMessage(
       title: isOne ? "Quit and lose 1 capture?" : "Quit and lose \(count) captures?",
       text: """
-        You have not copied, saved, pinned or dragged \(isOne ? "it" : "them") into another app. \
-        Cropt keeps no history, so you cannot get \(isOne ? "it" : "them") back.
+        You have not saved \(them), copied \(them) as an image or dragged \(them) into another \
+        app. Quitting also closes pins, ends a scrolling capture and deletes copied files. Cropt \
+        keeps no history, so you cannot get \(them) back.
         """,
       actionTitle: "Quit and Discard", dismissTitle: "Cancel", isDestructive: true)
   }

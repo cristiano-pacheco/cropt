@@ -9,6 +9,8 @@ final class InMemoryTemporaryFiles: TemporaryFileStoring {
   private var changedFiles: Set<URL> = []
   var refusesWrites = false
   var refusesRemovals = false
+  /// Runs while a file for a copy is being written.
+  var whileWriting: (() async -> Void)?
 
   func write(_ data: Data, named name: String) throws -> URL {
     if refusesWrites { throw CocoaError(.fileWriteOutOfSpace) }
@@ -19,6 +21,7 @@ final class InMemoryTemporaryFiles: TemporaryFileStoring {
 
   func writeInBackground(_ data: Data, named name: String) async throws -> URL {
     await Task.yield()
+    await whileWriting?()
     return try write(data, named: name)
   }
 
