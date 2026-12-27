@@ -6,6 +6,7 @@ import CroptCore
 final class AppDelegate: NSObject, NSApplicationDelegate {
   private let application: NSApplication
   private let quickAccess = QuickAccessStack()
+  private let pinWindows = PinWindows()
   private let settingsWindow: SettingsWindow
   private let globalShortcuts = GlobalShortcuts()
   private let controller: AppController
@@ -23,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       scrollingControls: ScrollingControls(),
       clipboard: Clipboard(.general),
       quickAccess: quickAccess,
+      pins: pinWindows,
       temporaryFiles: TemporaryFolder(),
       saveFolders: SaveFolders(application: application),
       settingsStore: SettingsStore(.standard),
@@ -43,6 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await self?.controller.perform(action, on: id) }
       },
       fileForDragging: { [weak self] in self?.controller.fileForDragging($0) })
+    pinWindows.controller = controller
     menuBarIcon = MenuBarIcon(items: { [controller] in controller.menuItems }) { [weak self] in
       self?.perform($0)
     }
