@@ -38,7 +38,8 @@ public final class CaptureShortcuts {
     guard !newlyRefused.isEmpty else { return nil }
     markRefusalsAsKnown()
     return .shortcutsNotWorking(
-      newlyRefused.map { mode in "\(mode.title) (\(name(for: mode) ?? ""))" })
+      newlyRefused.map { mode in "\(mode.title) (\(name(for: mode) ?? ""))" },
+      menuBarIconIsShown: settings[.showsMenuBarIcon])
   }
 
   /// Waits for the new keys of `mode`. Until then no shortcut works, so the user can press the keys

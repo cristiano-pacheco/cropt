@@ -7,6 +7,7 @@ struct GeneralSettings: View {
 
   var body: some View {
     Form {
+      BehaviorSection(controller: controller)
       AfterCaptureSection(settings: controller.settings)
       Section("Saving") {
         LabeledContent("Save captures in") {

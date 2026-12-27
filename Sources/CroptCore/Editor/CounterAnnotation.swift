@@ -13,7 +13,7 @@ struct CounterAnnotation: ScaledFromCorners {
   var style: AnnotationStyle
 
   static let sizeLimits: ClosedRange<CGFloat> = 12...512
-  static var ownStyle: AnnotationStyle? { AnnotationStyle(color: .red, thickness: 48) }
+  static var ownSize: CGFloat? { 48 }
   static var controls: StyleControls {
     StyleControls(
       hasColor: true,

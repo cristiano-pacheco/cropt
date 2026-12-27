@@ -56,6 +56,8 @@ The app implements the protocol with real macOS calls, and the tests implement i
 
 It is kept across restarts by itself. A new tab is a new file and one line in `SettingsTabs.swift`.
 
+When something already on screen must follow the setting, do that in `AppController.applySettings`. [docs/settings.md](docs/settings.md) explains the defaults and the settings that need more than a control.
+
 ### Change how images leave
 
 [docs/exports.md](docs/exports.md) explains the After-Capture Actions, the Export options and their order, and how long temporary files exist. For a new option, add a setting as above, a property of `ExportOptions` that reads it, and a step in `applying(_:pixelsPerPoint:)`.
@@ -74,7 +76,7 @@ An Annotation is a value the Editor keeps in order, from bottom to top. Undo kee
    | `Annotation` | Anything else | Everything, including moving and resizing |
 
 2. In `draw(on:)`, draw in `canvas.context`. The window and the Export both use it. `canvas.pixelsBeneath(in:)` gives what is under it, and `canvas.annotations` gives all the others.
-3. In `controls`, say what the toolbar offers: colour, sizes, and any `AnnotationChoice`, such as outlined or filled. The toolbar shows them without any change to it. A kind that should not start with the colour and thickness of the others gives an `ownStyle`.
+3. In `controls`, say what the toolbar offers: colour, sizes, and any `AnnotationChoice`, such as outlined or filled. The toolbar shows them without any change to it. A kind that should not start with the colour and thickness of the others gives an `ownStyle`, or an `ownSize` when only its size differs.
 4. In the same file, add its tool in an extension of `EditorTool`:
 
    ```swift
@@ -85,7 +87,7 @@ An Annotation is a value the Editor keeps in order, from bottom to top. Undo kee
    ```
 
    `drawing` is for kinds that one drag draws. Another kind gives its own `EditorDrag`.
-5. Add the tool to its group in `EditorToolGroups.swift`. Its button, tooltip and key come from there.
+5. Add the tool to its group in `EditorToolGroups.swift`. Its button, tooltip and key come from there. The Annotate tab then offers it as the tool an Editor opens with, unless it sets `canStart` to `false`.
 
 Selecting, moving, resizing, changing the style, deleting and undo then work by themselves. When one drag draws it, add the tool's key to its group in `EditorSelectionTests` to prove it. Otherwise test the same things in a file of its own. Test the drawing through the Export, as `EditorShapeTests` does.
 

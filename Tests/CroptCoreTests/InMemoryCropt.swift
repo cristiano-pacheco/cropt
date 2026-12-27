@@ -19,17 +19,23 @@ struct InMemoryCropt {
   let shortcuts = InMemoryShortcuts()
   let keyboard = InMemoryKeyboard()
   let namePrompt = InMemoryNamePrompt()
+  let menuBar = InMemoryMenuBar()
+  let sounds = InMemorySounds()
+  let loginItem: InMemoryLoginItem
   let controller: AppController
 
   init(
     screen: InMemoryScreen = InMemoryScreen(), clipboard: InMemoryClipboard? = nil,
     temporaryFiles: InMemoryTemporaryFiles? = nil, saveFolders: InMemorySaveFolders? = nil,
-    settings: InMemorySettings? = nil, tallestScrollingCapture: Int = 60_000
+    settings: InMemorySettings? = nil, loginItem: InMemoryLoginItem? = nil,
+    tallestScrollingCapture: Int = 60_000
   ) {
     let clipboard = clipboard ?? InMemoryClipboard()
     self.clipboard = clipboard
     let saveFolders = saveFolders ?? InMemorySaveFolders()
     self.saveFolders = saveFolders
+    let loginItem = loginItem ?? InMemoryLoginItem()
+    self.loginItem = loginItem
     controller = AppController(
       application: application, screen: screen, areaSelector: user, windowSelector: user,
       scrollingControls: scrollingControls, selfTimer: selfTimer, clipboard: clipboard,
@@ -37,7 +43,8 @@ struct InMemoryCropt {
       temporaryFiles: temporaryFiles ?? InMemoryTemporaryFiles(), saveFolders: saveFolders,
       settingsStore: settings ?? InMemorySettings(), settingsWindow: settingsWindow,
       editorWindows: editorWindows, clock: clock, messages: user, shortcutRegistrar: shortcuts,
-      keyboard: keyboard, namePrompt: namePrompt, tallestScrollingCapture: tallestScrollingCapture)
+      keyboard: keyboard, namePrompt: namePrompt, menuBar: menuBar, sounds: sounds,
+      loginItem: loginItem, tallestScrollingCapture: tallestScrollingCapture)
   }
 
   /// Lets the user capture `rect` of `display`.

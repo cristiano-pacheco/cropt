@@ -23,6 +23,8 @@ public struct SettingKey<Value: Codable & Sendable>: Sendable {
 @Observable
 public final class AppSettings {
   private let store: any SettingsStoring
+  /// Called after every change, for what has to follow at once.
+  @ObservationIgnored var whenChanged: (() -> Void)?
   /// The settings changed since Cropt opened, by name.
   private var changed: [String: any Sendable] = [:]
 
@@ -49,6 +51,7 @@ public final class AppSettings {
         // Stops debug builds only: the simple values used as settings can always be encoded.
         assertionFailure("Setting \(key.name) cannot be encoded")
       }
+      whenChanged?()
     }
   }
 
