@@ -23,9 +23,7 @@ final class SettingsWindow: SettingsPresenting {
     let window = window ?? makeWindow()
     self.window = window
     limitHeight(of: window)
-    // A menu bar app is never in front by itself.
-    application.activate()
-    window.makeKeyAndOrderFront(nil)
+    application.bringToFront(window)
   }
 
   @objc private func displaysChanged() {
