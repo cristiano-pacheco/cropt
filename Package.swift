@@ -19,6 +19,9 @@ let package = Package(
     .target(name: "CroptApp", dependencies: ["CroptCore"], swiftSettings: strictSettings),
     // What ships. It only starts CroptApp.
     .executableTarget(name: "Cropt", dependencies: ["CroptApp"], swiftSettings: strictSettings),
+    // Uses the real app as a person does. Never shipped. scripts/e2e.sh runs it.
+    .executableTarget(
+      name: "CroptEndToEnd", dependencies: ["CroptApp", "CroptCore"], swiftSettings: strictSettings),
     // Technical checks that need a real macOS session. Never shipped.
     .executableTarget(name: "CroptProbe", swiftSettings: strictSettings),
     .testTarget(
