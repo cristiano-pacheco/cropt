@@ -60,11 +60,29 @@ It is kept across restarts by itself. A new tab is a new file and one line in `S
 
 An Annotation is a value the Editor keeps in order, from bottom to top. Undo keeps earlier copies of the whole list, so it needs no code of its own.
 
-1. Write a `struct` that follows `Annotation`, in its own file in `Sources/CroptCore/Editor`. Its positions are pixels of the original image, so they stay right after a crop.
-2. In `draw(on:)`, draw in `canvas.context`. The window and the Export both use it. `canvas.pixelsBeneath(in:)` gives what is under it, and `canvas.annotations` gives all the others.
-3. In the same file, add its tool in an extension of `EditorTool`, with an `EditorDrag` that says what a drag does. Then add the tool to `EditorTool.all`.
+1. Write a `struct` in its own file in `Sources/CroptCore/Editor`. Its positions are pixels of the original image, so they stay right after a crop. Follow one of these protocols:
 
-Test it through the Export: `editor.press`, `drag` and `release`, then copy and compare pixels, as `EditorRenderingTests` does.
+   | Protocol | For | What you still write |
+   | --- | --- | --- |
+   | `BoxShaped` | What fills a box, such as a rectangle | `controls`, `contains`, `draw` |
+   | `LineShaped` | What goes from one point to another, such as an arrow | `bounds`, `contains`, `draw` |
+   | `Annotation` | Anything else | Everything, including moving and resizing |
+
+2. In `draw(on:)`, draw in `canvas.context`. The window and the Export both use it. `canvas.pixelsBeneath(in:)` gives what is under it, and `canvas.annotations` gives all the others.
+3. In `controls`, say what the toolbar offers: colour, sizes, and any `AnnotationChoice`, such as outlined or filled. The toolbar shows them without any change to it. A kind that should not start with the colour and thickness of the others gives an `ownStyle`.
+4. In the same file, add its tool in an extension of `EditorTool`:
+
+   ```swift
+   extension EditorTool {
+     /// Draws lines.
+     static let line = drawing(LineAnnotation.self, title: "Line", symbol: "line.diagonal", key: "l")
+   }
+   ```
+
+   `drawing` is for kinds that one drag draws. Another kind gives its own `EditorDrag`.
+5. Add the tool to its group in `EditorToolGroups.swift`. Its button, tooltip and key come from there.
+
+Selecting, moving, resizing, changing the style, deleting and undo then work by themselves. When one drag draws it, add the tool's key to its group in `EditorSelectionTests` to prove it. Otherwise test the same things in a file of its own. Test the drawing through the Export, as `EditorShapeTests` does.
 
 ## Style
 
