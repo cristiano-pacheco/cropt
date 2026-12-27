@@ -1,9 +1,23 @@
 import CoreGraphics
 import CroptCore
 
+/// An Annotation without anything to change, for tests about drawing.
+protocol FixedAnnotation: Annotation {}
+
+extension FixedAnnotation {
+  static var controls: StyleControls { .none }
+  var style: AnnotationStyle {
+    get { AnnotationStyle() }
+    set {}
+  }
+  var handles: [AnnotationHandle] { [] }
+  func move(by distance: CGVector) {}
+  func resize(with handle: AnnotationHandle.Kind, to point: CGPoint) {}
+}
+
 /// The simplest Annotation: one flat colour. It stands in for the real kinds, which have their own
 /// tests, so the Editor's own rules can be tested without them.
-struct StampAnnotation: Annotation {
+struct StampAnnotation: FixedAnnotation {
   let id = AnnotationID()
   var bounds: CGRect
   var color = CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
@@ -19,7 +33,7 @@ struct StampAnnotation: Annotation {
 }
 
 /// Shows what is beneath it upside down, as a Redaction would show it blurred.
-struct MirrorAnnotation: Annotation {
+struct MirrorAnnotation: FixedAnnotation {
   let id = AnnotationID()
   var bounds: CGRect
 
@@ -34,7 +48,7 @@ struct MirrorAnnotation: Annotation {
 }
 
 /// Darkens the image except where any of its kind is, as Spotlights do.
-struct WindowAnnotation: Annotation {
+struct WindowAnnotation: FixedAnnotation {
   let id = AnnotationID()
   var opening: CGRect
   var bounds: CGRect { .infinite }
