@@ -30,8 +30,8 @@ public enum AppCommand: Equatable, Sendable {
 public struct AppMenuItem: Equatable, Sendable {
   /// The text the user reads.
   public let title: String
-  /// The keys shown beside the title, or `nil` for none. They also choose the item while the menu
-  /// is open.
+  /// The keys shown beside the title, or `nil` when it has none. They also choose the item while
+  /// the menu is open.
   public let shortcut: Shortcut?
   /// What happens when the user chooses the item.
   public let command: AppCommand
@@ -45,6 +45,8 @@ public struct AppMenuItem: Equatable, Sendable {
 public final class AppController {
   /// What the user chose in the settings window.
   public let settings: AppSettings
+  /// The global shortcuts, and how the user changes them.
+  public let shortcuts: CaptureShortcuts
 
   private let application: any ApplicationControlling
   private let screen: any ScreenCapturing
@@ -75,10 +77,6 @@ public final class AppController {
   /// The Thumbnails the user closed while they were being saved.
   private var closeAfterSave: Set<Thumbnail.ID> = []
 
-  private static let captureAreaShortcut = Shortcut(key: "4", modifiers: [.option, .shift])
-  private static let captureWindowShortcut = Shortcut(key: "5", modifiers: [.option, .shift])
-  private static let captureScrollingShortcut = Shortcut(key: "6", modifiers: [.option, .shift])
-
   /// The largest preview, in pixels: sharp on a Retina display, which has 2 pixels per point.
   private static let previewLimit: CGSize = {
     let size = QuickAccessLayout().thumbnailSize
@@ -104,6 +102,8 @@ public final class AppController {
     settingsWindow: any SettingsPresenting,
     clock: any Timekeeping,
     messages: any MessagePresenting,
+    shortcutRegistrar: any GlobalShortcutRegistering,
+    keyboard: any KeyboardReading,
     tallestScrollingCapture: Int = 60_000
   ) {
     self.application = application
@@ -120,6 +120,8 @@ public final class AppController {
     self.messages = messages
     let settings = AppSettings(store: settingsStore)
     self.settings = settings
+    self.shortcuts = CaptureShortcuts(
+      settings: settings, registrar: shortcutRegistrar, keyboard: keyboard)
     self.saver = ExportSaver(
       folders: saveFolders, settings: settings, clock: clock, messages: messages)
     self.pinBoard = PinBoard(presenter: pins, messages: messages)
@@ -128,9 +130,15 @@ public final class AppController {
 
   /// Gets Cropt ready. Call it once, when the application opens.
   ///
-  /// Deletes the temporary files that a forced quit left behind.
+  /// Starts listening for the global shortcuts and deletes the temporary files that a forced quit
+  /// left behind.
   public func start() async {
+    // First, so the shortcuts work while a message below waits for an answer.
+    let refusedShortcuts = shortcuts.start()
     await deleteTemporaryFiles { try temporaryFiles.removeAll() }
+    if let refusedShortcuts, await messages.present(refusedShortcuts) {
+      settingsWindow.showSettings()
+    }
   }
 
   /// Cleans up. Call it when the application is about to quit.
@@ -141,13 +149,10 @@ public final class AppController {
 
   /// The menu bar menu, from top to bottom.
   public var menuItems: [AppMenuItem] {
-    [
-      AppMenuItem(title: "Capture Area", shortcut: Self.captureAreaShortcut, command: .captureArea),
+    CaptureMode.allCases.map { mode in
       AppMenuItem(
-        title: "Capture Window", shortcut: Self.captureWindowShortcut, command: .captureWindow),
-      AppMenuItem(
-        title: "Capture Scrolling Content", shortcut: Self.captureScrollingShortcut,
-        command: .captureScrolling),
+        title: mode.title, shortcut: shortcuts.menuShortcut(for: mode), command: mode.command)
+    } + [
       AppMenuItem(
         title: "Capture Area with Self-Timer", shortcut: nil, command: .captureAreaWithSelfTimer),
       AppMenuItem(
@@ -158,15 +163,6 @@ public final class AppController {
         command: .openSettings),
       AppMenuItem(
         title: "Quit Cropt", shortcut: Shortcut(key: "q", modifiers: [.command]), command: .quit),
-    ]
-  }
-
-  /// The shortcuts that work while any app is in front.
-  public var globalShortcuts: [GlobalShortcut] {
-    [
-      GlobalShortcut(keys: Self.captureAreaShortcut, command: .captureArea),
-      GlobalShortcut(keys: Self.captureWindowShortcut, command: .captureWindow),
-      GlobalShortcut(keys: Self.captureScrollingShortcut, command: .captureScrolling),
     ]
   }
 
