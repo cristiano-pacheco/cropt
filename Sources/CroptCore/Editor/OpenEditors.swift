@@ -74,7 +74,9 @@ final class OpenEditors {
     let snapshot = editor.makeSnapshot()
     await run(.copy, of: snapshot, from: editor) { [copier] in
       let export = await snapshot.exportInBackground()
-      guard await copier.copy(export?.export), let export else { return false }
+      guard await copier.copy(export?.export, from: .editor(editor.id)), let export else {
+        return false
+      }
       editor.didExport(export)
       return true
     }
@@ -187,8 +189,10 @@ final class OpenEditors {
     !running.isEmpty || editors.contains(where: \.hasUnexportedChanges)
   }
 
-  func isOpen(_ editor: Editor) -> Bool {
-    editors.contains { $0.id == editor.id }
+  func isOpen(_ editor: Editor) -> Bool { isOpen(editor.id) }
+
+  func isOpen(_ id: Editor.ID) -> Bool {
+    editors.contains { $0.id == id }
   }
 
   private func mayLoseChanges(of editor: Editor) async -> Bool {

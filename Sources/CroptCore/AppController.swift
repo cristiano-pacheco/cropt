@@ -63,7 +63,8 @@ public final class AppController {
   private let saver: ExportSaver
   private let copier: ExportCopier
   private let editors: OpenEditors
-  private let draggedFiles: DraggedFiles
+  private let clipboard: any ClipboardWriting
+  private let outgoingFiles: OutgoingFiles
   private let pinBoard: PinBoard
   private let tallestScrollingCapture: Int
   private var isCapturing = false
@@ -126,10 +127,14 @@ public final class AppController {
     self.names = names
     self.saver = ExportSaver(
       folders: saveFolders, settings: settings, names: names, messages: messages)
-    self.copier = ExportCopier(clipboard: clipboard, settings: settings, messages: messages)
+    self.clipboard = clipboard
+    let outgoingFiles = OutgoingFiles(temporaryFiles)
+    self.outgoingFiles = outgoingFiles
+    self.copier = ExportCopier(
+      clipboard: clipboard, files: outgoingFiles, names: names, settings: settings,
+      messages: messages)
     self.editors = OpenEditors(
       windows: editorWindows, copier: copier, saver: saver, messages: messages)
-    self.draggedFiles = DraggedFiles(temporaryFiles)
     self.pinBoard = PinBoard(presenter: pins, messages: messages)
     self.tallestScrollingCapture = tallestScrollingCapture
   }
@@ -305,7 +310,8 @@ public final class AppController {
     guard let thumbnail = thumbnailOnScreen(id) else { return }
     switch action {
     case .copy:
-      _ = await copier.copy(thumbnail.export)
+      _ = await copier.copy(thumbnail.export, from: .thumbnail(id))
+      await deleteUnusedFiles()
     case .save:
       await save(thumbnail)
     case .edit:
@@ -347,7 +353,7 @@ public final class AppController {
   private func close(_ id: Thumbnail.ID) async {
     thumbnails.removeAll { $0.id == id }
     showThumbnails()
-    await deleteTemporaryFiles { try draggedFiles.remove(for: .thumbnail(id)) }
+    await deleteUnusedFiles()
   }
 
   private func quit() async {
@@ -382,18 +388,33 @@ public final class AppController {
   }
 
   /// `export` is `nil` when it could not be made.
-  private func fileForDragging(_ export: Export?, from owner: DraggedFiles.Owner) -> URL? {
+  private func fileForDragging(_ export: Export?, from owner: OutgoingFiles.Owner) -> URL? {
     do {
       // Written again for every drag, because macOS may clear old temporary files by itself.
       // Encoded here and now, because macOS wants the file before the drag starts.
       guard let export, let data = export.data(with: settings.exportOptions) else {
         throw CocoaError(.fileWriteUnknown)
       }
-      return try draggedFiles.write(data, named: names.fileName(for: export.info), for: owner)
+      return try outgoingFiles.write(data, named: names.fileName(for: export.info), for: owner)
     } catch {
       // The drag cannot wait for the user to read a message.
       Task { _ = await messages.present(.dragFailed) }
       return nil
+    }
+  }
+
+  /// Deletes the files nobody needs: the Thumbnail or Editor they came from closed, and they are not
+  /// on the clipboard any more.
+  private func deleteUnusedFiles() async {
+    await deleteTemporaryFiles {
+      try outgoingFiles.remove { owner, file in !isOpen(owner) && !clipboard.offers(file) }
+    }
+  }
+
+  private func isOpen(_ owner: OutgoingFiles.Owner) -> Bool {
+    switch owner {
+    case .thumbnail(let id): thumbnails.contains { $0.id == id }
+    case .editor(let id): editors.isOpen(id)
     }
   }
 
@@ -427,6 +448,7 @@ public final class AppController {
         export: export))
     quickAccessDisplay = display
     showThumbnails()
+    await deleteUnusedFiles()
   }
 
   private func showThumbnails() {
@@ -447,12 +469,13 @@ public final class AppController {
     switch action {
     case .copy:
       await editors.copy(from: editor)
+      await deleteUnusedFiles()
     case .save:
       await editors.save(from: editor)
     case .close:
       guard await editors.close(editor) else { return }
       bringThumbnailBack(from: editor)
-      await deleteTemporaryFiles { try draggedFiles.remove(for: .editor(editor.id)) }
+      await deleteUnusedFiles()
     }
   }
 
