@@ -72,12 +72,15 @@ struct EditorPress {
 protocol EditorDrag {
   /// The Annotation to select from the press on, or `nil` to select none.
   var selection: AnnotationID? { get }
+  /// The text to write in once the pointer is released, or `nil` for all other drags.
+  var textToWrite: TextAnnotation? { get }
   /// What the content becomes when the pointer is at `point`. It starts from the content at the
   /// press, and is asked at the press too, so a click can place something. A drag that needs the whole way of the pointer, such as a pencil, can collect it here.
   mutating func content(at point: CGPoint) -> EditorContent
 }
 
 extension EditorDrag {
-  /// Most drags select nothing.
+  /// Most drags select nothing, and write nothing.
   var selection: AnnotationID? { nil }
+  var textToWrite: TextAnnotation? { nil }
 }

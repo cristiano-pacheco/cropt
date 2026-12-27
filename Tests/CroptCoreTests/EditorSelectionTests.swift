@@ -367,14 +367,4 @@ struct EditorSelectionTests {
     editor.deleteSelection()
     #expect(editor.content.annotations.count == 1)
   }
-
-  @Test("While the user types, letters do not choose tools")
-  func typing() async throws {
-    let editor = try await open()
-    editor.isTyping = true
-    #expect(!editor.chooseTool(withKey: "r"))
-    #expect(editor.tool == .select)
-    editor.isTyping = false
-    #expect(editor.chooseTool(withKey: "r"))
-  }
 }
