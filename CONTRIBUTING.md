@@ -72,6 +72,7 @@ An Annotation is a value the Editor keeps in order, from bottom to top. Undo kee
    | --- | --- | --- |
    | `BoxShaped` | What fills a box, such as a rectangle | `controls`, `contains`, `draw` |
    | `LineShaped` | What goes from one point to another, such as an arrow | `bounds`, `contains`, `draw` |
+   | `Freehand` | What follows the pointer, such as the pencil | `controls`, `draw` |
    | `Annotation` | Anything else | Everything, including moving and resizing |
 
 2. In `draw(on:)`, draw in `canvas.context`. The window and the Export both use it. `canvas.pixelsBeneath(in:)` gives what is under it, and `canvas.annotations` gives all the others. A kind that draws from what is beneath it can give hidden things away; read [docs/redaction.md](docs/redaction.md) first.
@@ -85,10 +86,12 @@ An Annotation is a value the Editor keeps in order, from bottom to top. Undo kee
    }
    ```
 
-   `drawing` is for kinds that one drag draws. Another kind gives its own `EditorDrag`.
+   `drawing` is for kinds that one drag draws from corner to corner or end to end, and `freehand` for kinds that follow the pointer. Another kind gives its own `EditorDrag`.
 5. Add the tool to its group in `EditorToolGroups.swift`. Its button, tooltip and key come from there. The Annotate tab then offers it as the tool an Editor opens with, unless it sets `canStart` to `false`.
 
-Selecting, moving, resizing, changing the style, deleting and undo then work by themselves. When one drag draws it, add the tool's key to its group in `EditorSelectionTests` to prove it. Otherwise test the same things in a file of its own. Test the drawing through the Export, as `EditorShapeTests` does.
+Selecting, moving, resizing, changing the style, deleting and undo then work by themselves. When one drag draws it and it changes only its own place, add the tool's key to its group in `EditorSelectionTests` to prove it. Otherwise, as for a Spotlight, test the same things in a file of its own. Test the drawing through the Export, as `EditorShapeTests` does.
+
+The order of the list matters for Spotlights. All of them share one darkening, which lies where the lowest one is: it darkens the image and the Annotations below it, and those above it stand out. A Spotlight only leaves the darkening out and never draws the image again, so it cannot show what a Redaction hides.
 
 ## Style
 
