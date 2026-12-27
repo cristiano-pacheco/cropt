@@ -12,8 +12,15 @@ public enum AnnotationPart: Equatable, Sendable {
 protocol DrawnByDragging: Annotation {
   /// The handle that follows the pointer while the user draws.
   static var drawingHandle: AnnotationHandle.Kind { get }
+  /// The area the user draws. Nothing is added when all of it is outside the crop.
+  var drawnArea: CGRect { get }
   /// Starts a new one where the user pressed.
   init(at point: CGPoint, style: AnnotationStyle)
+}
+
+extension DrawnByDragging {
+  /// For most kinds, all they draw.
+  var drawnArea: CGRect { bounds }
 }
 
 /// Draws a new Annotation.
@@ -38,7 +45,7 @@ struct DrawingDrag<Kind: DrawnByDragging>: EditorDrag {
     // Both ends stay in what the user sees, so every handle is within reach.
     annotation.resize(
       with: Kind.drawingHandle, to: point.limited(to: content.crop))
-    guard annotation.bounds.intersects(content.crop) else { return content }
+    guard annotation.drawnArea.intersects(content.crop) else { return content }
     content.annotations.append(annotation)
     return content
   }
@@ -118,7 +125,7 @@ extension EditorContent {
 }
 
 /// Tells a drag from a click. Once the pointer has gone far enough, it may also come back.
-private struct DragStart {
+struct DragStart {
   let tolerance: CGFloat
   private var hasStarted = false
 
@@ -134,7 +141,7 @@ private struct DragStart {
 
 extension CGPoint {
   /// The nearest point in `area`, or on its edge.
-  fileprivate func limited(to area: CGRect) -> CGPoint {
+  func limited(to area: CGRect) -> CGPoint {
     CGPoint(x: min(max(x, area.minX), area.maxX), y: min(max(y, area.minY), area.maxY))
   }
 }
