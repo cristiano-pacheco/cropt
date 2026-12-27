@@ -15,7 +15,7 @@ extension EditorTool {
   private static let writing = [text, counter]
 
   /// Tools that draw attention: pencil, highlighter and Spotlight.
-  private static let marking: [EditorTool] = []
+  private static let marking = [pencil, highlighter, spotlight]
 
   /// Tools that hide: Redaction.
   private static let hiding: [EditorTool] = []
