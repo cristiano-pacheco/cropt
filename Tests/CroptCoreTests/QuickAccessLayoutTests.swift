@@ -4,18 +4,19 @@ import Testing
 
 @Suite("Quick Access layout")
 struct QuickAccessLayoutTests {
-  // A display to the right of another one, without its menu bar and Dock. It has room for three
-  // Thumbnails above each other and four side by side.
+  // A display without its menu bar and Dock, which can be on the left or at the bottom: the area
+  // starts to the right of and above the origin. It has room for three Thumbnails above each other
+  // and four side by side.
   private let area = CGRect(x: 100, y: 50, width: 1000, height: 700)
   private let layout = QuickAccessLayout()
 
-  @Test("Thumbnails start in the bottom right corner and stack upwards")
+  @Test("Thumbnails start in the bottom left corner and stack upwards")
   func stackUpwards() {
     #expect(
       layout.frames(count: 3, in: area) == [
-        CGRect(x: 864, y: 66, width: 220, height: 172),
-        CGRect(x: 864, y: 250, width: 220, height: 172),
-        CGRect(x: 864, y: 434, width: 220, height: 172),
+        CGRect(x: 116, y: 66, width: 220, height: 172),
+        CGRect(x: 116, y: 250, width: 220, height: 172),
+        CGRect(x: 116, y: 434, width: 220, height: 172),
       ])
   }
 
@@ -27,7 +28,7 @@ struct QuickAccessLayoutTests {
   @Test("A full column continues in a new one beside it")
   func newColumn() {
     let frames = layout.frames(count: 4, in: area)
-    #expect(frames.last == CGRect(x: 632, y: 66, width: 220, height: 172))
+    #expect(frames.last == CGRect(x: 348, y: 66, width: 220, height: 172))
   }
 
   @Test("However many there are, every Thumbnail stays on the display")

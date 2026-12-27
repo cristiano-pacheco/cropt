@@ -1,7 +1,7 @@
 import CoreGraphics
 
-/// Decides where each Thumbnail goes: from the bottom right corner upwards, then in new columns to
-/// the left.
+/// Decides where each Thumbnail goes: from the bottom left corner upwards, then in new columns to
+/// the right.
 public struct QuickAccessLayout: Equatable, Sendable {
   /// The size of every Thumbnail, in points.
   let thumbnailSize = CGSize(width: 220, height: 172)
@@ -24,7 +24,7 @@ public struct QuickAccessLayout: Equatable, Sendable {
     return (0..<count).map { index in
       let place = index % (rows * columns)
       let origin = CGPoint(
-        x: area.maxX - margin - thumbnailSize.width - CGFloat(place / rows) * step.width,
+        x: area.minX + margin + CGFloat(place / rows) * step.width,
         y: area.minY + margin + CGFloat(place % rows) * step.height)
       return CGRect(origin: origin, size: thumbnailSize)
     }
