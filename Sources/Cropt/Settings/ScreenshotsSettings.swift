@@ -14,6 +14,10 @@ struct ScreenshotsSettings: View {
         .pickerStyle(.segmented)
         SettingsNote("PNG keeps every pixel exact. JPG makes smaller files.")
       }
+      Section("Window Capture") {
+        Toggle("Include the window’s shadow", isOn: settings.binding(.includesShadow))
+        SettingsNote("What is outside the window is transparent in a PNG and white in a JPG.")
+      }
     }
   }
 }

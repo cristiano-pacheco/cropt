@@ -12,6 +12,8 @@ public protocol ApplicationControlling: AnyObject {
 public enum AppCommand: Equatable, Sendable {
   /// Let the user drag a rectangle and show a Thumbnail of that part of the screen.
   case captureArea
+  /// Let the user click a window and show a Thumbnail of that window alone.
+  case captureWindow
   /// Let the user drag a rectangle and scroll what is under it, and show a Thumbnail of all of it.
   case captureScrolling
   /// Open the settings window.
@@ -42,6 +44,7 @@ public final class AppController {
   private let application: any ApplicationControlling
   private let screen: any ScreenCapturing
   private let areaSelector: any AreaSelecting
+  private let windowSelector: any WindowSelecting
   private let scrollingControls: any ScrollingControlsPresenting
   private let clipboard: any ClipboardWriting
   private let quickAccess: any QuickAccessPresenting
@@ -66,6 +69,7 @@ public final class AppController {
   private var closeAfterSave: Set<Thumbnail.ID> = []
 
   private static let captureAreaShortcut = Shortcut(key: "4", modifiers: [.option, .shift])
+  private static let captureWindowShortcut = Shortcut(key: "5", modifiers: [.option, .shift])
   private static let captureScrollingShortcut = Shortcut(key: "6", modifiers: [.option, .shift])
 
   /// The largest preview, in pixels: sharp on a Retina display, which has 2 pixels per point.
@@ -81,6 +85,7 @@ public final class AppController {
     application: any ApplicationControlling,
     screen: any ScreenCapturing,
     areaSelector: any AreaSelecting,
+    windowSelector: any WindowSelecting,
     scrollingControls: any ScrollingControlsPresenting,
     clipboard: any ClipboardWriting,
     quickAccess: any QuickAccessPresenting,
@@ -95,6 +100,7 @@ public final class AppController {
     self.application = application
     self.screen = screen
     self.areaSelector = areaSelector
+    self.windowSelector = windowSelector
     self.scrollingControls = scrollingControls
     self.clipboard = clipboard
     self.quickAccess = quickAccess
@@ -127,6 +133,8 @@ public final class AppController {
     [
       AppMenuItem(title: "Capture Area", shortcut: Self.captureAreaShortcut, command: .captureArea),
       AppMenuItem(
+        title: "Capture Window", shortcut: Self.captureWindowShortcut, command: .captureWindow),
+      AppMenuItem(
         title: "Capture Scrolling Content", shortcut: Self.captureScrollingShortcut,
         command: .captureScrolling),
       AppMenuItem(
@@ -141,6 +149,7 @@ public final class AppController {
   public var globalShortcuts: [GlobalShortcut] {
     [
       GlobalShortcut(keys: Self.captureAreaShortcut, command: .captureArea),
+      GlobalShortcut(keys: Self.captureWindowShortcut, command: .captureWindow),
       GlobalShortcut(keys: Self.captureScrollingShortcut, command: .captureScrolling),
     ]
   }
@@ -150,6 +159,8 @@ public final class AppController {
     switch command {
     case .captureArea:
       await captureArea()
+    case .captureWindow:
+      await captureWindow()
     case .captureScrolling:
       await captureScrolling()
     case .openSettings:
@@ -160,7 +171,7 @@ public final class AppController {
   }
 
   private func captureArea() async {
-    await capture { selection in
+    await capture(areaSelector.selectArea, on: \.display) { selection in
       let displayImage = try await screen.image(of: selection.display)
       guard let capture = Capture(of: selection, in: displayImage) else {
         throw ScreenCaptureError.failed
@@ -169,19 +180,30 @@ public final class AppController {
     }
   }
 
+  private func captureWindow() async {
+    await capture(windowSelector.selectWindow, on: \.display) { selection in
+      let image = try await screen.image(
+        of: selection.window, includesShadow: settings[.includesShadow])
+      guard let trimmed = await image.trimmed() else { throw ScreenCaptureError.failed }
+      return Capture(image: trimmed)
+    }
+  }
+
   private func captureScrolling() async {
     let session = ScrollingSession(
       screen: screen, controls: scrollingControls, tallestImage: tallestScrollingCapture)
     // Closes only after the Thumbnail is there, because a tall image takes a moment.
     await capture(
-      { try await session.capture($0) }, whenDone: { scrollingControls.close() })
+      areaSelector.selectArea, on: \.display, take: { try await session.capture($0) },
+      whenDone: { scrollingControls.close() })
   }
 
-  /// Lets the user choose an area and shows a Thumbnail of the Capture that `take` makes of it.
-  /// `take` returns `nil` when the user cancels.
+  /// Lets the user choose with `select`, and shows a Thumbnail of the Capture that `take` makes of
+  /// the choice, on the display that `display` finds in it. `take` returns `nil` when the user cancels.
   /// `whenDone` runs once the Thumbnail is there or nothing was captured, before any message.
-  private func capture(
-    _ take: (AreaSelection) async throws -> Capture?, whenDone: () -> Void = {}
+  private func capture<Selection>(
+    _ select: () async -> Selection?, on display: KeyPath<Selection, Display>,
+    take: (Selection) async throws -> Capture?, whenDone: () -> Void = {}
   ) async {
     // One at a time: a second shortcut press must not open another selection.
     guard !isCapturing else { return }
@@ -189,13 +211,15 @@ public final class AppController {
     defer { isCapturing = false }
 
     guard screen.hasPermission else { return await askForPermission() }
-    guard let selection = await areaSelector.selectArea() else { return }
+    guard let selection = await select() else { return }
     do {
       defer { whenDone() }
       guard let capture = try await take(selection) else { return }
-      try await addThumbnail(of: capture, on: selection.display)
+      try await addThumbnail(of: capture, on: selection[keyPath: display])
     } catch ScreenCaptureError.permissionDenied {
       await askForPermission()
+    } catch ScreenCaptureError.windowGone {
+      _ = await messages.present(.windowGone)
     } catch {
       _ = await messages.present(.captureFailed)
     }
