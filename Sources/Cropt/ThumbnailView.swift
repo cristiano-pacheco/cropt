@@ -88,7 +88,7 @@ final class ThumbnailView: NSView {
 }
 
 /// A button that works on the first click, although its window never takes the keyboard.
-private final class ActionButton: NSButton {
+final class ActionButton: NSButton {
   var clicked: (() -> Void)?
 
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }

@@ -47,6 +47,7 @@ public final class AppController {
   private let clock: any Timekeeping
   private let messages: any MessagePresenting
   private let saver: ExportSaver
+  private let pinBoard: PinBoard
   private var isCapturing = false
 
   /// The Thumbnails on screen, oldest first.
@@ -76,6 +77,7 @@ public final class AppController {
     areaSelector: any AreaSelecting,
     clipboard: any ClipboardWriting,
     quickAccess: any QuickAccessPresenting,
+    pins: any PinPresenting,
     temporaryFiles: any TemporaryFileStoring,
     saveFolders: any SaveFolderAccessing,
     settingsStore: any SettingsStoring,
@@ -96,6 +98,7 @@ public final class AppController {
     self.settings = settings
     self.saver = ExportSaver(
       folders: saveFolders, settings: settings, clock: clock, messages: messages)
+    self.pinBoard = PinBoard(presenter: pins, messages: messages)
   }
 
   /// Gets Cropt ready. Call it once, when the application opens.
@@ -173,6 +176,13 @@ public final class AppController {
     saver.exampleFileName.numbered(1)
   }
 
+  // MARK: Pins
+
+  /// Does what the user asked for with one Pin.
+  public func perform(_ action: PinAction, on id: Pin.ID) {
+    pinBoard.perform(action, on: id)
+  }
+
   // MARK: Quick Access
 
   /// Does what the user asked for with one Thumbnail, and returns when it is done.
@@ -183,6 +193,11 @@ public final class AppController {
       await copy(thumbnail.export)
     case .save:
       await save(thumbnail)
+    case .pin:
+      // The stack is on the display where the user clicked.
+      guard let quickAccessDisplay else { return }
+      await pinBoard.pin(
+        thumbnail.export, sizeOnScreen: thumbnail.sizeOnScreen, on: quickAccessDisplay)
     case .close:
       // Closing now would lose the Capture if the save fails. `save` closes it after success.
       if runningSaves[id] != nil {
