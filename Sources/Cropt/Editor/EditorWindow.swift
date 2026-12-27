@@ -121,7 +121,7 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
   override func validateMenuItem(_ item: NSMenuItem) -> Bool {
     switch item.action {
     case #selector(undo): editor.canUndo
-    case #selector(redo): editor.canRedo || canvas.viewState.canRedoTyping
+    case #selector(redo): canvas.viewState.canRedo(in: editor)
     default: super.validateMenuItem(item)
     }
   }

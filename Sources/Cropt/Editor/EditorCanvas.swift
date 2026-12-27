@@ -10,6 +10,9 @@ final class EditorViewState {
   fileprivate(set) var zoom: CGFloat = 1
   /// Whether some of the typing was undone and can come back.
   fileprivate(set) var canRedoTyping = false
+
+  /// Whether `EditorCanvas.redo` would do something.
+  func canRedo(in editor: Editor) -> Bool { canRedoTyping || editor.canRedo }
 }
 
 /// A change of zoom the user can ask for.
@@ -213,7 +216,7 @@ final class EditorCanvas: NSView {
   /// Shows the view for the keys over the text being written, or removes it.
   private func showTextView() {
     let field = editor.typingField
-    if let textView, textView.field != field?.id { remove(textView) }
+    if let textView, textView.fieldID != field?.id { remove(textView) }
     guard let field else { return }
     let view = textView ?? addTextView(for: field)
     view.show(field, at: viewPoint(of: field.box.origin), scale: pointsPerPixel)

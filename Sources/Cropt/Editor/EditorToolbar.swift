@@ -27,7 +27,7 @@ struct EditorToolbar: View {
           IconButton("Undo (⌘Z)", symbol: "arrow.uturn.backward") { undo() }
             .disabled(!editor.canUndo)
           IconButton("Redo (⇧⌘Z)", symbol: "arrow.uturn.forward") { redo() }
-            .disabled(!editor.canRedo && !view.canRedoTyping)
+            .disabled(!view.canRedo(in: editor))
         }
         exportControls
       }
