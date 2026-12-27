@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       application: RunningApplication(application),
       screen: DisplayScreen(),
       areaSelector: AreaSelectionOverlay(),
+      scrollingControls: ScrollingControls(),
       clipboard: Clipboard(.general),
       quickAccess: quickAccess,
       pins: pinWindows,

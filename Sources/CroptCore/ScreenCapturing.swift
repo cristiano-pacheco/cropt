@@ -21,4 +21,11 @@ public protocol ScreenCapturing: AnyObject {
 
   /// Takes an image of the whole display at full resolution, without Cropt's own windows.
   func image(of display: Display) async throws(ScreenCaptureError) -> CGImage
+
+  /// Gives an image of `area` at full resolution, without Cropt's own windows, now and each time
+  /// what it shows changes.
+  ///
+  /// It never waits for a slow reader: the newest image replaces one that nobody took yet. It goes
+  /// on until the reader stops, or throws a `ScreenCaptureError`.
+  func frames(of area: AreaSelection) -> AsyncThrowingStream<CGImage, any Error>
 }
