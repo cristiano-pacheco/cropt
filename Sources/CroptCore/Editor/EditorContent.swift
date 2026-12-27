@@ -15,9 +15,11 @@ public struct EditorContent: Equatable, Sendable {
     self.crop = crop
   }
 
-  /// The topmost Annotation at `point`, or `nil`. `tolerance` is how far a click may miss.
+  /// The topmost Annotation at `point`, or `nil`. One that others can be seen through comes last,
+  /// or a Spotlight would keep the user from what it lights. `tolerance` is how far a click may miss.
   public func annotation(at point: CGPoint, tolerance: CGFloat) -> (any Annotation)? {
-    annotations.last { $0.contains(point, tolerance: tolerance) }
+    let hits = annotations.filter { $0.contains(point, tolerance: tolerance) }
+    return hits.last { !$0.isSeeThrough } ?? hits.last
   }
 
   /// The Annotation with this `id`, or `nil` when it is not there.
