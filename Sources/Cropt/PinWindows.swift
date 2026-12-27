@@ -61,7 +61,7 @@ final class PinWindows: PinPresenting {
 }
 
 /// A floating window that never takes the keyboard, so the app in use stays in front.
-private final class PinPanel: NSPanel {
+private final class PinPanel: FloatingPanel {
   private let pinView: PinView
   private let sizeOnScreen: CGSize
   private var resize: Resize?
@@ -80,20 +80,10 @@ private final class PinPanel: NSPanel {
   ) {
     pinView = PinView(pin: pin, size: frame.size, settings: settings, perform: perform)
     sizeOnScreen = pin.sizeOnScreen
-    super.init(
-      contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
-      defer: false)
-    appearance = NSAppearance(named: .aqua)
-    isReleasedWhenClosed = false
-    // The view draws the image with its rounded corners.
-    backgroundColor = .clear
-    isOpaque = false
+    super.init(frame: frame)
     // Above the windows of other apps, but below Cropt's Thumbnails and messages, which a large Pin
     // would otherwise hide.
     level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue - 1)
-    collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-    hidesOnDeactivate = false
-    animationBehavior = .none
     allowsToolTipsWhenApplicationIsInactive = true
     title = "Pin"
     contentView = pinView
@@ -110,8 +100,8 @@ private final class PinPanel: NSPanel {
 
   /// Moves to `area` like a new Pin, but keeps the size the user chose when it fits.
   func move(into area: CGRect, avoiding others: [CGRect]) {
-    let layout = PinLayout(sizeOnScreen: frame.size, in: area)
-    setFrame(layout.firstFrame(avoiding: others), display: true)
+    let layout = PinLayout(sizeOnScreen: sizeOnScreen, in: area)
+    setFrame(layout.firstFrame(keeping: frame.size, avoiding: others), display: true)
   }
 
   // MARK: Moving and resizing
@@ -143,7 +133,4 @@ private final class PinPanel: NSPanel {
       dx: pointer.x - resize.pointer.x, dy: pointer.y - resize.pointer.y)
     setFrame(layout.frame(dragging: resize.handle, of: resize.frame, by: offset), display: true)
   }
-
-  override var canBecomeKey: Bool { false }
-  override var canBecomeMain: Bool { false }
 }

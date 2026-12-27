@@ -29,13 +29,3 @@ extension SettingKey where Value == Set<AfterCaptureAction> {
     Self("afterCaptureActions", default: [.showThumbnail])
   }
 }
-
-extension AppMessage {
-  static let captureWouldBeLost = AppMessage(
-    title: "This capture would be lost",
-    text: """
-      Nothing is set to happen after a capture. Choose at least one action, such as showing the \
-      thumbnail, in Settings > General. Then capture again.
-      """,
-    actionTitle: "Open Settings")
-}

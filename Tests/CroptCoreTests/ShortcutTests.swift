@@ -17,9 +17,9 @@ struct ShortcutTests {
     return cropt
   }
 
-  /// Records `keys` for `mode`, as the user does in the Shortcuts tab.
-  private func record(_ keys: KeyCombination, for mode: CaptureMode, in cropt: InMemoryCropt) {
-    cropt.controller.shortcuts.startRecording(mode)
+  /// Records `keys` for `start`, as the user does in the Shortcuts tab.
+  private func record(_ keys: KeyCombination, for start: CaptureStart, in cropt: InMemoryCropt) {
+    cropt.controller.shortcuts.startRecording(start)
     cropt.controller.shortcuts.record(keys)
   }
 
@@ -74,6 +74,41 @@ struct ShortcutTests {
     #expect(cropt.shortcuts.command(for: .controlOption7) == nil)
   }
 
+  // MARK: The Self-Timer
+
+  @Test("The Self-Timer has no shortcuts until the user adds them, and they last after a restart")
+  func selfTimer() async throws {
+    let cropt = await openCropt()
+    let shortcuts = cropt.controller.shortcuts
+    #expect(shortcuts.name(for: .areaWithSelfTimer) == nil)
+    #expect(shortcuts.name(for: .windowWithSelfTimer) == nil)
+
+    record(.controlOption7, for: .areaWithSelfTimer, in: cropt)
+    record(.controlOption8, for: .windowWithSelfTimer, in: cropt)
+
+    for cropt in [cropt, await openCropt()] {
+      #expect(cropt.shortcuts.command(for: .controlOption7) == .captureAreaWithSelfTimer)
+      #expect(cropt.shortcuts.command(for: .controlOption8) == .captureWindowWithSelfTimer)
+      #expect(cropt.shortcuts.command(for: .optionShift4) == .captureArea)
+      let item = try #require(
+        cropt.controller.menuItems.first { $0.title == "Capture Area with Self-Timer" })
+      #expect(item.shortcut?.key == "7")
+    }
+
+    shortcuts.restoreDefaults()
+    #expect(cropt.shortcuts.command(for: .controlOption7) == nil)
+  }
+
+  @Test("A shortcut for the Self-Timer cannot take the keys of a Capture Mode")
+  func selfTimerDuplicate() async throws {
+    let cropt = await openCropt()
+
+    record(.optionShift5, for: .areaWithSelfTimer, in: cropt)
+
+    let note = try #require(cropt.controller.shortcuts.note(for: .areaWithSelfTimer))
+    #expect(note.contains("Capture Window"))
+  }
+
   // MARK: Recording
 
   @Test("No shortcut works while the user records one, and Escape brings them back unchanged")
@@ -86,7 +121,7 @@ struct ShortcutTests {
     }
 
     cropt.controller.shortcuts.record(KeyCombination(keyCode: 53, modifiers: []))  // Escape
-    #expect(cropt.controller.shortcuts.recordingMode == nil)
+    #expect(cropt.controller.shortcuts.recording == nil)
     #expect(cropt.shortcuts.command(for: .optionShift4) == .captureArea)
     #expect(cropt.shortcuts.command(for: .optionShift5) == .captureWindow)
   }
@@ -98,7 +133,7 @@ struct ShortcutTests {
     cropt.controller.shortcuts.startRecording(.area)
     cropt.controller.shortcuts.stopRecording()
 
-    #expect(cropt.controller.shortcuts.recordingMode == nil)
+    #expect(cropt.controller.shortcuts.recording == nil)
     #expect(cropt.shortcuts.command(for: .optionShift4) == .captureArea)
   }
 
@@ -134,7 +169,7 @@ struct ShortcutTests {
     #expect(try #require(cropt.controller.shortcuts.note(for: .area)).hasPrefix(reason))
     #expect(cropt.controller.shortcuts.note(for: .window) == nil)
     // Cropt still waits, so the user can try other keys at once.
-    #expect(cropt.controller.shortcuts.recordingMode == .area)
+    #expect(cropt.controller.shortcuts.recording == .area)
     #expect(cropt.shortcuts.command(for: keys) == nil)
 
     cropt.controller.shortcuts.record(.controlOption7)
@@ -244,7 +279,7 @@ struct ShortcutTests {
 
     let note = try #require(cropt.controller.shortcuts.note(for: .area))
     #expect(note.contains("⌃⌥7"))
-    #expect(cropt.controller.shortcuts.recordingMode == .area)
+    #expect(cropt.controller.shortcuts.recording == .area)
     #expect(cropt.shortcuts.command(for: .optionShift5) == nil)
 
     cropt.controller.shortcuts.stopRecording()
@@ -304,7 +339,7 @@ struct ShortcutTests {
     #expect(cropt.shortcuts.command(for: .optionShift5) == .captureWindow)
   }
 
-  @Test("Recording keys during a Self-Timer changes neither the countdown nor the new shortcut")
+  @Test("Recording keys during a Self-Timer changes neither the wait nor the new shortcut")
   func recordDuringSelfTimer() async throws {
     let screen = InMemoryScreen(images: [1: try KnownImage.make(width: 100, height: 50)])
     let cropt = InMemoryCropt(screen: screen, settings: settings)

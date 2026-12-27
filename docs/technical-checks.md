@@ -11,7 +11,7 @@ Environment: macOS 26.7.3 (25G342), Apple Silicon, Swift 6.3.3, Command Line Too
 | `--sanitize=thread` without Xcode | Passed |
 | `--sanitize=address` without Xcode | Passed |
 | Register Option+Shift shortcuts inside the sandbox | Passed |
-| Option+Shift shortcut fires inside the sandbox | Not observed: moved to ticket 291 |
+| Option+Shift shortcut fires inside the sandbox | Not observed: needs a person |
 | ScreenCaptureKit capture inside the sandbox | Passed |
 
 ## Checks that need a person
@@ -59,7 +59,7 @@ scripts/probe.sh hotkey
 
 Press Option+Shift+4 within 30 seconds, with any app in front. It passes when the last line is `fired Option+Shift+4: PASSED`.
 
-Nobody has run this check with a real key press. The shortcuts stay in the plan as specified, and ticket 291 now includes seeing one fire. This was a planning decision, not a test that passed: the user does not use the shortcuts day to day, and capture can also start from the menu.
+Nobody has run this check with a real key press. The shortcuts stay in the plan as specified, and seeing one fire is still part of the manual test. This was a planning decision, not a test that passed: the user does not use the shortcuts day to day, and capture can also start from the menu.
 
 Observed so far, with nobody pressing keys:
 
@@ -108,7 +108,7 @@ On 2026-12-27, a person used Cropt signed with `Cropt Signing` on a Mac with thr
 - An area captured from the menu and pasted into another app was sharp and showed only the selected area, without the dimming, border or size label. That the pasted image came from Cropt is inferred, not proven.
 - The person was asked to check a capture on each of the other two displays, Escape leaving the clipboard unchanged, and the permission message with Screen Recording turned off. They answered that it worked, without details for each check.
 
-Not observed: Option+Shift+4 firing (ticket 291), the image's pixel size compared with the size label, and the permission surviving a rebuild. Full resolution rests on the scale tests and the sharp image.
+Not observed: Option+Shift+4 firing, the image's pixel size compared with the size label, and the permission surviving a rebuild. Full resolution rests on the scale tests and the sharp image.
 
 ## Quick Access
 

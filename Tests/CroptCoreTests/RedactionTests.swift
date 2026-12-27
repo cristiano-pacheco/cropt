@@ -413,7 +413,7 @@ struct RedactionTests {
       typed.append(letter)
       editor.write(typed)
       #expect(editor.isTyping)
-      try expectOnlyTiles(in: KnownImage.rows(of: desk.screenshot()), area, "In the window")
+      try expectOnlyTiles(in: KnownImage.rows(of: desk.windowImage()), area, "In the window")
       try await expectOnlyTiles(in: desk.export(), area, "Copied")
     }
   }
@@ -426,14 +426,14 @@ struct RedactionTests {
     hide(box, in: made.editor, by: method)
     let first = try await made.cropt.exportedRows(of: made.editor)
 
-    #expect(try KnownImage.rows(of: made.editor.screenshot()) == first)
+    #expect(try KnownImage.rows(of: made.editor.windowImage()) == first)
     made.editor.undo()
     made.editor.redo()
     #expect(try await made.cropt.exportedRows(of: made.editor) == first)
 
     // The window may show only a part, and enlarged.
     let part = CGRect(x: 50, y: 30, width: 20, height: 10)
-    let zoomed = try KnownImage.rows(of: made.editor.screenshot(zoom: 3, part: part))
+    let zoomed = try KnownImage.rows(of: made.editor.windowImage(zoom: 3, part: part))
     for row in 0..<30 {
       for column in 0..<60 {
         let expected = first[30 + row / 3][50 + column / 3]
@@ -537,7 +537,7 @@ struct RedactionTests {
     // Opened again, the image has no Redaction to take away.
     let again = try await cropt.editNewestThumbnail()
     #expect(again.content.annotations.isEmpty)
-    try expectHidden(box, in: KnownImage.rows(of: again.screenshot()), "Edited again")
+    try expectHidden(box, in: KnownImage.rows(of: again.windowImage()), "Edited again")
   }
 
   // MARK: Changing it

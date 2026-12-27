@@ -3,8 +3,8 @@ import CroptCore
 import Foundation
 import Testing
 
-/// Every kind that one drag draws has to pass these tests, unless it changes more than its own place,
-/// as a Spotlight does. Add the key of its tool to its group.
+/// Every kind that one drag draws has to pass these tests, unless it changes more than its own
+/// place, as a Spotlight does. Add the key of its tool to its group.
 @MainActor
 @Suite("Changing Annotations")
 struct EditorSelectionTests {

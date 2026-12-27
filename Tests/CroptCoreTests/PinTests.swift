@@ -54,7 +54,24 @@ struct PinTests {
     #expect(Set(cropt.pins.pins.map(\.id)).count == 3)
   }
 
-  @Test("An image too large for any display is pinned smaller, with the same proportions")
+  @Test("Closing the Thumbnail waits for its Pin, which could fail")
+  func closeWhilePinning() async throws {
+    await cropt.capture()
+    let id = try #require(cropt.quickAccess.thumbnails.first?.id)
+    var thumbnailsLeft: Int?
+    cropt.pins.whileShowing = { thumbnailsLeft = cropt.quickAccess.thumbnails.count }
+
+    let pinning = Task { await cropt.controller.perform(.pin, on: id) }
+    await Task.yield()
+    await cropt.controller.perform(.close, on: id)
+    await pinning.value
+
+    #expect(thumbnailsLeft == 1)
+    #expect(cropt.quickAccess.thumbnails.isEmpty)
+    #expect(cropt.pins.pins.count == 1)
+  }
+
+  @Test("A tall image keeps every pixel, so its text stays legible when the user enlarges the Pin")
   func hugeImage() async throws {
     let cropt = InMemoryCropt(
       screen: InMemoryScreen(images: [
@@ -69,8 +86,8 @@ struct PinTests {
       .pin, on: try #require(cropt.quickAccess.thumbnails.last).id)
 
     let pin = try #require(cropt.pins.pins.first)
-    #expect(pin.image.height == 8192)
-    #expect(pin.image.width == 82)
+    #expect(pin.image.height == 10_000)
+    #expect(pin.image.width == 100)
     #expect(pin.sizeOnScreen == CGSize(width: 100, height: 10_000))
   }
 

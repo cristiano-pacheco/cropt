@@ -13,7 +13,7 @@ func settingsTabs(for controller: AppController) -> [SettingsTab] {
       QuickAccessSettings(settings: controller.settings)
     },
     SettingsTab("Screenshots", symbol: "camera.viewfinder") {
-      ScreenshotsSettings(settings: controller.settings)
+      CaptureSettings(settings: controller.settings)
     },
     SettingsTab("Annotate", symbol: "pencil.and.outline") {
       AnnotateSettings(settings: controller.settings)

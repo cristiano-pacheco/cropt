@@ -81,6 +81,86 @@ struct TemporaryFileTests {
     #expect(disk.files.isEmpty)
   }
 
+  // MARK: Files another app already has
+
+  @Test("A file dragged out never changes, even when the user takes back what hid something")
+  func handedOverFile() async throws {
+    await cropt.capture(CGRect(x: 0, y: 0, width: 40, height: 40))
+    let editor = try await cropt.editNewestThumbnail()
+    editor.chooseCropRatio(.wide)
+    let first = try #require(cropt.controller.fileForDragging(from: editor))
+    let content = try #require(disk.files[first])
+    editor.undo()
+
+    let second = try #require(cropt.controller.fileForDragging(from: editor))
+
+    #expect(second != first)
+    #expect(second.lastPathComponent == first.lastPathComponent)
+    #expect(disk.files[first] == content)
+    #expect(try KnownImage.decode(try #require(disk.files[second])).height == 40)
+  }
+
+  @Test("Another Capture with the same name never takes the place of a file already dragged out")
+  func sameName() async throws {
+    cropt.controller.settings[.fileNamePattern] = "shot"
+    await cropt.capture()
+    let first = try #require(cropt.quickAccess.thumbnails.first)
+    let old = try #require(cropt.controller.fileForDragging(first.id))
+    await cropt.controller.perform(.close, on: first.id)
+    await cropt.capture()
+
+    let second = try #require(cropt.quickAccess.thumbnails.first)
+    let new = try #require(cropt.controller.fileForDragging(second.id))
+
+    #expect(new != old)
+    #expect([old, new].map(\.lastPathComponent) == ["shot.png", "shot.png"])
+  }
+
+  @Test("Dragging the same image again gives the same file, unless macOS cleared it")
+  func dragTwice() async throws {
+    await cropt.capture()
+    let id = try #require(cropt.quickAccess.thumbnails.first?.id)
+    let first = try #require(cropt.controller.fileForDragging(id))
+    #expect(cropt.controller.fileForDragging(id) == first)
+
+    try disk.removeAll()
+
+    let second = try #require(cropt.controller.fileForDragging(id))
+    #expect(disk.files[second] != nil)
+  }
+
+  @Test("When another app changed the file, the next drag gives the original image")
+  func changedByAnotherApp() async throws {
+    await cropt.capture(CGRect(x: 0, y: 0, width: 40, height: 10))
+    let id = try #require(cropt.quickAccess.thumbnails.first?.id)
+    let first = try #require(cropt.controller.fileForDragging(id))
+    let original = disk.files[first]
+    disk.changeInAnotherApp(first)
+
+    let second = try #require(cropt.controller.fileForDragging(id))
+
+    #expect(second != first)
+    #expect(disk.files[second] == original)
+    await cropt.controller.perform(.close, on: id)
+    #expect(disk.files.isEmpty)
+  }
+
+  @Test("A drag prepared in advance follows the settings that change before it starts")
+  func preparedDrag() async throws {
+    await cropt.capture()
+    let id = try #require(cropt.quickAccess.thumbnails.first?.id)
+    cropt.controller.settings[.addsBorder] = true
+    await cropt.controller.prepareForDragging(id)
+    #expect(disk.files.isEmpty, "Only a drag writes a file")
+    let bordered = try #require(cropt.controller.fileForDragging(id))
+    cropt.controller.settings[.addsBorder] = false
+
+    let plain = try #require(cropt.controller.fileForDragging(id))
+
+    #expect(try KnownImage.decode(try #require(disk.files[bordered])).width == 12)
+    #expect(try KnownImage.decode(try #require(disk.files[plain])).width == 10)
+  }
+
   // MARK: Failures
 
   @Test("The user is told when the file for dragging cannot be written", .timeLimit(.minutes(1)))

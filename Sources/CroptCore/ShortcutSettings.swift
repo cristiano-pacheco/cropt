@@ -1,11 +1,14 @@
 extension SettingKey where Value == KeyCombination? {
-  /// The global shortcut of a Capture Mode, or `nil` when the user removed it.
-  static func shortcut(for mode: CaptureMode) -> Self {
+  /// The global shortcut that starts a Capture, or `nil` when there is none.
+  static func shortcut(for start: CaptureStart) -> Self {
     // The key codes of 4, 5 and 6 in Apple's `Events.h`.
-    switch mode {
+    switch start {
     case .area: Self("captureAreaShortcut", default: .optionShift(21))
     case .window: Self("captureWindowShortcut", default: .optionShift(23))
     case .scrolling: Self("captureScrollingShortcut", default: .optionShift(22))
+    // Few people need these, and every global shortcut takes keys from other apps.
+    case .areaWithSelfTimer: Self("captureAreaWithSelfTimerShortcut", default: nil)
+    case .windowWithSelfTimer: Self("captureWindowWithSelfTimerShortcut", default: nil)
     }
   }
 }

@@ -43,7 +43,7 @@ struct EditorRenderingTests {
     made.editor.release()
     made.editor.choose(.select)
 
-    let shown = try KnownImage.rows(of: made.editor.screenshot())
+    let shown = try KnownImage.rows(of: made.editor.windowImage())
 
     #expect(shown.count == 37)
     #expect(shown.first?.count == 55)
@@ -165,7 +165,7 @@ struct EditorRenderingTests {
     let export = try await KnownImage.rows(of: copy(made))
 
     let part = CGRect(x: 45, y: 20, width: 20, height: 10)
-    let zoomed = try KnownImage.rows(of: made.editor.screenshot(zoom: 3, part: part))
+    let zoomed = try KnownImage.rows(of: made.editor.windowImage(zoom: 3, part: part))
 
     for row in 0..<30 {
       for column in 0..<60 {
@@ -228,7 +228,7 @@ struct EditorRenderingTests {
     let flat = try await edit(export).editor  // The same picture, now without Annotations.
 
     let rows = try KnownImage.rows(
-      of: flat.screenshot(zoom: zoom, part: CGRect(x: 0, y: 0, width: 60, height: 2000)))
+      of: flat.windowImage(zoom: zoom, part: CGRect(x: 0, y: 0, width: 60, height: 2000)))
 
     for (index, gray) in colors.enumerated() {
       let middle = Int((CGFloat(index) * 500 + 250) * zoom)

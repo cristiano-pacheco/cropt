@@ -19,8 +19,8 @@ public struct QuickAccessLayout: Equatable, Sendable {
 
   /// Where to put `count` Thumbnails, oldest first, inside `area`.
   ///
-  /// Both use macOS screen coordinates, in points measured from the bottom left. When the whole area
-  /// is full, new Thumbnails start again at the corner, on top of the oldest ones.
+  /// Both use macOS screen coordinates, in points measured from the bottom left. When the whole
+  /// area is full, new Thumbnails start again at the corner, on top of the oldest ones.
   public func frames(count: Int, in area: CGRect) -> [CGRect] {
     let step = CGSize(width: thumbnailSize.width + gap, height: thumbnailSize.height + gap)
     let rows = max(1, Int((area.height - 2 * margin + gap) / step.height))

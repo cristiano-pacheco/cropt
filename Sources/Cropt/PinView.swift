@@ -14,11 +14,13 @@ final class PinView: NSView {
   private static let buttonSize: CGFloat = 22
   /// The buttons stay inside the edge that resizes the Pin.
   private static let buttonInset: CGFloat = 10
-  /// On a smaller Pin the buttons would leave nothing to grab. It still has the menu.
-  private static let smallestWithButtons = CGSize(width: 90, height: 50)
 
   /// Draws the image, behind the buttons.
   private let picture = CALayer()
+  private let image: CGImage
+  private var scroll = PinScroll()
+  /// The part of the image in `picture`, in pixels.
+  private var shownPart: CGRect?
   private let settings: AppSettings
   private let perform: (PinAction) -> Void
   /// The buttons, visible while the pointer is over the Pin.
@@ -30,9 +32,9 @@ final class PinView: NSView {
   ) {
     self.settings = settings
     self.perform = perform
+    image = pin.image
     super.init(frame: CGRect(origin: .zero, size: size))
     wantsLayer = true
-    picture.contents = pin.image
     picture.contentsGravity = .resize
     picture.masksToBounds = true
     picture.borderColor = NSColor(white: 0.4, alpha: 1).cgColor
@@ -66,12 +68,23 @@ final class PinView: NSView {
     // Otherwise the image would trail behind the window while it is resized.
     CATransaction.setDisableActions(true)
     picture.frame = bounds
+    showVisiblePart()
     picture.opacity = Float(opacity.fraction)
     // A small Pin has less room for round corners.
     picture.cornerRadius = min(settings[.pinCornerRadius], min(bounds.width, bounds.height) / 2)
     picture.borderWidth = settings[.pinHasBorder] ? 1 : 0
     CATransaction.commit()
     shadowChanged?(settings[.pinHasShadow])
+  }
+
+  private var imageSize: CGSize { CGSize(width: image.width, height: image.height) }
+
+  /// Gives the layer only what it shows. A Scrolling Capture can be taller than a layer can draw.
+  private func showVisiblePart() {
+    let part = scroll.visiblePart(of: imageSize, in: bounds.size).integral
+    guard part != shownPart else { return }
+    shownPart = part
+    picture.contents = image.cropping(to: part) ?? image
   }
 
   override func setFrameSize(_ newSize: NSSize) {
@@ -127,10 +140,8 @@ final class PinView: NSView {
   }
 
   private func updateControls() {
-    let hasRoom =
-      bounds.width >= Self.smallestWithButtons.width
-      && bounds.height >= Self.smallestWithButtons.height
-    controls.isHidden = !isPointerInside || !hasRoom
+    // A smaller Pin still has the menu.
+    controls.isHidden = !isPointerInside || !PinLayout.hasRoomForButtons(bounds.size)
   }
 
   // MARK: Options
@@ -184,6 +195,14 @@ final class PinView: NSView {
   /// Works on the first click, although the window never takes the keyboard. The window moves and
   /// resizes itself.
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+  /// Shows the rest of an image that is taller than the Pin.
+  override func scrollWheel(with event: NSEvent) {
+    // A mouse wheel counts in lines, and a trackpad in points.
+    let step: CGFloat = event.hasPreciseScrollingDeltas ? 1 : 16
+    scroll.move(by: -event.scrollingDeltaY * step, over: imageSize, in: bounds.size)
+    needsDisplay = true
+  }
 
   override func cursorUpdate(with event: NSEvent) {
     updateCursor(for: event)

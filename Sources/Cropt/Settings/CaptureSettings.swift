@@ -2,7 +2,7 @@ import CroptCore
 import SwiftUI
 
 /// The Screenshots tab.
-struct ScreenshotsSettings: View {
+struct CaptureSettings: View {
   let settings: AppSettings
 
   var body: some View {

@@ -38,7 +38,7 @@ struct WritingDesk {
   }
 
   /// Draws the Editor as its window does, at `zoom` screen pixels per image pixel.
-  func screenshot(zoom: CGFloat = 1) throws -> CGImage {
+  func windowImage(zoom: CGFloat = 1) throws -> CGImage {
     let area = editor.shownArea
     let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
     let context = unsafe CGContext(

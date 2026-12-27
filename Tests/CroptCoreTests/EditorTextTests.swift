@@ -87,7 +87,7 @@ struct EditorTextTests {
     let desk = try await WritingDesk()
     write("Olá, você\nÇãg 👍", at: CGPoint(x: 23.4, y: 31.7), on: desk)
 
-    let shown = try KnownImage.rows(of: desk.screenshot())
+    let shown = try KnownImage.rows(of: desk.windowImage())
     #expect(try await desk.export() == shown)
     desk.editor.finishTyping()
     #expect(try await desk.export() == shown)
@@ -99,7 +99,7 @@ struct EditorTextTests {
     write("Olá\nvocê", on: desk)
     let ink = try await desk.inkArea()
 
-    let shown = WritingDesk.inkArea(in: try KnownImage.rows(of: desk.screenshot(zoom: zoom)))
+    let shown = WritingDesk.inkArea(in: try KnownImage.rows(of: desk.windowImage(zoom: zoom)))
 
     #expect(abs(shown.minX / zoom - ink.minX) <= 2)
     #expect(abs(shown.maxX / zoom - ink.maxX) <= 2)

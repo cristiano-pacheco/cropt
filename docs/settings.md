@@ -21,7 +21,9 @@ macOS keeps this setting, not Cropt, because the user can also change it in Syst
 
 The first time the user hides the icon, a message explains how to open the settings without it. After that, hiding it asks nothing.
 
-Without the icon, opening Cropt shows the settings, whether it was already running or not. A start at login is the exception, because nobody asked for a window then. The General tab has a button to quit, since the menu is gone.
+Without the icon, opening Cropt shows the settings, whether it was already running or not. A start at login is the exception, because nobody asked for a window then. Opening Cropt again also brings open Editors forward, behind the settings. The General tab has a button to quit, since the menu is gone.
+
+The Self-Timer is only in that menu at first, so the message says how to add shortcuts for it. They are optional: few people need them, and every global shortcut takes keys from other apps.
 
 ## Sound
 

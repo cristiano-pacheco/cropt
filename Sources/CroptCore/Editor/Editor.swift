@@ -16,6 +16,11 @@ public final class Editor: Identifiable {
 
   /// Tells this Editor from the others.
   public nonisolated let id: ID
+  /// The title of the window and its name in the menu. The size helps to tell Editors apart.
+  public var title: String {
+    let size = renderer.imageBounds.size
+    return "Editor \(id.number) (\(Int(size.width)) × \(Int(size.height)))"
+  }
   /// Draws the image.
   public let renderer: EditorRenderer
   /// The crop and the Annotations as they are now.
@@ -26,7 +31,7 @@ public final class Editor: Identifiable {
   public var isTyping: Bool { typing != nil }
 
   /// What Cropt remembers about the Capture. Its Exports keep it.
-  let info: CaptureInfo
+  private(set) var info: CaptureInfo
   /// The Thumbnail the Capture came from, or `nil` when the Editor was opened another way.
   let thumbnail: Thumbnail.ID?
   /// The newest Export, which replaces the Capture in its Thumbnail.
@@ -35,14 +40,16 @@ public final class Editor: Identifiable {
   private let original: EditorContent
   private var exported: [EditorContent] = []
   private var saved: EditorContent?
+  /// Whether the newest copy or save did not work.
+  private var lastExportFailed = false
   private var nextExportNumber = 1
   private var history = EditHistory()
   /// The drag in progress, with the content before it.
   private var running: (drag: any EditorDrag, before: EditorContent, selection: AnnotationID?)?
   /// The text being written. `content` always has what was typed so far.
   private var typing: Typing?
-  /// The Annotation the user chose. It is not part of `content`, so undo does not change it, and the
-  /// Annotation may be gone.
+  /// The Annotation the user chose. It is not part of `content`, so undo does not change it, and
+  /// the Annotation may be gone.
   private var selection: AnnotationID?
   /// The style of new Annotations.
   private var styles: NewAnnotationStyles
@@ -235,7 +242,7 @@ public final class Editor: Identifiable {
   }
 
   /// Ends the drag and puts everything back as it was before.
-  public func cancelDrag() {
+  private func cancelDrag() {
     guard let running else { return }
     self.running = nil
     content = running.before
@@ -299,7 +306,23 @@ public final class Editor: Identifiable {
 
   /// Whether closing now would lose changes: they have never left Cropt.
   public var hasUnexportedChanges: Bool {
-    !content.looksSame(as: original) && !exported.contains { $0.looksSame(as: content) }
+    !isUnchanged && !hasExportedContent
+  }
+
+  /// Whether the image is as it was when the Editor opened.
+  var isUnchanged: Bool { content.looksSame(as: original) }
+
+  /// Whether closing now would lose the Capture after the user tried to export it: no Thumbnail has
+  /// it, and the copy or save did not work.
+  var wouldLoseCapture: Bool {
+    thumbnail == nil && lastExportFailed && !info.isKeptElsewhere && !hasExportedContent
+  }
+
+  /// Whether quitting would not lose the Capture: some version of it left Cropt or is pinned.
+  var isKeptElsewhere: Bool { info.isKeptElsewhere || !exported.isEmpty }
+
+  private var hasExportedContent: Bool {
+    exported.contains { $0.looksSame(as: content) }
   }
 
   /// Whether what the window shows is what the user saved last.
@@ -309,17 +332,33 @@ public final class Editor: Identifiable {
 
   /// Remembers that `export` left Cropt.
   func didExport(_ export: EditorExport, asFile isSaved: Bool = false) {
+    lastExportFailed = false
     exported.append(export.content)
     if isSaved { saved = export.content }
     // A slow save can end after a newer version was copied.
     if export.number > (lastExport?.number ?? 0) { lastExport = export }
   }
 
+  /// Remembers that a copy or save did not work, so closing does not lose the only copy.
+  func exportFailed() {
+    lastExportFailed = true
+  }
+
   /// What the Editor shows now, ready to be exported even if the user goes on editing.
   func makeSnapshot() -> EditorSnapshot {
+    EditorSnapshot(
+      content: content, renderer: renderer, info: info, number: takeExportNumber())
+  }
+
+  /// A number higher than all before, for the image that the user exports now.
+  func takeExportNumber() -> Int {
     defer { nextExportNumber += 1 }
-    return EditorSnapshot(
-      content: content, renderer: renderer, info: info, number: nextExportNumber)
+    return nextExportNumber
+  }
+
+  /// Remembers that the Capture left Cropt from somewhere else.
+  func markAsKept() {
+    info.isKeptElsewhere = true
   }
 
   /// Whether the newest Export is also the one saved last.

@@ -1,6 +1,7 @@
 import CoreGraphics
 
-/// An Annotation that follows the pointer. It gets moving, resizing and the eight handles from here.
+/// An Annotation that follows the pointer. It gets moving, resizing and the eight handles from
+/// here.
 protocol Freehand: Annotation {
   /// Where the pointer went. There is at least one point.
   var points: [CGPoint] { get set }
@@ -91,8 +92,8 @@ struct FreehandDrag<Kind: Freehand>: EditorDrag {
 
 /// The smooth line through the points of a stroke.
 ///
-/// A long stroke has thousands of points. It is handled in short pieces, so drawing or clicking on a
-/// part of it costs only that part.
+/// A long stroke has thousands of points. It is handled in short pieces, so drawing or clicking on
+/// a part of it costs only that part.
 ///
 /// Many pieces together make one path. A path for each would paint the soft edge twice where two
 /// meet, which shows as dots. One path for all would take much longer when a long stroke crosses

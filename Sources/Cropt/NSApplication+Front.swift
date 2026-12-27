@@ -12,6 +12,7 @@ extension NSApplication {
   /// Shows `window` in front of every app, with the keyboard.
   func bringToFront(_ window: NSWindow) {
     takeFocus()
+    if window.isMiniaturized { window.deminiaturize(nil) }
     window.makeKeyAndOrderFront(nil)
     // If macOS ever refuses the focus, the user still sees the window.
     window.orderFrontRegardless()

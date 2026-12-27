@@ -1,8 +1,8 @@
 import CoreGraphics
 
-/// How the user wants images to leave Cropt. It is the same for copying, saving and dragging, except
-/// that the image form of a copy is always a PNG.
-struct ExportOptions: Equatable, Sendable {
+/// How the user wants images to leave Cropt. It is the same for copying, saving and dragging,
+/// except that the image form of a copy is always a PNG.
+struct ExportOptions: Hashable, Sendable {
   let format: ImageFormat
   let scalesTo1x: Bool
   let convertsToSRGB: Bool

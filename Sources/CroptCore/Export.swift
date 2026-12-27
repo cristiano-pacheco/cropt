@@ -6,16 +6,25 @@ import ImageIO
 struct CaptureInfo: Sendable {
   /// When the Capture was taken. Files are named after it.
   let takenAt: Date
-  /// How many pixels fit in one point on the display of the Capture: 2 on a Retina display.
+  /// How many pixels fit in one point: 2 for what a Retina display showed.
   let pixelsPerPoint: CGFloat
   /// What the user called it, or `nil` for the usual name.
   var name: String?
+  /// Whether the user copied, saved, pinned or dropped it into another app, so quitting does not
+  /// lose it.
+  var isKeptElsewhere = false
 }
 
 /// The flat image that leaves the app by copy, save or drag.
 ///
 /// All three get their data from `data(with:)`, so it is the place to change how images leave.
-struct Export: Sendable {
+struct Export: Identifiable, Sendable {
+  /// Tells one image from another. Copies of an Export keep it, because their pixels are the same.
+  struct ID: Hashable, Sendable {
+    private let value = UUID()
+  }
+
+  let id = ID()
   var info: CaptureInfo
   /// The whole image at full resolution, without the user's options. Kept as a PNG, which takes far
   /// less memory than pixels.

@@ -65,9 +65,8 @@ enum ScrollBitmap {
   static func resized(
     _ image: CGImage, width: Int, height: Int, colorSpace: CGColorSpace
   ) -> CGImage? {
-    let canvas = unsafe CGContext(
-      data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-      space: colorSpace, bitmapInfo: layout.rawValue)
+    let canvas = CGContext.canvas(
+      width: width, height: height, in: colorSpace, layout: layout.rawValue)
     canvas?.interpolationQuality = .low
     canvas?.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
     return canvas?.makeImage()
