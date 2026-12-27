@@ -3,9 +3,11 @@ import CroptCore
 
 /// Stands in for the person in front of the screen: drags, presses Escape and reads messages.
 @MainActor
-final class ScriptedUser: AreaSelecting, MessagePresenting {
+final class ScriptedUser: AreaSelecting, WindowSelecting, MessagePresenting {
   /// The area the user drags, or `nil` when the user presses Escape.
   var selection: AreaSelection?
+  /// The window the user clicks, or `nil` when the user presses Escape.
+  var windowSelection: WindowSelection?
   /// Whether the user chooses the button a message offers.
   var acceptsMessages = false
   /// Runs while the selection is on screen.
@@ -21,6 +23,12 @@ final class ScriptedUser: AreaSelecting, MessagePresenting {
     defer { self.aids = nil }
     await whileSelecting?()
     return selection
+  }
+
+  func selectWindow() async -> WindowSelection? {
+    timesAskedToSelect += 1
+    await whileSelecting?()
+    return windowSelection
   }
 
   func present(_ message: AppMessage) async -> Bool {

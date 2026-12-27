@@ -12,8 +12,9 @@ struct ScreenshotsSettings: View {
         Toggle("Show a magnifier", isOn: settings.binding(.showsMagnifier))
         Toggle("Freeze the screen", isOn: settings.binding(.freezesScreen))
         SettingsNote(
-          "Freezing keeps menus and animations as they were when you started an area capture. "
-            + "Scrolling captures never freeze the screen.")
+          "Freezing keeps menus and animations as they were when you started. It works for area "
+            + "captures. Scrolling captures use only the crosshair and the magnifier, and window "
+            + "captures use none of these.")
       }
       Section("File") {
         Picker("Format", selection: settings.binding(.imageFormat)) {
@@ -21,6 +22,10 @@ struct ScreenshotsSettings: View {
         }
         .pickerStyle(.segmented)
         SettingsNote("PNG keeps every pixel exact. JPG makes smaller files.")
+      }
+      Section("Window Capture") {
+        Toggle("Include the window’s shadow", isOn: settings.binding(.includesShadow))
+        SettingsNote("What is outside the window is transparent in a PNG and white in a JPG.")
       }
     }
   }

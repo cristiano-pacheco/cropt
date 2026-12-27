@@ -156,10 +156,11 @@ Not observed: frames from ScreenCaptureKit itself, because they need the permiss
 
 ## Frozen Screen, crosshair and magnifier
 
-On 2026-12-27, a throwaway program compiled from Cropt's own selection and settings code drew them offscreen, with invented images of 3456x2234 pixels at scale 2 and 1920x1080 pixels at scale 1. It captured nothing from the screen. Observed:
+On 2026-12-27, a throwaway program compiled from Cropt's own selection and settings code drew them offscreen with invented images of 3456x2234 pixels at scale 2 and 1920x1080 pixels at scale 1. It captured nothing from the screen. Observed:
 
 - The magnifier showed one square for each pixel, and its lines met at the corner where the area starts or ends.
 - One pointer move took about 0.03 ms of work with the magnifier on, before drawing.
+- The panels that both selections share opened on the three real displays, empty and clear. One had the keyboard, and all closed when something was chosen.
 - The frozen images were gone from memory 0.2 seconds after the selection ended.
 
 ### The delay before the screen is frozen
