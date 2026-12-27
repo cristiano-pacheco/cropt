@@ -22,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       areaSelector: AreaSelectionOverlay(),
       windowSelector: WindowSelectionOverlay(),
       scrollingControls: ScrollingControls(),
+      selfTimer: SelfTimerPanel(),
       clipboard: Clipboard(.general),
       quickAccess: quickAccess,
       pins: pinWindows,

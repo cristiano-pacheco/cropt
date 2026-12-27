@@ -14,6 +14,7 @@ struct InMemoryCropt {
   let settingsWindow = InMemorySettingsWindow()
   let clock = InMemoryClock()
   let scrollingControls = InMemoryScrollingControls()
+  let selfTimer = InMemorySelfTimer()
   let shortcuts = InMemoryShortcuts()
   let keyboard = InMemoryKeyboard()
   let controller: AppController
@@ -29,8 +30,8 @@ struct InMemoryCropt {
     self.saveFolders = saveFolders
     controller = AppController(
       application: application, screen: screen, areaSelector: user, windowSelector: user,
-      scrollingControls: scrollingControls, clipboard: clipboard, quickAccess: quickAccess,
-      pins: pins,
+      scrollingControls: scrollingControls, selfTimer: selfTimer, clipboard: clipboard,
+      quickAccess: quickAccess, pins: pins,
       temporaryFiles: temporaryFiles ?? InMemoryTemporaryFiles(), saveFolders: saveFolders,
       settingsStore: settings ?? InMemorySettings(), settingsWindow: settingsWindow, clock: clock,
       messages: user, shortcutRegistrar: shortcuts, keyboard: keyboard,
