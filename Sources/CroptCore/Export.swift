@@ -15,7 +15,13 @@ struct CaptureInfo: Sendable {
 /// The flat image that leaves the app by copy, save or drag.
 ///
 /// All three get their data from `data(with:)`, so it is the place to change how images leave.
-struct Export: Sendable {
+struct Export: Identifiable, Sendable {
+  /// Tells one image from another. Copies of an Export keep it, because their pixels are the same.
+  struct ID: Hashable, Sendable {
+    private let value = UUID()
+  }
+
+  let id = ID()
   var info: CaptureInfo
   /// The whole image at full resolution, without the user's options. Kept as a PNG, which takes far
   /// less memory than pixels.

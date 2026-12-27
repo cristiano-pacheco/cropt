@@ -36,6 +36,10 @@ A copied file has to exist when the user pastes it, perhaps after closing the Th
 - the Thumbnail or Editor it came from is closed;
 - the clipboard no longer offers it.
 
-A file on the clipboard never changes. Dragging another version of the image makes a second file, because the user may have hidden something in the first one.
-
 Cropt checks when to delete when a Thumbnail or Editor closes, and after every copy and Capture. It does not watch the clipboard, so a file can stay until the next of those. Quitting and starting delete every temporary file, so a copied file cannot be pasted after Cropt quits.
+
+## Files other apps get
+
+A file that was dragged or copied out never changes, because an app may read it long after it got it. Each version of an image gets a new folder with a random name, so files can share a visible name and no path is ever used twice. Otherwise an app could find a version in which the user no longer hides something. Dragging or copying the same version again gives the same file.
+
+An image is made ready when the pointer comes over its Thumbnail or over the drag handle of the Editor. macOS wants the file as soon as a drag starts, so the file itself is written on the main thread then, and so is an image that is not ready yet.

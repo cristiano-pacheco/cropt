@@ -6,6 +6,8 @@ import CroptCore
 struct ThumbnailHandlers {
   /// Called when the user clicks a button.
   let perform: (ThumbnailAction, Thumbnail.ID) -> Void
+  /// Called when the user is likely to drag the image out.
+  let prepareForDragging: (Thumbnail.ID) -> Void
   /// Gives the file to drag into another app, or `nil` when there is none.
   let fileForDragging: (Thumbnail.ID) -> URL?
 }
@@ -49,6 +51,13 @@ final class ThumbnailView: NSView {
         equalTo: bottomAnchor, constant: -Self.buttonRowHeight / 2),
     ])
     show(thumbnail.buttons)
+    addTrackingArea(
+      NSTrackingArea(
+        rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseEnteredAndExited], owner: self))
+  }
+
+  override func mouseEntered(with event: NSEvent) {
+    handlers.prepareForDragging(id)
   }
 
   /// Changes the buttons when they are not the ones on screen, for example after a save.
