@@ -15,7 +15,7 @@ struct Hover {
   private var inside: [Place] = []
 
   mutating func move(
-    to point: CGPoint, over window: NSWindow, among windows: [NSWindow], time: TimeInterval
+    to point: CGPoint, over window: NSWindow, time: TimeInterval
   ) {
     let now = window.allViews.flatMap { view in
       view.updatedTrackingAreas.filter { isActive($0, in: window) }

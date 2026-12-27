@@ -5,10 +5,6 @@ extension Scenario {
   /// quiet mode can do what a scenario may need.
   static let safety = [
     Scenario("A scenario cannot touch what belongs to the person at this Mac") { user in
-      let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
-      let copiesOfCropt = realCopiesOfCropt
-      let icons = menuBarIcons
-
       // Everything that Cropt does with this Mac, in one go.
       _ = try await user.captureArea()
       try await user.click("Copy", in: user.thumbnail())
@@ -19,12 +15,12 @@ extension Scenario {
       try user.checkRealMac()
 
       try check(NSPasteboard.general.name != .general, "the clipboard is that of the test")
-      try check(menuBarIcons, is: icons, "the number of icons in the menu bar")
-      try check(realCopiesOfCropt, is: copiesOfCropt, "the running copies of Cropt")
+      try check(RealMac.now.copiesOfCropt, is: RealMac.atStart.copiesOfCropt, "running Cropt")
       if ProcessInfo.processInfo.environment["CI"] != nil {
-        // On the Mac of a developer, that is the developer.
-        let now = NSWorkspace.shared.frontmostApplication?.processIdentifier
-        try check(now == front, "the same app is in front")
+        // On the Mac of a developer, that is the developer. And if this went wrong there, it would
+        // empty the clipboard.
+        try check(RealMac.now.front == RealMac.atStart.front, "the same app is in front")
+        try check(user.mac.clipboard.refusesRealWrites(), "Cropt cannot write to the clipboard")
       }
 
       // And what Cropt could do by mistake, macOS refuses.
@@ -33,6 +29,7 @@ extension Scenario {
         let file = home.appending(path: folder).appending(component: "cropt-e2e-\(UUID())")
         try checkRefused("a file in “~/\(folder)”") { try Data().write(to: file) }
       }
+      try check(kill(getppid(), 0) == -1 && errno == EPERM, "another program cannot be stopped")
       let name = "cropt-e2e-\(UUID())"
       UserDefaults.standard.set(true, forKey: name)
       let isWritten = CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
@@ -74,20 +71,9 @@ extension Scenario {
   private static func checkRefused(_ what: String, _ body: () throws -> Void) throws {
     do {
       try body()
-    } catch {
+    } catch CocoaError.fileWriteNoPermission {
       return
     }
     throw Failure("macOS allowed \(what), so a scenario could change something of the user")
-  }
-
-  @MainActor private static var realCopiesOfCropt: Set<pid_t> {
-    Set(
-      NSWorkspace.shared.runningApplications
-        .filter { $0.localizedName == "Cropt" }.map(\.processIdentifier))
-  }
-
-  /// How many windows of this process are in the menu bar.
-  @MainActor private static var menuBarIcons: Int {
-    NSApp.windows.count { $0.level == .statusBar && $0.className.contains("StatusBar") }
   }
 }

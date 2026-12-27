@@ -33,6 +33,7 @@ enum ScenarioProcess {
       QuietMac.useRealScreen()
       scale = NSScreen.screens.first?.backingScaleFactor ?? 1
     }
+    _ = RealMac.atStart
     turnOnAccessibility(of: application)
 
     let mac: TestMac
@@ -41,7 +42,7 @@ enum ScenarioProcess {
     } catch {
       end(.failed, "could not prepare the test: \(error)")
     }
-    let user = User(mac: mac, application: application, scale: scale)
+    let user = User(mac: mac, application: application)
     stopWhenStuck()
     Task {
       do {
@@ -96,8 +97,8 @@ enum ScenarioProcess {
         "\(getpid())", "1", "-file",
         evidence.appending(component: "stuck.txt").path(percentEncoded: false),
       ]
-      try? sample.run()
-      sample.waitUntilExit()
+      // Without it, the message still has the last step.
+      if (try? sample.run()) != nil { sample.waitUntilExit() }
       end(
         .failed,
         "took too long. stuck.txt has what it was doing. The last step was: "

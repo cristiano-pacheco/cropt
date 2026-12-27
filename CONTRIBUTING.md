@@ -242,7 +242,7 @@ scripts/e2e.sh crop --scale 2   # Those with "crop" in their name, at 2x.
 scripts/e2e.sh --rounds 50      # Every scenario 50 times, to find one that fails sometimes.
 ```
 
-You can go on working meanwhile. The windows are invisible, and your clipboard, settings, files, keyboard and pointer are left alone. macOS itself stops a scenario that tries to write in your home folder or change a setting.
+You can go on working meanwhile. The windows are invisible, and your clipboard, settings, files, keyboard and pointer are left alone. macOS itself stops a scenario that tries to write in your folders, change a setting or stop another program.
 
 A scenario is one entry in a list in `Sources/CroptEndToEnd/Scenarios`:
 
@@ -267,7 +267,9 @@ Scenario("Draw an arrow and save it") { user in
 - Never wait for a fixed time. Every action returns once Cropt has nothing left to do on the main thread. For work that ends later, use `user.wait(for:until:)`. For the clock of the app, use `user.letTimePass`.
 - Never repeat a scenario that failed. One that passes the second time has a bug, or the app has. `--rounds 50` finds out.
 - Choose an item of a menu with `click("100%", in: editor, choosing: "200%")`. For a question of Cropt, use `user.answer("Quit and lose 1 capture?", .no)`.
-- For a bug that another ticket will repair, put the check in `user.knownFailure`. The run names it, and fails once the bug is gone, so somebody removes the mark.
+- Cropt quits at the end. If a Capture is then nowhere else, say so with `user.capturesToLose = 1`. A question that no scenario expects is a failure.
+- The user cannot click what another window covers. Bring the window to the front first, as a person would.
+- For a bug that another ticket will repair, put the check in `user.knownFailure`, with a part of today's message. The run names it, and fails once the bug is gone or changes, so somebody removes the mark.
 
 When a scenario fails, the message says what was wrong, what was on screen and what the user had done. `.build/e2e` has the wanted and the actual image and a picture of each window. GitHub keeps the folder for a week.
 

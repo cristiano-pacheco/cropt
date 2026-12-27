@@ -8,15 +8,16 @@ extension User {
     if let question = mac.questions.current {
       throw Failure("a question is still open: “\(question.title)”")
     }
+    try checkProblems()
     if !hasQuit {
       // The files that other apps took stay for 10 minutes.
       try await letTimePass(.seconds(600))
       quit()
-      try await wait(for: "Cropt to quit") {
-        // Here the scenario is over, so the user agrees to everything.
-        mac.questions.answer(true)
-        return hasQuit
+      if capturesToLose > 0 {
+        let captures = capturesToLose == 1 ? "1 capture" : "\(capturesToLose) captures"
+        try await answer("Quit and lose \(captures)?", .yes)
       }
+      try await wait(for: "Cropt to quit, without another question") { hasQuit }
     }
     mac.clipboard.release()
     try check(mac.temporaryFiles.map(\.lastPathComponent), is: [], "the temporary files left")
@@ -35,6 +36,7 @@ extension User {
       }
     }
     guard QuietMac.isOn else { return }
+    if let disturbance = QuietMac.disturbance { throw Failure(disturbance) }
     let hasKeyFocus = NSApp.value(forKey: "_hasKeyFocus") as? Bool ?? false
     if NSRunningApplication.current.isActive || hasKeyFocus {
       throw Failure("the test took the keyboard from the app in front")

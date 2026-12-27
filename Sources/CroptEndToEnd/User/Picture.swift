@@ -3,6 +3,8 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
+@testable import CroptCore
+
 /// An image as plain pixels, to compare one by one. All of it is in sRGB.
 struct Picture {
   struct Pixel: Equatable {
@@ -57,10 +59,16 @@ struct Picture {
   init?(_ image: CGImage) {
     let context = Self.makeContext(width: image.width, height: image.height)
     context?.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-    guard let data = context?.makeImage()?.dataProvider?.data as Data? else { return nil }
+    guard let drawn = context?.makeImage(), let data = drawn.dataProvider?.data as Data? else {
+      return nil
+    }
     width = image.width
     height = image.height
-    bytes = [UInt8](data)
+    // Core Graphics may leave a gap after each row.
+    let (length, used) = (drawn.bytesPerRow, image.width * 4)
+    let all = [UInt8](data)
+    guard all.count >= length * image.height else { return nil }
+    bytes = (0..<image.height).flatMap { all[($0 * length)..<($0 * length + used)] }
   }
 
   /// Reads a PNG or JPG as the app that opens it would.
@@ -91,9 +99,8 @@ struct Picture {
 
   private static func makeContext(width: Int, height: Int) -> CGContext? {
     guard let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
-    return unsafe CGContext(
-      data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-      space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+    return .canvas(
+      width: width, height: height, in: space, layout: CGImageAlphaInfo.premultipliedLast.rawValue)
   }
 
   subscript(x: Int, y: Int) -> Pixel {

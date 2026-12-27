@@ -1,4 +1,4 @@
-# Runs the same command developers run on their Mac, on every push and pull request.
+# Runs the same commands developers run on their Mac, on every push and pull request.
 name: Check
 
 on:
@@ -26,7 +26,7 @@ jobs:
       - run: swift --version
       - run: scripts/check.sh
       - name: Use the app from end to end
-        run: scripts/e2e.sh
+        run: scripts/e2e.sh --rounds 10
       - name: The same with real focus
         if: success() || failure()
         run: scripts/e2e.sh --real-focus

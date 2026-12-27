@@ -14,7 +14,7 @@ extension Scenario {
       try await user.click("Save", in: editor)
       let arrow = ArrowAnnotation(
         start: CGPoint(x: 60, y: 80), end: CGPoint(x: 420, y: 300), style: AnnotationStyle())
-      try check(try await user.savedPicture(), is: try await picture.with([arrow]), "the file")
+      try check(await user.savedPicture(), is: try await picture.with([arrow]), "the file")
       _ = try await user.control("Saved", in: editor.window)
     },
 
@@ -61,7 +61,7 @@ extension Scenario {
       try check(saved, is: try await picture.with([text]), "the file")
     },
 
-    Scenario("Draw while the image is larger than it is") { user in
+    Scenario("Draw on an enlarged image") { user in
       let picture = try await user.captureArea()
       let editor = try await user.edit()
       try await user.click("100%", in: editor, choosing: "200%")
@@ -76,7 +76,7 @@ extension Scenario {
 
       try await user.click("Save", in: editor)
       let ellipse = EllipseAnnotation(box: box, style: AnnotationStyle())
-      try check(try await user.savedPicture(), is: try await picture.with([ellipse]), "the file")
+      try check(await user.savedPicture(), is: try await picture.with([ellipse]), "the file")
     },
 
     Scenario("Undo and redo with the keyboard and the buttons") { user in
@@ -96,7 +96,7 @@ extension Scenario {
       try await user.click("Save", in: editor)
       let line = LineAnnotation(
         start: CGPoint(x: 40, y: 40), end: CGPoint(x: 300, y: 40), style: AnnotationStyle())
-      try check(try await user.savedPicture(), is: try await picture.with([line]), "the file")
+      try check(await user.savedPicture(), is: try await picture.with([line]), "the file")
     },
 
     Scenario("A Redaction leaves nothing of what it hides in the file") { user in
@@ -172,7 +172,7 @@ extension Scenario {
     },
 
     Scenario("A drag from the Editor starts at once") { user in
-      user.mac.settings.set(.imageFormat, to: .jpg)
+      try user.mac.settings.set(.imageFormat, to: .jpg)
       let picture = try await user.captureArea(CGRect(x: 0, y: 0, width: 1440, height: 900))
       let editor = try await user.edit()
       try await editor.choose("Arrow")

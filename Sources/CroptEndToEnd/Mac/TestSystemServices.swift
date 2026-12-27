@@ -13,8 +13,8 @@ final class TestSettings: SettingsStoring {
 
   /// Changes a setting as if the user had done it the last time Cropt ran. Do it before Cropt
   /// reads it.
-  func set<Value>(_ key: SettingKey<Value>, to value: Value) {
-    values[key.name] = try? JSONEncoder().encode(value)
+  func set<Value>(_ key: SettingKey<Value>, to value: Value) throws {
+    values[key.name] = try JSONEncoder().encode(value)
   }
 }
 

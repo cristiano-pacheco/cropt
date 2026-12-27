@@ -51,6 +51,12 @@ struct Options {
       }
       return number
     }
+    func folder(_ option: String) throws -> URL {
+      guard let path = arguments.next(), !path.isEmpty else {
+        throw Failure("\(option) needs a folder")
+      }
+      return URL(filePath: path)
+    }
     while let argument = arguments.next() {
       switch argument {
       case "--help": command = .help
@@ -59,8 +65,8 @@ struct Options {
       case "--another-app": command = .beAnotherApp
       case "--rounds": rounds = try number(argument)
       case "--scale": chosenScale = try number(argument)
-      case "--evidence": chosenEvidence = URL(filePath: arguments.next() ?? "")
-      case "--folder": folder = URL(filePath: arguments.next() ?? "")
+      case "--evidence": chosenEvidence = try folder(argument)
+      case "--folder": self.folder = try folder(argument)
       case "--scenario":
         let name = arguments.next()
         guard let scenario = Scenario.all.first(where: { $0.name == name }) else {

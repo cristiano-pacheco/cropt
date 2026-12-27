@@ -7,11 +7,9 @@ final class TestSaveFolder: SaveFolderAccessing {
   private let url: URL
   /// How many times Cropt asked for a folder.
   private(set) var timesAsked = 0
-  /// Whether the user closes that question without an answer.
-  var isCancelled = false
   /// What the disk says to the next writes, or `nil` when they work.
   var failure: SaveFolderError?
-  /// The files that `newestFile` gave already.
+  /// The files that `takeNewFile` gave already.
   private var known: Set<URL> = []
 
   init(_ url: URL) throws {
@@ -21,26 +19,25 @@ final class TestSaveFolder: SaveFolderAccessing {
 
   /// The saved files, by name.
   var files: [URL] {
-    let files = try? FileManager.default.contentsOfDirectory(
-      at: url, includingPropertiesForKeys: nil)
-    return (files ?? []).sorted { $0.lastPathComponent < $1.lastPathComponent }
+    get throws {
+      try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)
+        .sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
   }
 
-  /// The file saved last. The scenario has to know that there is one.
-  var newestFile: URL {
-    get throws {
-      let new = files.filter { !known.contains($0) }
-      guard let file = new.first, new.count == 1 else {
-        throw Failure("there are \(new.count) new files")
-      }
-      known.insert(file)
-      return file
+  /// The one file that was saved since the last call.
+  func takeNewFile() throws -> URL {
+    let new = try files.filter { !known.contains($0) }
+    guard let file = new.first, new.count == 1 else {
+      throw Failure("there are \(new.count) new files")
     }
+    known.insert(file)
+    return file
   }
 
   func chooseFolder(startingAt current: SaveFolder?) async throws(SaveFolderError) -> SaveFolder? {
     timesAsked += 1
-    return isCancelled ? nil : SaveFolder(path: url.path(percentEncoded: false), bookmark: Data())
+    return SaveFolder(path: url.path(percentEncoded: false), bookmark: Data())
   }
 
   func refresh(_ folder: SaveFolder) throws(SaveFolderError) -> SaveFolder {

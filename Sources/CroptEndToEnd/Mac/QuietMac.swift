@@ -19,8 +19,8 @@ enum QuietMac {
   static var pressedButtons = 0
   /// The tracking area that the event being delivered is about.
   static var areaOfEvent: NSTrackingArea?
-  /// The pointer's look, as the app set it last.
-  private(set) static var cursor = NSCursor.arrow
+  /// Whether macOS ever made the test the active app, or an icon was put in the real menu bar.
+  static var disturbance: String?
 
   /// The same on every Mac, so windows get the same size and place.
   private(set) static var screenFrame = CGRect(x: 0, y: 0, width: 1440, height: 900)
@@ -41,6 +41,23 @@ enum QuietMac {
     replaceFocus()
     replacePointer()
     replaceMonitors()
+    refuseMenuBarIcons()
+  }
+
+  /// `TestMenuBar` takes the place of the menu bar, so nothing should ask for a real icon.
+  private static func refuseMenuBarIcons() {
+    typealias Make = @convention(c) (NSStatusBar, Selector, CGFloat) -> NSStatusItem
+    let name = "statusItemWithLength:"
+    var original: Make?
+    let make: @MainActor @convention(block) (NSStatusBar, CGFloat) -> NSStatusItem? = {
+      bar, length in
+      disturbance = "Cropt put an icon in the menu bar of this Mac"
+      let item = original?(bar, NSSelectorFromString(name), length)
+      item?.isVisible = false
+      return item
+    }
+    original = MethodReplacement.replace(name, of: NSStatusBar.self, with: make)
+      .function(Make.self)
   }
 
   /// Takes the main screen as it is.
@@ -261,9 +278,7 @@ enum QuietMac {
     // pointer that enters an area it does not know.
     let area: @MainActor @convention(block) (NSEvent) -> NSTrackingArea? = { _ in areaOfEvent }
     MethodReplacement.replace("trackingArea", of: NSEvent.self, with: area)
-    let setCursor: @MainActor @convention(block) (NSCursor) -> Void = { new in
-      cursor = new
-    }
+    let setCursor: @MainActor @convention(block) (NSCursor) -> Void = { _ in }
     MethodReplacement.replace("set", of: NSCursor.self, with: setCursor)
     // macOS moves the window with the real pointer.
     let drag: @MainActor @convention(block) (NSWindow, NSEvent) -> Void = { window, _ in

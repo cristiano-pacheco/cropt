@@ -20,10 +20,11 @@ struct Runner {
 
   /// How often to run everything.
   var rounds = 1
-  var evidence = URL(filePath: ".build/e2e")
+  let evidence: URL
   let jobs: [Job]
 
-  init(_ scenarios: [Scenario], scales: [Int]) {
+  init(_ scenarios: [Scenario], scales: [Int], evidence: URL) {
+    self.evidence = evidence
     jobs = scenarios.flatMap { scenario in scales.map { Job(scenario: scenario, scale: $0) } }
   }
 
@@ -35,11 +36,13 @@ struct Runner {
     var slowest: Outcome?
     var known: Set<String> = []
     for round in 1...rounds {
-      let outcomes = await runOnce()
+      let outcomes = await runOnce(round)
       for outcome in outcomes {
         if outcome.result == .failed { failed.append(outcome) }
         if outcome.result == .passedWithKnownFailure {
-          known.formUnion(outcome.output.split(separator: "\n").map(String.init))
+          known.formUnion(
+            outcome.output.split(separator: "\n").filter { $0.contains("(ticket ") }.map(
+              String.init))
         }
         if outcome.seconds > slowest?.seconds ?? 0 { slowest = outcome }
       }
@@ -61,24 +64,24 @@ struct Runner {
     return failed.isEmpty && !jobs.isEmpty
   }
 
-  private func runOnce() async -> [Outcome] {
+  private func runOnce(_ round: Int) async -> [Outcome] {
     // Quiet scenarios do not notice each other. Those that take the focus run alone, at the end.
     let quiet = jobs.filter { $0.scenario.focus == .quiet }
     var outcomes = await withTaskGroup(of: Outcome.self) { group in
       var waiting = quiet[...]
       var outcomes: [Outcome] = []
       for _ in 0..<ProcessInfo.processInfo.activeProcessorCount {
-        if let job = waiting.popFirst() { group.addTask { await start(job) } }
+        if let job = waiting.popFirst() { group.addTask { await start(job, round: round) } }
       }
       while let outcome = await group.next() {
         report(outcome)
         outcomes.append(outcome)
-        if let job = waiting.popFirst() { group.addTask { await start(job) } }
+        if let job = waiting.popFirst() { group.addTask { await start(job, round: round) } }
       }
       return outcomes
     }
     for job in jobs where job.scenario.focus == .real {
-      let outcome = await start(job)
+      let outcome = await start(job, round: round)
       report(outcome)
       outcomes.append(outcome)
     }
@@ -96,19 +99,20 @@ struct Runner {
 
   // MARK: Processes
 
-  private func start(_ job: Job) async -> Outcome {
+  private func start(_ job: Job, round: Int) async -> Outcome {
     let start = ContinuousClock.now
     var result = ScenarioProcess.Result.failed
     var output = ""
+    let evidence = evidence(of: job, round: round)
     do {
       let folder = try makeTemporaryFolder()
       defer { try? FileManager.default.removeItem(at: folder) }
       let run = try await ScenarioCommand(
         job: job, temporaryFolder: folder,
-        evidence: evidence(of: job)
+        evidence: evidence
       ).run()
       output = run.output
-      if run.result != .failed { try FileManager.default.removeItem(at: evidence(of: job)) }
+      if run.result != .failed { try FileManager.default.removeItem(at: evidence) }
       result = run.result
     } catch {
       output = "could not start the scenario: \(error)"
@@ -119,8 +123,10 @@ struct Runner {
       seconds: TimeInterval(time.seconds) + TimeInterval(time.attoseconds) / 1e18)
   }
 
-  private func evidence(of job: Job) -> URL {
-    evidence.appending(component: "\(job.scenario.folderName)-\(job.scale)x")
+  private func evidence(of job: Job, round: Int) -> URL {
+    // Later rounds must not delete what an earlier one left.
+    let suffix = rounds == 1 ? "" : "-round-\(round)"
+    return evidence.appending(component: "\(job.scenario.folderName)-\(job.scale)x\(suffix)")
   }
 
   private func makeTemporaryFolder() throws -> URL {
