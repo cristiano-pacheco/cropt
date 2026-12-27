@@ -18,9 +18,7 @@ final class SettingsWindow: SettingsPresenting {
   func showSettings() {
     let window = window ?? makeWindow()
     self.window = window
-    // A menu bar app is never in front by itself.
-    application.activate()
-    window.makeKeyAndOrderFront(nil)
+    application.bringToFront(window)
   }
 
   private func makeWindow() -> NSWindow {

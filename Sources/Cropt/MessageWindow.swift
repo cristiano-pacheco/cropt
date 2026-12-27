@@ -32,7 +32,7 @@ final class MessageWindow: MessagePresenting {
     }
 
     // A menu bar app is never in front by itself, so the alert could open behind other windows.
-    application.activate()
+    application.takeFocus()
     let response = alert.runModal()
     return message.actionTitle != nil && response == .alertFirstButtonReturn
   }
