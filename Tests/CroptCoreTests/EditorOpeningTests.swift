@@ -436,6 +436,7 @@ struct EditorOpeningTests {
   @Test("macOS can also end Cropt, and is told to wait only when something could be lost")
   func quitFromOutside() async throws {
     await cropt.capture()
+    _ = try await cropt.copyNewestThumbnail()
     #expect(!cropt.controller.needsTimeToQuit)
     let editor = try await cropt.editNewestThumbnail()
     #expect(!cropt.controller.needsTimeToQuit)

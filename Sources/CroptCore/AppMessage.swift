@@ -75,6 +75,18 @@ public struct AppMessage: Equatable, Sendable {
     text: "The last copy or save did not work, so this capture is only in this window.",
     actionTitle: "Discard Capture", dismissTitle: "Keep Open", isDestructive: true)
 
+  /// Quitting would lose `count` Captures.
+  static func quittingLosesCaptures(_ count: Int) -> AppMessage {
+    let isOne = count == 1
+    return AppMessage(
+      title: isOne ? "Quit and lose 1 capture?" : "Quit and lose \(count) captures?",
+      text: """
+        You have not copied, saved, pinned or dragged \(isOne ? "it" : "them") into another app. \
+        Cropt keeps no history, so you cannot get \(isOne ? "it" : "them") back.
+        """,
+      actionTitle: "Quit and Discard", dismissTitle: "Cancel", isDestructive: true)
+  }
+
   static let dragFailed = AppMessage(
     title: "Cropt could not prepare the image for dragging",
     text: "Your disk may be full. Copy the image instead, or free some space and try again.",
@@ -103,6 +115,9 @@ public struct AppMessage: Equatable, Sendable {
     text: """
       Cropt keeps running, and your keyboard shortcuts keep working. To see these settings or to \
       quit, open Cropt again, for example from the Applications folder or with Spotlight.
+
+      The Self-Timer starts from the menu of the icon. To use it without the icon, add a shortcut \
+      for it in Settings > Shortcuts.
       """,
     actionTitle: "Hide Icon", dismissTitle: "Keep Icon")
 

@@ -10,6 +10,9 @@ struct CaptureInfo: Sendable {
   let pixelsPerPoint: CGFloat
   /// What the user called it, or `nil` for the usual name.
   var name: String?
+  /// Whether the user copied, saved, pinned or dropped it into another app, so quitting does not
+  /// lose it.
+  var isKeptElsewhere = false
 }
 
 /// The flat image that leaves the app by copy, save or drag.

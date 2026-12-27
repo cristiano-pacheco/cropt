@@ -10,6 +10,8 @@ struct ThumbnailHandlers {
   let prepareForDragging: (Thumbnail.ID) -> Void
   /// Gives the file to drag into another app, or `nil` when there is none.
   let fileForDragging: (Thumbnail.ID) -> URL?
+  /// Called when another app took that file.
+  let fileWasDropped: (Thumbnail.ID) -> Void
 }
 
 /// Draws one Thumbnail: a light card with the preview above a row of buttons.
@@ -33,7 +35,8 @@ final class ThumbnailView: NSView {
     let preview = DraggableImage(
       NSImage(cgImage: thumbnail.preview, size: thumbnail.sizeOnScreen),
       label: "Capture. Drag it into another app.",
-      fileForDragging: { handlers.fileForDragging(thumbnail.id) })
+      fileForDragging: { handlers.fileForDragging(thumbnail.id) },
+      fileWasDropped: { handlers.fileWasDropped(thumbnail.id) })
     preview.frame = CGRect(
       x: Self.padding, y: Self.buttonRowHeight,
       width: size.width - 2 * Self.padding,

@@ -11,8 +11,9 @@ They run in this order: Thumbnail, copy, pin, save, Editor. The quick ones come 
 - **Thumbnail and Editor together** work like a click on Edit. The Thumbnail stays hidden while the Editor is open, because it would give away the unedited image. It returns when the Editor closes, with the last exported image.
 - **An action that fails** does not stop the others. The user is told, and the Thumbnail appears even when it is off, so the Capture is not lost. This also happens when the user cancels the question about the folder.
 - **Closing the Thumbnail or quitting** while the actions run waits for them. When one failed, the Thumbnail and Cropt stay.
+- **Quitting** asks once about all Captures that were never copied, saved, dropped into another app, pinned or exported from the Editor. macOS makes logging out wait for the answer too.
 - **No action**: Cropt warns in Settings, and again instead of capturing.
-- **The Editor alone**: closing it without exporting discards the Capture, like closing a Thumbnail.
+- **The Editor alone**: closing it without exporting discards the Capture, like closing a Thumbnail. After a copy or save that failed, Cropt asks first.
 
 ## Export options
 

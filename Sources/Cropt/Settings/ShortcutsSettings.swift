@@ -12,10 +12,10 @@ struct ShortcutsSettings: View {
   var body: some View {
     Form {
       Section("Capture") {
-        ForEach(CaptureMode.allCases, id: \.self) { mode in
-          ShortcutRow(shortcuts: shortcuts, mode: mode)
-        }
-        .id(layoutChanges)
+        rows(CaptureStart.allCases.filter { !$0.usesSelfTimer })
+      }
+      Section("Self-Timer") {
+        rows(CaptureStart.allCases.filter(\.usesSelfTimer))
       }
       Section {
         HStack {
@@ -26,8 +26,8 @@ struct ShortcutsSettings: View {
         }
       }
     }
-    .onChange(of: shortcuts.recordingMode) { _, mode in
-      if mode == nil {
+    .onChange(of: shortcuts.recording) { _, recording in
+      if recording == nil {
         recorder.stop()
       } else {
         recorder.start { shortcuts.record($0) }
@@ -44,6 +44,13 @@ struct ShortcutsSettings: View {
     ) { _ in layoutChanges += 1 }
   }
 
+  private func rows(_ starts: [CaptureStart]) -> some View {
+    ForEach(starts, id: \.self) { start in
+      ShortcutRow(shortcuts: shortcuts, start: start)
+    }
+    .id(layoutChanges)
+  }
+
   private func stopRecording() {
     shortcuts.stopRecording()
     // Here too, because SwiftUI may not call `onChange` once this tab is off screen, and the
@@ -52,32 +59,32 @@ struct ShortcutsSettings: View {
   }
 }
 
-/// The shortcut of one Capture Mode.
+/// The shortcut that starts one kind of Capture.
 private struct ShortcutRow: View {
   let shortcuts: CaptureShortcuts
-  let mode: CaptureMode
+  let start: CaptureStart
 
   var body: some View {
-    let isRecording = shortcuts.recordingMode == mode
-    let name = shortcuts.name(for: mode)
+    let isRecording = shortcuts.recording == start
+    let name = shortcuts.name(for: start)
     VStack(alignment: .leading, spacing: 6) {
-      LabeledContent(mode.title) {
+      LabeledContent(start.title) {
         HStack {
           Button(isRecording ? "Cancel" : name ?? "Add Shortcut") {
-            if isRecording { shortcuts.stopRecording() } else { shortcuts.startRecording(mode) }
+            if isRecording { shortcuts.stopRecording() } else { shortcuts.startRecording(start) }
           }
           .accessibilityLabel(
-            isRecording ? "Cancel" : "Shortcut for \(mode.title): \(name ?? "none")")
+            isRecording ? "Cancel" : "Shortcut for \(start.title): \(name ?? "none")")
           if name != nil {
-            Button("Remove") { shortcuts.remove(mode) }
-              .accessibilityLabel("Remove the shortcut for \(mode.title)")
+            Button("Remove") { shortcuts.remove(start) }
+              .accessibilityLabel("Remove the shortcut for \(start.title)")
           }
         }
       }
       if isRecording {
         SettingsNote("Press the new keys now, or Escape to keep things as they are.")
       }
-      if let note = shortcuts.note(for: mode) {
+      if let note = shortcuts.note(for: start) {
         Label(note, systemImage: "exclamationmark.triangle")
           .foregroundStyle(Color(red: 0.6, green: 0.1, blue: 0.05))
       }
