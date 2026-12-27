@@ -126,7 +126,7 @@ extension EditorContent {
 
 /// Tells a drag from a click. Once the pointer has gone far enough, it may also come back.
 struct DragStart {
-  let tolerance: CGFloat
+  private let tolerance: CGFloat
   private var hasStarted = false
 
   init(tolerance: CGFloat) {

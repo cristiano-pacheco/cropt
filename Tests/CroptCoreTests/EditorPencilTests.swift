@@ -65,6 +65,16 @@ struct EditorPencilTests {
     #expect(!editor.canUndo)
   }
 
+  @Test("The edge of a long stroke is even all along")
+  func evenEdge() async throws {
+    let editor = try await open()
+    // Half a pixel off, so the pixels along the edge are only partly covered.
+    editor.drag(along: (0...800).map { CGPoint(x: 10 + CGFloat($0) / 10, y: 30.5) })
+    let rows = try await cropt.exportedRows(of: editor)
+    let edge = rows[28][15...85].map(\.green)
+    #expect(edge.allSatisfy { $0 == edge.first && $0 > 0 && $0 < 28 })
+  }
+
   @Test("A click draws nothing")
   func click() async throws {
     let editor = try await open()

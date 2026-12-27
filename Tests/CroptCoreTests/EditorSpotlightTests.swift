@@ -172,6 +172,24 @@ struct EditorSpotlightTests {
     #expect(row[24] == KnownImage.Pixel(red: 255, green: 255, blue: 255))
   }
 
+  @Test("Without the lowest Spotlight, the darkness lies where the next one is")
+  func deleteLowest() async throws {
+    let editor = try await open()
+    draw("s", first, in: editor)
+    editor.change {
+      $0.annotations.append(StampAnnotation(bounds: CGRect(x: 80, y: 40, width: 10, height: 10)))
+    }
+    draw("s", second, in: editor)
+    #expect(try await cropt.exportedRows(of: editor)[45][85].red == 255)
+
+    editor.drag(from: CGPoint(x: 15, y: 15), to: CGPoint(x: 15, y: 15))
+    editor.deleteSelection()
+
+    #expect(try await cropt.exportedRows(of: editor)[45][85].red == 102)
+    editor.undo()
+    #expect(try await cropt.exportedRows(of: editor)[45][85].red == 255)
+  }
+
   @Test(
     "What was hidden stays hidden in a Spotlight, whichever came first", arguments: ["rs", "sr"])
   func hidden(order: String) async throws {

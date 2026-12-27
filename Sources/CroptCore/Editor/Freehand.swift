@@ -18,16 +18,15 @@ extension Freehand {
     stroke.contains(point, tolerance: tolerance)
   }
 
-  /// Paints the visible part of the stroke in `color`, which must be opaque: the pieces of a stroke
-  /// overlap a little, and it may cross itself.
+  /// Paints the visible part of the stroke in `color`, which must be opaque: a long stroke is
+  /// more than one path, and they overlap a little.
   func paint(_ color: AnnotationColor, in context: CGContext) {
     context.setStrokeColor(color.cgColor)
     context.setLineWidth(style.thickness)
     context.setLineCap(.round)
     context.setLineJoin(.round)
-    // One path with all pieces would take much longer when the stroke crosses itself often.
-    for piece in stroke.pieces(near: context.boundingBoxOfClipPath) {
-      context.addPath(piece)
+    for path in stroke.paths(near: context.boundingBoxOfClipPath) {
+      context.addPath(path)
       context.strokePath()
     }
   }
@@ -94,11 +93,16 @@ struct FreehandDrag<Kind: Freehand>: EditorDrag {
 ///
 /// A long stroke has thousands of points. It is handled in short pieces, so drawing or clicking on a
 /// part of it costs only that part.
+///
+/// Many pieces together make one path. A path for each would paint the soft edge twice where two
+/// meet, which shows as dots. One path for all would take much longer when a long stroke crosses
+/// itself often.
 private struct FreehandStroke {
   let points: [CGPoint]
   let width: CGFloat
 
   private static let pointsPerPiece = 64
+  private static let pointsPerPath = 16 * pointsPerPiece
 
   var bounds: CGRect {
     // The curves never leave the box around their points.
@@ -107,30 +111,36 @@ private struct FreehandStroke {
 
   func contains(_ point: CGPoint, tolerance: CGFloat) -> Bool {
     let distance = width / 2 + tolerance
-    return pieces(near: CGRect(origin: point, size: .zero).insetBy(dx: -tolerance, dy: -tolerance))
+    return paths(near: CGRect(origin: point, size: .zero).insetBy(dx: -tolerance, dy: -tolerance))
       .contains { $0.isNear(point, distance: distance) }
   }
 
-  /// The pieces that may touch `area`.
-  func pieces(near area: CGRect) -> [CGPath] {
-    stride(from: 0, to: points.count, by: Self.pointsPerPiece).compactMap { start in
-      let turns = start..<min(start + Self.pointsPerPiece, points.count)
-      // A piece reaches halfway to the points beside it.
-      let reached = max(0, turns.lowerBound - 1)..<min(points.count, turns.upperBound + 1)
-      let box = CGRect(around: points[reached]).insetBy(dx: -width / 2, dy: -width / 2)
-      return box.intersects(area) ? piece(turningAt: turns) : nil
+  /// The parts of the line that may touch `area`.
+  func paths(near area: CGRect) -> [CGPath] {
+    stride(from: 0, to: points.count, by: Self.pointsPerPath).compactMap { start in
+      let path = CGMutablePath()
+      let end = min(start + Self.pointsPerPath, points.count)
+      for first in stride(from: start, to: end, by: Self.pointsPerPiece) {
+        let turns = first..<min(first + Self.pointsPerPiece, end)
+        if bounds(of: turns).intersects(area) { add(turns, to: path) }
+      }
+      return path.isEmpty ? nil : path
     }
+  }
+
+  private func bounds(of turns: Range<Int>) -> CGRect {
+    // A piece reaches halfway to the points beside it.
+    let reached = max(0, turns.lowerBound - 1)..<min(points.count, turns.upperBound + 1)
+    return CGRect(around: points[reached]).insetBy(dx: -width / 2, dy: -width / 2)
   }
 
   /// Goes from halfway before the first turn to halfway after the last one. Each point bends the
   /// line towards itself, which leaves no corners.
-  private func piece(turningAt turns: Range<Int>) -> CGPath {
-    let path = CGMutablePath()
+  private func add(_ turns: Range<Int>, to path: CGMutablePath) {
     path.move(to: middle(before: turns.lowerBound))
     for index in turns {
       path.addQuadCurve(to: middle(before: index + 1), control: points[index])
     }
-    return path
   }
 
   /// Halfway between a point and the one before it. The ends of the stroke are its first and its
