@@ -59,7 +59,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       prepareForDragging: { [weak self] id in
         Task { await self?.controller.prepareForDragging(id) }
       },
-      fileForDragging: { [weak self] in self?.controller.fileForDragging($0) })
+      fileForDragging: { [weak self] in self?.controller.fileForDragging($0) },
+      fileWasDropped: { [weak self] in self?.controller.fileWasDropped($0) })
     editorWindows.handlers = EditorHandlers(
       perform: { [weak self] action, editor in
         Task { await self?.controller.perform(action, in: editor) }

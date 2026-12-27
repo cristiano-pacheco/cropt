@@ -22,7 +22,7 @@ It is native, open source and works offline. It takes still images only and does
 | Scrolling content: choose an area and scroll down slowly while Cropt joins the image | ⌥⇧6 |
 
 - You can change or remove each shortcut. The menu bar icon starts the same captures.
-- A self-timer of 1 to 60 seconds works for areas and windows. Start it from the menu.
+- A self-timer of 1 to 60 seconds works for areas and windows. Start it from the menu, or give it shortcuts in Settings.
 - A crosshair, a magnifier and a frozen screen can help you select an area. All three are off until you turn them on in Settings.
 - A window capture can include the window's shadow or leave it out.
 
@@ -35,7 +35,7 @@ Scrolling captures only join content from top to bottom, and you do the scrollin
 - Saving takes one click and never replaces an existing file. The first time, Cropt asks you to confirm the folder, starting at the Desktop.
 - A pin keeps an image above other windows. You can move it, resize it and change its opacity.
 
-Cropt keeps no history. If you close a thumbnail or quit Cropt before you copy, save or drag the image out, the capture is gone. Quitting closes pins too, and a file you copied can no longer be pasted.
+Cropt keeps no history. If you close a thumbnail before you copy, save or drag the image out, the capture is gone. Before it quits, Cropt asks about captures you have not copied, saved, pinned or dragged out. Quitting closes pins too, and a file you copied can no longer be pasted.
 
 ### Edit
 

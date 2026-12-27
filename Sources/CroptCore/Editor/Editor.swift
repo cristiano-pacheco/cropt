@@ -313,6 +313,9 @@ public final class Editor: Identifiable {
     thumbnail == nil && lastExportFailed && !hasExportedContent
   }
 
+  /// Whether quitting would not lose the Capture: some version of it left Cropt or is pinned.
+  var isKeptElsewhere: Bool { info.isKeptElsewhere || !exported.isEmpty }
+
   private var hasExportedContent: Bool {
     exported.contains { $0.looksSame(as: content) }
   }

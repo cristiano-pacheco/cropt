@@ -36,6 +36,7 @@ struct MenuBarIconTests {
     #expect(!cropt.controller.showsMenuBarIcon)
     let message = try #require(cropt.user.messages.first)
     #expect(message.text.contains("open Cropt again"))
+    #expect(message.text.contains("Self-Timer"), "Its commands are only in the menu at first")
     #expect(await !open().menuBar.showsIcon)
   }
 

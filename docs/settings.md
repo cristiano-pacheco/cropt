@@ -23,6 +23,8 @@ The first time the user hides the icon, a message explains how to open the setti
 
 Without the icon, opening Cropt shows the settings, whether it was already running or not. A start at login is the exception, because nobody asked for a window then. The General tab has a button to quit, since the menu is gone.
 
+The Self-Timer is only in that menu at first, so the message says how to add shortcuts for it. They are optional: few people need them, and every global shortcut takes keys from other apps.
+
 ## Sound
 
 There is one sound, `Pop`, which comes with macOS. Cropt plays it once the image is ready and before any question about its name. Cancelled and failed captures are silent. Never add sounds from another app.

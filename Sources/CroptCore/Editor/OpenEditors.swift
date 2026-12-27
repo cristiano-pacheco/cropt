@@ -196,6 +196,16 @@ final class OpenEditors {
     !running.isEmpty || editors.contains(where: \.hasUnexportedChanges)
   }
 
+  /// How many Captures are only in an Editor, without counting those `mayQuit` asks about.
+  var unkeptCaptures: Int {
+    editors.count { !$0.isKeptElsewhere && !$0.hasUnexportedChanges }
+  }
+
+  /// Whether the Capture of this Thumbnail is in an Editor.
+  func isEditing(_ thumbnail: Thumbnail.ID) -> Bool {
+    editors.contains { $0.thumbnail == thumbnail }
+  }
+
   func isOpen(_ editor: Editor) -> Bool { isOpen(editor.id) }
 
   func isOpen(_ id: Editor.ID) -> Bool {

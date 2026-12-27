@@ -181,15 +181,10 @@ public final class AppController {
 
   /// The menu bar menu, from top to bottom.
   public var menuItems: [AppMenuItem] {
-    CaptureMode.allCases.map { mode in
+    CaptureStart.allCases.map { start in
       AppMenuItem(
-        title: mode.title, shortcut: shortcuts.menuShortcut(for: mode), command: mode.command)
+        title: start.title, shortcut: shortcuts.menuShortcut(for: start), command: start.command)
     } + [
-      AppMenuItem(
-        title: "Capture Area with Self-Timer", shortcut: nil, command: .captureAreaWithSelfTimer),
-      AppMenuItem(
-        title: "Capture Window with Self-Timer", shortcut: nil,
-        command: .captureWindowWithSelfTimer),
       AppMenuItem(
         title: "Settings…", shortcut: Shortcut(key: ",", modifiers: [.command]),
         command: .openSettings),
@@ -379,7 +374,9 @@ public final class AppController {
     guard let thumbnail = thumbnailOnScreen(id) else { return }
     switch action {
     case .copy:
-      _ = await copier.copy(from: .thumbnail(id)) { thumbnail.export }
+      _ = await copier.copy(from: .thumbnail(id), whenCopied: { self.markAsKept(id) }) {
+        thumbnail.export
+      }
       await deleteUnusedFiles()
     case .save:
       _ = await save(thumbnail)
@@ -390,8 +387,11 @@ public final class AppController {
     case .pin:
       // The stack is on the display where the user clicked.
       guard let quickAccessDisplay else { return }
-      _ = await pinBoard.pin(
+      if await pinBoard.pin(
         thumbnail.export, sizeOnScreen: thumbnail.sizeOnScreen, on: quickAccessDisplay)
+      {
+        markAsKept(id)
+      }
     case .close:
       // Closing now would lose the Capture if something fails. It closes after success.
       if runningSaves[id] != nil || runningActions[id] != nil {
@@ -409,6 +409,8 @@ public final class AppController {
     guard runningSaves[id] == nil else { return false }
     let save = Task {
       let isSaved = await saver.save(thumbnail.export)
+      // Before the save counts as ended, because quitting may be waiting for it.
+      if isSaved { markAsKept(id) }
       runningSaves[id] = nil
       return isSaved
     }
@@ -428,6 +430,12 @@ public final class AppController {
     return true
   }
 
+  /// Remembers that quitting does not lose this Capture any more.
+  private func markAsKept(_ id: Thumbnail.ID) {
+    guard let index = thumbnails.firstIndex(where: { $0.id == id }) else { return }
+    thumbnails[index].export.info.isKeptElsewhere = true
+  }
+
   private func close(_ id: Thumbnail.ID) async {
     thumbnails.removeAll { $0.id == id }
     showThumbnails()
@@ -441,11 +449,19 @@ public final class AppController {
   /// Whether Cropt has to wait for `mayQuit` before it ends. When not, it can end at once.
   public var needsTimeToQuit: Bool {
     !isQuitting
-      && (!runningActions.isEmpty || !runningSaves.isEmpty || editors.needsTimeToQuit)
+      && (!runningActions.isEmpty || !runningSaves.isEmpty || editors.needsTimeToQuit
+        || unkeptCaptures > 0)
   }
 
-  /// Waits for the running saves and After-Capture Actions, so no file is cut short, and asks about
-  /// changes in the Editors that never left Cropt. Returns whether Cropt may end now.
+  /// How many Captures quitting would lose, besides those in an Editor with changes.
+  private var unkeptCaptures: Int {
+    editors.unkeptCaptures
+      + thumbnails.count { !$0.export.info.isKeptElsewhere && !editors.isEditing($0.id) }
+  }
+
+  /// Waits for the running copies, saves and After-Capture Actions, so nothing is cut short. Then it
+  /// asks about changes in the Editors that never left Cropt, and once about all Captures that are
+  /// nowhere else. Returns whether Cropt may end now.
   ///
   /// When one fails, the user was told and Cropt stays open, because its image is nowhere else.
   public func mayQuit() async -> Bool {
@@ -453,7 +469,10 @@ public final class AppController {
     while let running = runningActions.values.first ?? runningSaves.values.first {
       guard await running.value else { return false }
     }
+    await copier.finish()
     guard await editors.mayQuit() else { return false }
+    let lost = unkeptCaptures
+    if lost > 0, await !messages.present(.quittingLosesCaptures(lost)) { return false }
     isQuitting = true
     return true
   }
@@ -467,9 +486,11 @@ public final class AppController {
     else { return }
     defer { preparingForDragging.remove(id) }
     // The Thumbnail may be gone by then, or hold another image after its Editor closed.
-    guard let ready = await export.prepared(for: options),
+    guard var ready = await export.prepared(for: options),
       let index = thumbnails.firstIndex(where: { $0.id == id && $0.export.id == export.id })
     else { return }
+    // The user may have copied it in the meantime.
+    ready.info = thumbnails[index].export.info
     thumbnails[index].export = ready
   }
 
@@ -480,6 +501,11 @@ public final class AppController {
   public func fileForDragging(_ id: Thumbnail.ID) -> URL? {
     guard let thumbnail = thumbnailOnScreen(id) else { return nil }
     return fileForDragging(thumbnail.export, from: .thumbnail(id))
+  }
+
+  /// Remembers that another app took the file from `fileForDragging`.
+  public func fileWasDropped(_ id: Thumbnail.ID) {
+    markAsKept(id)
   }
 
   /// `export` is `nil` when it could not be made.
@@ -571,18 +597,24 @@ public final class AppController {
 
     var allWorked = true
     if actions.contains(.copy) {
-      allWorked = await copier.copy(from: .thumbnail(id)) { thumbnail.export }
+      let export = thumbnail.export
+      let isCopied = await copier.copy(from: .thumbnail(id)) { export }
+      allWorked = isCopied
+      thumbnail.export.info.isKeptElsewhere = isCopied
     }
     if actions.contains(.pin) {
       let isPinned = await pinBoard.pin(
         thumbnail.export, sizeOnScreen: thumbnail.sizeOnScreen, on: new.display)
       allWorked = allWorked && isPinned
+      if isPinned { thumbnail.export.info.isKeptElsewhere = true }
     }
     // After the quick ones, because a disk can be slow and the first save asks for a folder.
     if actions.contains(.save) {
       thumbnail.isSaved = await saveOnce(thumbnail)
       allWorked = allWorked && thumbnail.isSaved
+      if thumbnail.isSaved { thumbnail.export.info.isKeptElsewhere = true }
     }
+    if thumbnail.export.info.isKeptElsewhere { markAsKept(id) }
     if !allWorked, !actions.contains(.showThumbnail) { add(thumbnail, on: new.display) }
     // Last, so its window ends in front.
     if actions.contains(.openEditor) { await openEditor(for: thumbnail, on: new.display) }
@@ -689,6 +721,7 @@ public final class AppController {
       thumbnails[index].export = last.export
       thumbnails[index].isSaved = editor.isLastExportSaved
     }
+    if editor.isKeptElsewhere { markAsKept(id) }
     beingEdited.remove(id)
     showThumbnails()
   }

@@ -25,19 +25,28 @@ final class ExportCopier {
   /// Copies what `makeExport` gives, which comes from `owner`, and tells the user when it cannot or
   /// when there is nothing. Returns whether it worked.
   ///
-  /// Copies one after another, so the clipboard ends with what the user copied last.
+  /// `whenCopied` runs before `finish` returns. Copies one after another, so the clipboard ends
+  /// with what the user copied last.
   func copy(
-    from owner: OutgoingFiles.Owner, _ makeExport: @escaping @MainActor () async -> Export?
+    from owner: OutgoingFiles.Owner, whenCopied: @escaping @MainActor () -> Void = {},
+    _ makeExport: @escaping @MainActor () async -> Export?
   ) async -> Bool {
     let earlier = last
     let copy = Task {
       _ = await earlier?.value
-      return await write(makeExport(), from: owner)
+      let isCopied = await write(makeExport(), from: owner)
+      if isCopied { whenCopied() }
+      return isCopied
     }
     last = copy
     if await copy.value { return true }
     _ = await messages.present(.copyFailed)
     return false
+  }
+
+  /// Waits for the copies that have started. The user is told about those that fail.
+  func finish() async {
+    _ = await last?.value
   }
 
   private func write(_ export: Export?, from owner: OutgoingFiles.Owner) async -> Bool {
