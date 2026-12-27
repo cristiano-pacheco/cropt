@@ -106,7 +106,7 @@ struct ScrollingSession {
 
     guard let progress, let image = await joiner.image else { throw ScreenCaptureError.failed }
     controls.show(progress.finishing())
-    return Capture(image: image)
+    return Capture(image: image, pixelsPerPoint: area.display.scale)
   }
 
   /// Returns the last progress, or `nil` when no frame came.
