@@ -14,6 +14,8 @@ struct EditorToolbar: View {
   let editor: Editor
   let view: EditorViewState
   let handlers: EditorHandlers
+  let undo: () -> Void
+  let redo: () -> Void
   let zoom: (ZoomChange) -> Void
 
   var body: some View {
@@ -22,10 +24,10 @@ struct EditorToolbar: View {
         tools
         Spacer(minLength: 0)
         HStack(spacing: 4) {
-          IconButton("Undo (⌘Z)", symbol: "arrow.uturn.backward") { editor.undo() }
+          IconButton("Undo (⌘Z)", symbol: "arrow.uturn.backward") { undo() }
             .disabled(!editor.canUndo)
-          IconButton("Redo (⇧⌘Z)", symbol: "arrow.uturn.forward") { editor.redo() }
-            .disabled(!editor.canRedo)
+          IconButton("Redo (⇧⌘Z)", symbol: "arrow.uturn.forward") { redo() }
+            .disabled(!editor.canRedo && !view.canRedoTyping)
         }
         exportControls
       }
