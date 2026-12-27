@@ -12,7 +12,7 @@ public struct Pin: Identifiable, Sendable {
 
   /// Tells this Pin from the others.
   public let id: ID
-  /// The whole image, made smaller only when it has more pixels than a display can show.
+  /// The whole image, with all its pixels.
   public let image: CGImage
   /// How large the image was on screen, in points.
   public let sizeOnScreen: CGSize
