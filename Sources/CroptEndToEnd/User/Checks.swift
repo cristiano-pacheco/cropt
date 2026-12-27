@@ -20,9 +20,10 @@ func check(
 
 /// Stops the scenario unless `value` is `wanted`.
 func check<Value: Equatable>(
-  _ value: Value, is wanted: Value, _ what: String, file: String = #fileID, line: Int = #line
+  _ value: Value?, is wanted: Value, _ what: String, file: String = #fileID, line: Int = #line
 ) throws {
   if value != wanted {
+    let value = value.map { "\($0)" } ?? "missing"
     throw Failure("\(what) should be \(wanted) but is \(value)", file: file, line: line)
   }
 }

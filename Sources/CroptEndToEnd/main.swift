@@ -18,7 +18,8 @@ case .list:
   for scenario in options.chosen { print(scenario.name) }
 case .runOne(let scenario):
   ScenarioProcess.run(
-    scenario, scale: CGFloat(options.scales.first ?? 2), evidence: options.evidence)
+    scenario, scale: CGFloat(options.scales.first ?? 2), folder: options.folder,
+    evidence: options.evidence)
 case .beAnotherApp:
   AnotherApp.run()
 case .runAll:

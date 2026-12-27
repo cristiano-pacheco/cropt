@@ -14,8 +14,7 @@ extension Scenario {
       let picture = try await user.captureArea()
       try check(other.isInFront, "the other app stays in front during a Capture")
 
-      try await user.click("Edit", in: user.thumbnail())
-      let editor = try await user.editor()
+      let editor = try await user.edit()
       try await user.wait(for: "Cropt in front") { NSRunningApplication.current.isActive }
 
       try other.comeToFront()

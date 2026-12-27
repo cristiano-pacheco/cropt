@@ -15,6 +15,10 @@ enum QuietMac {
   private(set) static weak var mainWindow: NSWindow?
   /// Where the pointer is, measured from the bottom left corner of the screen.
   static var pointer = CGPoint(x: 1, y: 1)
+  /// The buttons of the pointer that are down, one bit for each.
+  static var pressedButtons = 0
+  /// The tracking area that the event being delivered is about.
+  static var areaOfEvent: NSTrackingArea?
   /// The pointer's look, as the app set it last.
   private(set) static var cursor = NSCursor.arrow
 
@@ -107,6 +111,10 @@ enum QuietMac {
   }
 
   private static func replaceFocus() {
+    // A panel that does not activate the app asks macOS for the keyboard on its own, so the person
+    // at this Mac would type into the test.
+    let steal: @MainActor @convention(block) (NSApplication, UInt) -> Bool = { _, _ in true }
+    MethodReplacement.replace("_stealKeyFocusWithOptions:", of: NSApplication.self, with: steal)
     let makeKeyWindow: @MainActor @convention(block) (NSWindow) -> Void = { window in
       makeKey(window)
     }
@@ -149,6 +157,10 @@ enum QuietMac {
       if window.canBecomeKey { makeKey(window) }
     }
     MethodReplacement.replace("makeKeyAndOrderFront:", of: NSWindow.self, with: keyAndFront)
+
+    // A popover would grow and fade on the real screen.
+    let animates: @convention(block) (NSPopover) -> Bool = { _ in false }
+    MethodReplacement.replace("animates", of: NSPopover.self, with: animates)
 
     // Everything else ends here, such as closing a window, a child window or a popover.
     typealias Order = @convention(c) (NSWindow, Selector, Int, Int) -> Void
@@ -196,6 +208,8 @@ enum QuietMac {
   private static func hide(_ window: NSWindow) {
     window.alphaValue = window.alphaValue
     window.ignoresMouseEvents = true
+    // Otherwise macOS fades a closing window out from full opacity, on the real screen.
+    window.animationBehavior = .none
   }
 
   /// Shows `window` in front of the others of its level. For macOS it goes behind every window.
@@ -229,6 +243,24 @@ enum QuietMac {
       pointer
     }
     MethodReplacement.replaceStatic("mouseLocation", of: NSEvent.self, with: location)
+    let buttons: @MainActor @convention(block) (AnyClass) -> Int = { _ in pressedButtons }
+    MethodReplacement.replaceStatic("pressedMouseButtons", of: NSEvent.self, with: buttons)
+    // Sliders skip the places that the pointer passes faster than the screen can show, and a test
+    // moves the pointer at once.
+    if let tracker = NSClassFromString("NSEventTracker") {
+      let skipsEvents: @convention(block) (NSObject) -> Bool = { _ in false }
+      MethodReplacement.replace("wantsEventCoalescing", of: tracker, with: skipsEvents)
+    }
+    // SwiftUI asks this one to know what the pointer is over.
+    let locationInWindow: @MainActor @convention(block) (NSWindow) -> CGPoint = { window in
+      window.convertPoint(fromScreen: pointer)
+    }
+    MethodReplacement.replace(
+      "mouseLocationOutsideOfEventStream", of: NSWindow.self, with: locationInWindow)
+    // AppKit knows the area of an event only when it made the event itself, and SwiftUI ignores a
+    // pointer that enters an area it does not know.
+    let area: @MainActor @convention(block) (NSEvent) -> NSTrackingArea? = { _ in areaOfEvent }
+    MethodReplacement.replace("trackingArea", of: NSEvent.self, with: area)
     let setCursor: @MainActor @convention(block) (NSCursor) -> Void = { new in
       cursor = new
     }

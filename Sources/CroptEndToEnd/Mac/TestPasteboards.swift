@@ -72,8 +72,16 @@ final class TestDrops {
   private(set) var files: [URL] = []
   /// How many drags started.
   private(set) var count = 0
+  /// How long the main thread computed to start the last drag, in seconds. See
+  /// `User.checkThatDragStartsAtOnce`.
+  private(set) var secondsToStart: TimeInterval = 0
 
-  init() {
+  /// Never released, because AppKit complains about sessions it did not start.
+  private var sessions: [NSDraggingSession] = []
+  private weak var application: TestApplication?
+
+  init(application: TestApplication) {
+    self.application = application
     let begin:
       @MainActor @convention(block) (NSView, NSArray, NSEvent, any NSDraggingSource) ->
         NSDraggingSession = {
@@ -88,7 +96,9 @@ final class TestDrops {
     _ items: [NSDraggingItem], from source: any NSDraggingSource
   ) -> NSDraggingSession {
     count += 1
+    secondsToStart = Computing.mainThreadTime - (application?.startOfEvent ?? 0)
     let session = NSDraggingSession()
+    sessions.append(session)
     let allowed = source.draggingSession(session, sourceOperationMaskFor: .outsideApplication)
     let isTaken = areAccepted && allowed.contains(.copy)
     if isTaken {
@@ -124,11 +134,33 @@ final class TestMenus {
     }
     MethodReplacement.replaceStatic(
       "popUpContextMenu:withEvent:forView:", of: NSMenu.self, with: context)
+    // The menus of AppKit and SwiftUI controls.
+    let track:
+      @MainActor @convention(block) (NSPopUpButtonCell, NSEvent, CGRect, NSView, Bool) -> Bool = {
+        [weak self] cell, _, _, _, _ in
+        self?.open(cell)
+        return true
+      }
+    MethodReplacement.replace(
+      "trackMouse:inRect:ofView:untilMouseUp:", of: NSPopUpButtonCell.self, with: track)
+  }
+
+  private func open(_ cell: NSPopUpButtonCell) {
+    NotificationCenter.default.post(name: NSPopUpButtonCell.willPopUpNotification, object: cell)
+    guard let menu = cell.menu else { return }
+    // SwiftUI makes the items here, and AppKit has no public name for it.
+    let willShow = NSSelectorFromString("popUpButtonCell:willShowMenu:")
+    if let delegate = menu.delegate, delegate.responds(to: willShow) {
+      _ = unsafe delegate.perform(willShow, with: cell, with: menu)
+    }
+    choose(from: menu)
   }
 
   private func choose(from menu: NSMenu) {
     menu.delegate?.menuNeedsUpdate?(menu)
     menu.update()
+    menu.delegate?.menuWillOpen?(menu)
+    defer { menu.delegate?.menuDidClose?(menu) }
     let titles = menu.items.map(\.title).filter { !$0.isEmpty }
     guard let choice else {
       problem = "a menu opened that the scenario did not expect: \(titles)"

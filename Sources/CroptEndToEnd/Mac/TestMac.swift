@@ -21,7 +21,7 @@ final class TestMac {
   let menuBar = TestMenuBar()
   let sounds = TestSounds()
   let loginItem = TestLoginItem()
-  let drops = TestDrops()
+  let drops: TestDrops
   let menus = TestMenus()
 
   /// Keeps every file inside `folder`, which has to exist.
@@ -29,6 +29,7 @@ final class TestMac {
     screen = try TestScreen(size: QuietMac.screenFrame.size, scale: scale)
     self.folder = try TestSaveFolder(folder.appending(component: "Saved"))
     temporaryFolder = folder.appending(component: "Temporary")
+    drops = TestDrops(application: application)
     questions = TestQuestions(application: application)
   }
 

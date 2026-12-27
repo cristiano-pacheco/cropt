@@ -4,7 +4,7 @@ import ImageIO
 import UniformTypeIdentifiers
 
 /// An image as plain pixels, to compare one by one. All of it is in sRGB.
-struct Picture: Equatable {
+struct Picture {
   struct Pixel: Equatable {
     var red, green, blue: UInt8
     var alpha: UInt8 = 255
@@ -99,6 +99,17 @@ struct Picture: Equatable {
   subscript(x: Int, y: Int) -> Pixel {
     let start = (y * width + x) * 4
     return Pixel(bytes[start], bytes[start + 1], bytes[start + 2], alpha: bytes[start + 3])
+  }
+
+  /// This picture with black at `rect`, to compare only the rest.
+  func covering(_ rect: CGRect) -> Picture {
+    var copy = self
+    for y in Int(rect.minY)..<Int(rect.maxY) {
+      let start = (y * width + Int(rect.minX)) * 4
+      let black = (0..<Int(rect.width)).flatMap { _ in [0, 0, 0, 255] as [UInt8] }
+      copy.bytes.replaceSubrange(start..<(start + black.count), with: black)
+    }
+    return copy
   }
 
   /// The part at `rect`, in whole pixels from the top left corner.

@@ -35,15 +35,18 @@ struct Hover {
         context: nil, eventNumber: 0, trackingNumber: 0, userData: nil)
     }
 
+    defer { QuietMac.areaOfEvent = nil }
     for place in inside where !now.contains(where: { $0.area === place.area }) {
       if place.area.options.contains(.mouseEnteredAndExited), let event = event(.mouseExited, place)
       {
+        QuietMac.areaOfEvent = place.area
         place.responder?.mouseExited(with: event)
       }
     }
     for place in now {
       let isNew = !inside.contains { $0.area === place.area }
       let options = place.area.options
+      QuietMac.areaOfEvent = place.area
       if isNew, options.contains(.mouseEnteredAndExited), let event = event(.mouseEntered, place) {
         place.responder?.mouseEntered(with: event)
       }

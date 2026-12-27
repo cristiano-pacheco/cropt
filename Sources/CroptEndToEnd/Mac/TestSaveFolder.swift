@@ -11,6 +11,8 @@ final class TestSaveFolder: SaveFolderAccessing {
   var isCancelled = false
   /// What the disk says to the next writes, or `nil` when they work.
   var failure: SaveFolderError?
+  /// The files that `newestFile` gave already.
+  private var known: Set<URL> = []
 
   init(_ url: URL) throws {
     self.url = url
@@ -22,6 +24,18 @@ final class TestSaveFolder: SaveFolderAccessing {
     let files = try? FileManager.default.contentsOfDirectory(
       at: url, includingPropertiesForKeys: nil)
     return (files ?? []).sorted { $0.lastPathComponent < $1.lastPathComponent }
+  }
+
+  /// The file saved last. The scenario has to know that there is one.
+  var newestFile: URL {
+    get throws {
+      let new = files.filter { !known.contains($0) }
+      guard let file = new.first, new.count == 1 else {
+        throw Failure("there are \(new.count) new files")
+      }
+      known.insert(file)
+      return file
+    }
   }
 
   func chooseFolder(startingAt current: SaveFolder?) async throws(SaveFolderError) -> SaveFolder? {
