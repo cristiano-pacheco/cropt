@@ -1,5 +1,5 @@
 #!/bin/bash
-# Fails unless a signed app has the protections Cropt promises:
+# Fails unless a signed app has the protections and requirements Cropt promises:
 #   scripts/verify-bundle.sh dist/Cropt.app
 set -euo pipefail
 

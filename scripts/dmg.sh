@@ -41,8 +41,9 @@ scripts/verify-bundle.sh "$staging/mount/Cropt.app"
   exit 1
 }
 # This line must stay the same between releases, or macOS forgets the Screen Recording permission.
-codesign --display --requirements - "$staging/mount/Cropt.app" 2>/dev/null
-hdiutil detach "$staging/mount" >/dev/null
+codesign --display --requirements - "$staging/mount/Cropt.app"
+# Spotlight can hold a new volume for a moment, so a busy one is detached by force.
+hdiutil detach "$staging/mount" >/dev/null || hdiutil detach "$staging/mount" -force >/dev/null
 mounted=""
 
 dmg="Cropt-$label.dmg"
