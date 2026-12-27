@@ -7,15 +7,17 @@ struct ExportCopier {
   private let files: OutgoingFiles
   private let settings: AppSettings
   private let messages: any MessagePresenting
+  private let kept: KeptImages
 
   init(
     clipboard: any ClipboardWriting, files: OutgoingFiles, settings: AppSettings,
-    messages: any MessagePresenting
+    messages: any MessagePresenting, kept: KeptImages
   ) {
     self.clipboard = clipboard
     self.files = files
     self.settings = settings
     self.messages = messages
+    self.kept = kept
   }
 
   /// Copies `export`, which comes from `source`, and tells the user when it cannot or when there is
@@ -34,12 +36,15 @@ struct ExportCopier {
       png = await export.dataInBackground(with: settings.exportOptions(as: .png))
       if png == nil { return false }
     }
-    guard mode != .image else { return clipboard.write(ClipboardContent(png: png, file: nil)) }
-
-    // Nothing waits after this. A file that is not on the clipboard yet would look unused.
-    guard let file = try? await files.fileInBackground(with: export, from: source) else {
-      return false
+    var file: URL?
+    if mode != .image {
+      // Nothing waits after this. A file that is not on the clipboard yet would look unused.
+      file = try? await files.fileInBackground(with: export, from: source)
+      if file == nil { return false }
     }
-    return clipboard.write(ClipboardContent(png: png, file: file))
+    guard clipboard.write(ClipboardContent(png: png, file: file)) else { return false }
+    // The clipboard has the image itself then, and keeps it after Cropt quits.
+    if png != nil { kept.insert(export.id) }
+    return true
   }
 }

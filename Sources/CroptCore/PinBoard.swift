@@ -8,8 +8,10 @@ final class PinBoard {
   /// The Pins on screen, oldest first.
   private var pins: [Pin] = []
   private var nextNumber = 1
+  private let kept: KeptImages
 
-  init(presenter: any PinPresenting, messages: any MessagePresenting) {
+  init(presenter: any PinPresenting, messages: any MessagePresenting, kept: KeptImages) {
+    self.kept = kept
     self.presenter = presenter
     self.messages = messages
   }
@@ -23,9 +25,17 @@ final class PinBoard {
     }
     let id = Pin.ID(number: nextNumber)
     nextNumber += 1
-    pins.append(Pin(id: id, image: image, sizeOnScreen: sizeOnScreen, display: display))
+    pins.append(
+      Pin(
+        id: id, shown: (export.id, export.info.id), image: image, sizeOnScreen: sizeOnScreen,
+        display: display))
     presenter.show(pins)
     return true
+  }
+
+  /// The Captures in a Pin that quitting would lose.
+  var unkeptCaptures: Set<CaptureInfo.ID> {
+    Set(pins.map(\.shown).filter { !kept.contains($0.image) }.map(\.capture))
   }
 
   func perform(_ action: PinAction, on id: Pin.ID) {

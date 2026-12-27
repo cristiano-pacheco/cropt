@@ -70,7 +70,7 @@ final class DraggableImage: NSImageView, NSDraggingSource {
   func draggingSession(
     _ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext
   ) -> NSDragOperation {
-    // Only a copy: the file is Cropt's, and Cropt deletes it when the window it came from closes.
+    // Only a copy: the file is Cropt's, and Cropt deletes it soon after the drop.
     context == .outsideApplication ? .copy : []
   }
 }

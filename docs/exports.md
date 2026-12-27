@@ -11,7 +11,10 @@ They run in this order: Thumbnail, copy, pin, save, Editor. The quick ones come 
 - **Thumbnail and Editor together** work like a click on Edit. The Thumbnail stays hidden while the Editor is open, because it would give away the unedited image. It returns when the Editor closes, with the last exported image.
 - **An action that fails** does not stop the others. The user is told, and the Thumbnail appears even when it is off, so the Capture is not lost. This also happens when the user cancels the question about the folder.
 - **Closing the Thumbnail or quitting** while the actions run waits for them. When one failed, the Thumbnail and Cropt stay.
-- **Quitting** asks once about all Captures that were never copied, saved, dropped into another app, pinned or exported from the Editor. macOS makes logging out wait for the answer too.
+- **Quitting** asks once about every image that would be gone afterwards, each Capture counted once. macOS makes logging out wait for the answer too.
+  - An image is safe once it was saved, dropped into another app, or copied as an image or as both forms. The clipboard keeps the image itself after Cropt quits.
+  - A copied file and a Pin are not safe, because quitting deletes the one and closes the other. Neither is a Scrolling Capture that has its first image, or a Capture that Cropt still prepares.
+  - An exported crop is another image than the original. When the original is what a Thumbnail, an Editor or a Pin shows, it needs its own way out. While the Editor shows the exported crop, Cropt does not ask, just as closing it then keeps only the crop.
 - **No action**: Cropt warns in Settings, and again instead of capturing.
 - **The Editor alone**: closing it without exporting discards the Capture, like closing a Thumbnail. After a copy or save that failed, Cropt asks first.
 
@@ -32,15 +35,25 @@ An asked name goes through the same cleaning as the pattern, and an existing fil
 
 The image form is always PNG. The file form is the file that saving would give. With both, they are two forms of one clipboard item, so an app pastes one of them.
 
-A copied file has to exist when the user pastes it, perhaps after closing the Thumbnail. So a temporary file is deleted once both are true:
+A copied file has to exist when the user pastes it, perhaps after closing the Thumbnail. The next section says when it is deleted.
 
-- the Thumbnail or Editor it came from is closed;
-- the clipboard no longer offers it.
+## When temporary files are deleted
 
-Cropt checks when to delete when a Thumbnail or Editor closes, and after every copy and Capture. It does not watch the clipboard, so a file can stay until the next of those. Quitting and starting delete every temporary file, so a copied file cannot be pasted after Cropt quits.
+They hold Captures, so none stays longer than needed:
+
+| File | Deleted |
+| --- | --- |
+| Dragged, but not dropped into an app | When its Thumbnail or Editor closes |
+| Dropped into another app | 10 minutes after the drop, whether its Thumbnail or Editor is open or not. Cropt cannot know when the other app has read it. |
+| Copied | When its Thumbnail or Editor is closed and the clipboard no longer offers it |
+| Copied and dropped | 10 minutes after the drop, or up to 10 minutes after the clipboard stops offering it |
+| Any of them, when Cropt quits | At once, except a file dropped less than 10 minutes ago |
+| Whatever is left, also after a forced quit | When Cropt starts again |
+
+Cropt does not watch the clipboard. It checks copied files when a Thumbnail or Editor closes, and after every copy and Capture. A copied file cannot be pasted after Cropt quits.
 
 ## Files other apps get
 
-A file that was dragged or copied out never changes, because an app may read it long after it got it. Each version of an image gets a new folder with a random name, so files can share a visible name and no path is ever used twice. Otherwise an app could find a version in which the user no longer hides something. Dragging or copying the same version again gives the same file, unless another app changed it.
+A file that was dragged or copied out never changes, because an app may read it long after it got it. Each version of an image gets a new folder with a random name, so files can share a visible name and no path is ever used twice. Otherwise an app could find a version in which the user no longer hides something. Dragging or copying the same version again gives the same file, unless another app changed it or took it in a drop. After a drop, the next drag gets a new file with its own 10 minutes.
 
 An image is made ready when the pointer comes over its Thumbnail or over the drag handle of the Editor. macOS wants the file as soon as a drag starts, so the file itself is written on the main thread then, and so is an image that is not ready yet.
