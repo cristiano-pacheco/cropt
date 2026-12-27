@@ -14,7 +14,7 @@ extension Scenario {
 
       try await user.click("Save", in: editor)
       let crop = CGRect(x: 100, y: 80, width: 360, height: 230)
-      try check(try await user.savedPicture(), is: picture.cropped(to: crop), "the file")
+      try check(await user.savedPicture(), is: picture.cropped(to: crop), "the file")
     },
 
     Scenario("Crop from the corner of the image") { user in
@@ -27,8 +27,10 @@ extension Scenario {
       try await user.click("Save", in: editor)
       let saved = try await user.savedPicture()
       let crop = CGRect(x: 6, y: 6, width: 294, height: 244)
-      try user.knownFailure("A crop drawn from the corner of the image gives the rest", ticket: 311)
-      {
+      try user.knownFailure(
+        "A crop drawn from the corner of the image gives the opposite part", ticket: 311,
+        today: "but is \(picture.width - 294) × \(picture.height - 244)"
+      ) {
         try check(saved, is: picture.cropped(to: crop), "the file")
       }
     },

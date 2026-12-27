@@ -11,7 +11,6 @@ final class TestClock: Timekeeping {
 
   /// The moment when the next wait ends, or `nil` when nothing waits.
   private var nextEnd: Date? { waits.values.map(\.end).min() }
-  var isWaitedFor: Bool { !waits.isEmpty }
 
   func wait(for duration: Duration) async throws {
     let id = UUID()

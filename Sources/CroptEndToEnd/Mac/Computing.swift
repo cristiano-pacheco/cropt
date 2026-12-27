@@ -17,7 +17,7 @@ enum Computing {
     var count: mach_msg_type_number_t = 0
     guard unsafe task_threads(mach_task_self_, &list, &count) == KERN_SUCCESS,
       let list = unsafe list
-    else { return false }
+    else { return true }
     let own = mach_thread_self()
     let threads = unsafe UnsafeBufferPointer(start: list, count: Int(count))
     let isBusy = unsafe threads.contains { $0 != own && isRunning($0) }
@@ -38,6 +38,8 @@ enum Computing {
         unsafe thread_info(thread, thread_flavor_t(THREAD_BASIC_INFO), $0, &count)
       }
     }
-    return status == KERN_SUCCESS && info.run_state == TH_STATE_RUNNING
+    // The second one waits for the disk.
+    let busyStates = [TH_STATE_RUNNING, TH_STATE_UNINTERRUPTIBLE]
+    return status == KERN_SUCCESS && busyStates.contains(info.run_state)
   }
 }

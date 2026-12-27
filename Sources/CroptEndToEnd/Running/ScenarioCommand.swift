@@ -12,12 +12,18 @@ struct ScenarioCommand {
   }
 
   /// macOS itself keeps the scenario away from the user's things: whatever the code does, it cannot
-  /// change a setting, or write in the home folder or in the temporary files of other programs.
+  /// change a setting or write outside its own two folders and the caches of macOS.
+  /// It cannot stop or control another program either.
   private static let rules = """
     (version 1)
     (allow default)
-    (deny file-write* (subpath (param "HOME")) (subpath (param "ALL_TEMPORARY")))
+    (deny file-write*)
+    (allow file-write* (subpath "/dev") (subpath "/private/var/folders"))
+    (deny file-write* (subpath (param "ALL_TEMPORARY")))
     (deny user-preference-write)
+    (deny appleevent-send)
+    (deny signal)
+    (allow signal (target self) (target children))
     (deny network*)
     (allow network* (local unix) (remote unix))
     (allow file-write* (subpath (param "EVIDENCE")) (subpath (param "TEMPORARY")))
@@ -32,7 +38,7 @@ struct ScenarioCommand {
     let process = Process()
     process.executableURL = URL(filePath: "/usr/bin/sandbox-exec")
     process.arguments = [
-      "-p", Self.rules, "-D", "HOME=\(path(FileManager.default.homeDirectoryForCurrentUser))",
+      "-p", Self.rules,
       "-D", "ALL_TEMPORARY=\(path(FileManager.default.temporaryDirectory))",
       "-D", "EVIDENCE=\(path(evidence))", "-D", "TEMPORARY=\(path(temporaryFolder))",
       program.path(percentEncoded: false),

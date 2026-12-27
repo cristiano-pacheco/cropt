@@ -7,12 +7,12 @@ extension Scenario {
       let picture = try await user.captureArea()
       let thumbnail = try await user.thumbnail()
       try await user.click("Save", in: thumbnail)
-      try check(try await user.savedPicture(), is: picture, "the saved file")
+      try check(await user.savedPicture(), is: picture, "the saved file")
       try check(user.mac.folder.timesAsked, is: 1, "how often Cropt asked for a folder")
       _ = try await user.control("Saved", in: thumbnail)
 
       try await user.click("Saved", in: thumbnail)
-      try check(try await user.savedPicture(number: 2), is: picture, "the second file")
+      try check(await user.savedPicture(number: 2), is: picture, "the second file")
       try check(user.mac.folder.timesAsked, is: 1, "how often Cropt asked for a folder")
     },
 
@@ -31,7 +31,7 @@ extension Scenario {
       try await user.wait(for: "the question") { user.mac.questions.current?.title == question }
       user.mac.folder.failure = nil
       try await user.answer(question, .yes)
-      try check(try await user.savedPicture(number: 2), is: picture, "the second file")
+      try check(await user.savedPicture(number: 2), is: picture, "the second file")
       try check(user.mac.folder.timesAsked, is: 2, "how often Cropt asked for a folder")
     },
 
@@ -58,7 +58,7 @@ extension Scenario {
 
     Scenario("A drag from a Thumbnail starts at once") { user in
       // Making a JPG of the whole screen takes a while. It has to be ready before the drag.
-      user.mac.settings.set(.imageFormat, to: .jpg)
+      try user.mac.settings.set(.imageFormat, to: .jpg)
       let picture = try await user.captureArea(CGRect(x: 0, y: 0, width: 1440, height: 900))
       let thumbnail = try await user.thumbnail()
       try await user.hover(over: "Capture", in: thumbnail)
@@ -66,6 +66,7 @@ extension Scenario {
     },
 
     Scenario("Pin a Capture") { user in
+      user.capturesToLose = 1
       _ = try await user.captureArea()
       try await user.click("Pin", in: user.thumbnail())
       let pin = try await user.window("Pin")
@@ -88,6 +89,7 @@ extension Scenario {
     },
 
     Scenario("A double click on Close closes one Thumbnail") { user in
+      user.capturesToLose = 2
       for _ in 1...3 { _ = try await user.captureArea() }
       try await user.click("Close", in: user.thumbnails[0], times: 2)
       try check(user.thumbnails.count, is: 2, "the number of Thumbnails")

@@ -33,6 +33,7 @@ extension Scenario {
       try await user.answer("Hide the Cropt icon?", .yes)
       try await user.wait(for: "the icon to go") { user.mac.menuBar.menu == nil }
       await user.pressCommand("w")
+      try await user.wait(for: "the settings to close") { user.windows.isEmpty }
 
       // Without the icon, this is the only way back.
       await user.openCroptAgain()
@@ -60,6 +61,7 @@ extension Scenario {
     },
 
     Scenario("Everything is light with dark text when macOS is dark") { user in
+      user.capturesToLose = 2
       _ = try await user.captureArea()
       _ = try await user.edit()
       _ = try await user.captureArea()

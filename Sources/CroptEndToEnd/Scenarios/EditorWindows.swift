@@ -6,6 +6,7 @@ extension Scenario {
   /// The windows of the Editors: opening, closing, and losing the keyboard.
   static let editorWindows = [
     Scenario("The Thumbnail waits while its Editor is open") { user in
+      user.capturesToLose = 1
       _ = try await user.captureArea()
       let editor = try await user.edit()
       try check(user.thumbnails.isEmpty, "the Thumbnail is hidden")
@@ -15,6 +16,7 @@ extension Scenario {
     },
 
     Scenario("Close an Editor with changes") { user in
+      user.capturesToLose = 1
       _ = try await user.captureArea()
       let editor = try await user.edit()
       try await editor.choose("Counter")
@@ -49,7 +51,7 @@ extension Scenario {
       try await user.click("Save", in: editor)
       let arrow = ArrowAnnotation(
         start: CGPoint(x: 60, y: 80), end: CGPoint(x: 420, y: 300), style: AnnotationStyle())
-      try check(try await user.savedPicture(), is: try await picture.with([arrow]), "the file")
+      try check(await user.savedPicture(), is: try await picture.with([arrow]), "the file")
     },
 
     Scenario("Three Editors keep their images apart") { user in
@@ -70,6 +72,7 @@ extension Scenario {
         start: CGPoint(x: 40, y: 40), end: CGPoint(x: 300, y: 40), style: AnnotationStyle())
 
       for (index, page) in pages.enumerated() {
+        try await user.chooseFromMenuBar("Show Editor \(index + 1) \(size)")
         try await user.click("Save", in: page.editor)
         let wanted = index == 1 ? try await page.picture.with([line]) : page.picture
         try check(
@@ -81,6 +84,7 @@ extension Scenario {
     },
 
     Scenario("Open Cropt again while Editors are open") { user in
+      user.capturesToLose = 1
       _ = try await user.captureArea()
       let editor = try await user.edit()
       await user.clickAnotherApp()

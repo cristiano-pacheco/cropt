@@ -13,6 +13,7 @@ extension Scenario {
     },
 
     Scenario("Start a Capture with a shortcut and cancel it with Escape") { user in
+      user.capturesToLose = 1
       let optionShift4 = KeyCombination(keyCode: 21, modifiers: [.option, .shift])
       try await user.pressShortcut(optionShift4)
       _ = try await user.selectionPanel()
@@ -42,6 +43,7 @@ extension Scenario {
     },
 
     Scenario("Capture with the Self-Timer") { user in
+      user.capturesToLose = 1
       try await user.chooseFromMenuBar("Capture Area with Self-Timer")
       try await user.selectArea(User.usualArea)
       let timer = try await user.window("Self-Timer")

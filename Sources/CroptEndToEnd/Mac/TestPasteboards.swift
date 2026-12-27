@@ -18,10 +18,6 @@ final class TestClipboard {
 
   /// The image on the clipboard, or `nil`.
   var picture: Picture? { pasteboard.data(forType: .png).flatMap(Picture.init) }
-  /// The file on the clipboard, or `nil`.
-  var file: URL? {
-    pasteboard.readObjects(forClasses: [NSURL.self])?.first.flatMap { $0 as? URL }
-  }
   var text: String? { pasteboard.string(forType: .string) }
 
   func release() { pasteboard.releaseGlobally() }
@@ -42,9 +38,33 @@ final class TestClipboard {
       }
       return original?(pasteboard, NSSelectorFromString("clearContents")) ?? 0
     }
-    // Nothing can be written to a pasteboard without clearing it first.
     original = MethodReplacement.replace("clearContents", of: NSPasteboard.self, with: clear)
       .function(Clear.self)
+
+    // The older way to start a write. Nothing can be written without one of the two.
+    typealias Declare = @convention(c) (NSPasteboard, Selector, NSArray, AnyObject?) -> Int
+    let name = "declareTypes:owner:"
+    var originalDeclare: Declare?
+    let declare: @MainActor @convention(block) (NSPasteboard, NSArray, AnyObject?) -> Int = {
+      [weak self] pasteboard, types, owner in
+      guard pasteboard.name != .general else {
+        self?.wroteToReal = true
+        return pasteboard.changeCount
+      }
+      return originalDeclare?(pasteboard, NSSelectorFromString(name), types, owner) ?? 0
+    }
+    originalDeclare = MethodReplacement.replace(name, of: NSPasteboard.self, with: declare)
+      .function(Declare.self)
+  }
+
+  /// Tries to write to the clipboard of this Mac. Returns whether it stayed as it was.
+  func refusesRealWrites() -> Bool {
+    let before = real.changeCount
+    real.clearContents()
+    real.declareTypes([.string], owner: nil)
+    let isRefused = wroteToReal && real.changeCount == before
+    wroteToReal = false
+    return isRefused
   }
 
   enum RealClipboard {

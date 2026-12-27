@@ -9,9 +9,9 @@ extension User {
     number: Int = 1, file: String = #fileID, line: Int = #line
   ) async throws -> Picture {
     try await wait(for: "\(number) saved files", file: file, line: line) {
-      mac.folder.files.count == number
+      try mac.folder.files.count == number
     }
-    return try Picture(contentsOf: try mac.folder.newestFile)
+    return try Picture(contentsOf: try mac.folder.takeNewFile())
   }
 
   /// Checks that Cropt made the JPG before the drag, and not while the main thread, and with it

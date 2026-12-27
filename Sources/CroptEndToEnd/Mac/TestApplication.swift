@@ -109,6 +109,9 @@ final class TestApplication: NSApplication {
   /// keyboard would then do nothing except bring it to the front.
   private func isAboutRealFocus(_ event: NSEvent) -> Bool {
     guard QuietMac.isOn, event.type == .appKitDefined else { return false }
+    if event.subtype == .applicationActivated {
+      QuietMac.disturbance = "the test took the keyboard from the app in front"
+    }
     // AppKit has no names for the two about a window.
     let windowFocus: Set<Int16> = [22, 23]
     return [.applicationActivated, .applicationDeactivated].contains(event.subtype)

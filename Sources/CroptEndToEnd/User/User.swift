@@ -11,7 +11,6 @@ import CroptCore
 @MainActor
 final class User {
   let mac: TestMac
-  let scale: CGFloat
   /// What the user did, for the message of a failure.
   private(set) var steps: [String] = []
   /// Something that goes wrong today and has a ticket. See `knownFailure`.
@@ -28,16 +27,20 @@ final class User {
   /// The window in which the pointer went down, until it goes up.
   private var pressed: (window: NSWindow, button: MouseButton, count: Int)?
   private var hover = Hover()
+  /// What went wrong while the user did something. The next wait stops the scenario.
+  private var problems: [String] = []
+  /// How many Captures the user knowingly loses at the end of the scenario, because they are nowhere
+  /// else. Cropt has to ask about exactly these.
+  var capturesToLose = 0
 
   enum MouseButton { case left, right }
 
   /// How long to wait for something that should happen by itself.
   private static let patience = Duration.seconds(8)
 
-  init(mac: TestMac, application: TestApplication, scale: CGFloat) {
+  init(mac: TestMac, application: TestApplication) {
     self.mac = mac
     self.application = application
-    self.scale = scale
     delegate = AppDelegate(application: application, system: mac.systemAccess)
     application.delegate = delegate
     application.whenIdle = { [weak self] in self?.applicationIsIdle() }
@@ -67,12 +70,21 @@ final class User {
     let limit = ContinuousClock.now + Self.patience
     while true {
       await settle()
+      try checkProblems(file: file, line: line)
       if try isTrue() { return }
       guard ContinuousClock.now < limit else {
         throw Failure(
           "waited \(Self.patience) for \(what).\n\(screenReport)", file: file, line: line)
       }
       try await Task.sleep(for: .milliseconds(2))
+    }
+  }
+
+  /// Stops the scenario when the user could not do what it said, or when a menu opened that it did
+  /// not expect.
+  func checkProblems(file: String = #fileID, line: Int = #line) throws {
+    if let problem = problems.first ?? mac.menus.problem {
+      throw Failure(problem, file: file, line: line)
     }
   }
 
@@ -183,7 +195,7 @@ final class User {
       release()
     }
     await settle()
-    if let problem = mac.menus.problem { throw Failure(problem, file: file, line: line) }
+    try checkProblems(file: file, line: line)
     if mac.menus.choice != nil {
       throw Failure("“\(name)” opened no menu", file: file, line: line)
     }
@@ -245,6 +257,11 @@ final class User {
     at point: CGPoint, in window: NSWindow, button: MouseButton = .left, count: Int = 1
   ) {
     movePointer(to: point, over: window)
+    if let top = windows.first(where: { $0.touches(point) }), top !== window {
+      problems.append("“\(top.title)” covers “\(window.title)” at \(point)")
+    } else if !window.touches(point) {
+      problems.append("\(point) is outside “\(window.title)”")
+    }
     // A person takes a while between two clicks, but not within a double click.
     time += count == 1 ? 1 : 0.1
     pressed = (window, button, count)
@@ -278,7 +295,7 @@ final class User {
   private func movePointer(to point: CGPoint, over window: NSWindow) {
     lastPlace = point
     QuietMac.pointer = point
-    hover.move(to: point, over: window, among: windows, time: time)
+    hover.move(to: point, over: window, time: time)
   }
 
   /// Does what macOS does when the user clicks a window without the keyboard. Returns whether the
@@ -374,8 +391,12 @@ final class User {
     for type in [NSEvent.EventType.keyDown, .keyUp] {
       let time = time
       application.add(
-        TestApplication.UserEvent(type: type) { [application] in
-          guard let window = application.keyWindow else { return nil }
+        TestApplication.UserEvent(type: type) { [application, weak self] in
+          guard let window = application.keyWindow else {
+            // The key goes up after ⌘W closed the window.
+            if type == .keyDown { self?.problems.append("no window of Cropt has the keyboard") }
+            return nil
+          }
           return NSEvent.keyEvent(
             with: type, location: .zero, modifierFlags: modifiers, timestamp: time,
             windowNumber: window.windowNumber, context: nil, characters: letter,
@@ -455,23 +476,31 @@ final class User {
     ScenarioProcess.note(step: text)
   }
 
-  /// Checks something that goes wrong today. `ticket` will repair it.
+  /// Checks something that goes wrong today. `ticket` will repair it. `today` is a part of what the
+  /// check says now, so another mistake in the same place is not taken for this one.
   ///
   /// The run goes on and names it. Once the check passes, the run fails, so nobody forgets to turn
   /// it into an ordinary check. Put only the check itself inside: anything before it still has to
   /// work.
   func knownFailure(
-    _ what: String, ticket: Int, file: String = #fileID, line: Int = #line,
+    _ what: String, ticket: Int, today: String, file: String = #fileID, line: Int = #line,
     _ body: () throws -> Void
   ) throws {
     do {
       try body()
-    } catch {
+    } catch let failure as Failure where failure.message.contains(today) {
       knownFailures.append("\(what) (ticket \(ticket))")
       return
     }
     throw Failure(
       "“\(what)” works now. Remove `knownFailure` around it and keep the check.", file: file,
       line: line)
+  }
+}
+
+extension NSWindow {
+  /// Whether `point` of the screen is in the window or on its edge.
+  fileprivate func touches(_ point: CGPoint) -> Bool {
+    frame.insetBy(dx: -1, dy: -1).contains(point)
   }
 }

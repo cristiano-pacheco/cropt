@@ -29,6 +29,7 @@ final class TestMac {
     screen = try TestScreen(size: QuietMac.screenFrame.size, scale: scale)
     self.folder = try TestSaveFolder(folder.appending(component: "Saved"))
     temporaryFolder = folder.appending(component: "Temporary")
+    try FileManager.default.createDirectory(at: temporaryFolder, withIntermediateDirectories: true)
     drops = TestDrops(application: application)
     questions = TestQuestions(application: application)
   }
@@ -56,10 +57,19 @@ final class TestMac {
 
   /// The temporary files that exist now.
   var temporaryFiles: [URL] {
-    let all = FileManager.default.enumerator(
-      at: temporaryFolder, includingPropertiesForKeys: [.isRegularFileKey])
-    return (all?.allObjects as? [URL] ?? []).filter {
-      (try? $0.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
+    get throws {
+      let names = try FileManager.default.subpathsOfDirectory(
+        atPath: temporaryFolder.path(percentEncoded: false))
+      return names.map { temporaryFolder.appending(path: $0) }.filter { !$0.isFolder }
     }
+  }
+}
+
+extension URL {
+  fileprivate var isFolder: Bool {
+    var isFolder: ObjCBool = false
+    _ = unsafe FileManager.default.fileExists(
+      atPath: path(percentEncoded: false), isDirectory: &isFolder)
+    return isFolder.boolValue
   }
 }
