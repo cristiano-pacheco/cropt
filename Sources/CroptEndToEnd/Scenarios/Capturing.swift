@@ -30,9 +30,9 @@ extension Scenario {
       let panel = try await user.selectionPanel()
       user.press(at: user.place(CGPoint(x: 200, y: 150)), in: panel)
       user.move(to: user.place(CGPoint(x: 400, y: 250)))
-      await user.holdSpace(true)
+      await user.hold(" ")
       user.move(to: user.place(CGPoint(x: 500, y: 300)))
-      await user.holdSpace(false)
+      await user.letGo(" ")
       user.modifiers = .shift
       user.move(to: user.place(CGPoint(x: 540, y: 300)))
       user.release()

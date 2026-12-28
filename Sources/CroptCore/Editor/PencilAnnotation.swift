@@ -2,7 +2,7 @@ import CoreGraphics
 
 /// A smooth line drawn by hand.
 struct PencilAnnotation: Freehand {
-  let id = AnnotationID()
+  var id = AnnotationID()
   var points: [CGPoint]
   var style: AnnotationStyle
 

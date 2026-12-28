@@ -193,7 +193,7 @@ struct RedactionTests {
 
     let store = InMemorySettings()
     let settings = InMemoryCropt(settings: store).controller.settings
-    settings.editorStartingTool = try #require(EditorTool.all.first { $0.key == "b" })
+    settings.editorFixedTool = EditorTool.all.first { $0.key == "b" }
     settings[.editorStep] = step
     settings[.editorColor] = .black
     let made = try await open(secret(), settings: store)
