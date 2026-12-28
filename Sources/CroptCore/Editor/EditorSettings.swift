@@ -7,11 +7,14 @@ extension SettingKey where Value == AnnotationColor {
   }
 }
 
-extension SettingKey where Value == CGFloat {
-  /// The thickness of new Annotations when an Editor opens, in pixels of the original image.
-  public static var editorThickness: Self {
-    Self("editorThickness", default: AnnotationStyle().thickness)
-  }
+extension SettingKey where Value == MarkStep {
+  /// How large new Annotations are when an Editor opens, for an image of its size.
+  public static var editorStep: Self { Self("editorStep", default: .medium) }
+}
+
+extension SettingKey where Value == Bool {
+  /// Whether new Annotations have an outline and a shadow.
+  public static var outlinesMarks: Self { Self("outlinesMarks", default: true) }
 }
 
 extension SettingKey where Value == EditorTool.ID {
@@ -28,9 +31,11 @@ extension AppSettings {
     set { self[.editorTool] = newValue.id }
   }
 
-  /// The style of new Annotations when an Editor opens. Kinds with their own style keep it.
-  var editorStartingStyle: AnnotationStyle {
-    AnnotationStyle(color: self[.editorColor], thickness: self[.editorThickness])
+  /// The styles of new Annotations when an Editor opens on an image of `size` pixels.
+  func editorStartingStyles(for size: CGSize, pixelsPerPoint: CGFloat) -> NewAnnotationStyles {
+    NewAnnotationStyles(
+      color: self[.editorColor], step: self[.editorStep], hasOutline: self[.outlinesMarks],
+      scale: MarkScale(imageSize: size, pixelsPerPoint: pixelsPerPoint))
   }
 }
 
