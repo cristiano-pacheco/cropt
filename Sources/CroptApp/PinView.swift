@@ -5,13 +5,12 @@ import CroptCore
 @MainActor
 final class PinView: NSView {
   /// How solid the image is. The buttons are always solid, so they stay legible.
-  var opacity = PinOpacity.full {
+  private var opacity = PinOpacity.full {
     didSet { needsDisplay = true }
   }
   /// Called whenever the Pin is drawn, with whether its window has a shadow.
   var shadowChanged: ((Bool) -> Void)?
 
-  private static let buttonSize: CGFloat = 22
   /// The buttons stay inside the edge that resizes the Pin.
   private static let buttonInset: CGFloat = 10
 
@@ -25,6 +24,10 @@ final class PinView: NSView {
   private let perform: (PinAction) -> Void
   /// The buttons, visible while the pointer is over the Pin.
   private let controls = NSStackView()
+  private static let copySymbol = "doc.on.doc"
+  private lazy var copyButton = makeButton(PinAction.copy.title, symbol: Self.copySymbol) {
+    [weak self] in self?.perform(.copy)
+  }
   private var isPointerInside = false
 
   init(
@@ -41,6 +44,14 @@ final class PinView: NSView {
     picture.zPosition = -1
     layer?.addSublayer(picture)
     addControls()
+    // VoiceOver has no pointer, so the actions are here too.
+    setAccessibilityCustomActions(
+      (Pin.menu + Pin.closingMenu).map { action in
+        NSAccessibilityCustomAction(name: action.title) {
+          perform(action)
+          return true
+        }
+      })
     addTrackingArea(
       NSTrackingArea(
         rect: .zero,
@@ -56,6 +67,19 @@ final class PinView: NSView {
   @available(*, unavailable)
   required init?(coder: NSCoder) {
     fatalError("PinView is only created in code")
+  }
+
+  func show(_ pin: Pin) {
+    opacity = pin.opacity
+    // Save is only in the menu, so this button also says that a save worked.
+    let title =
+      switch pin.confirmed {
+      case .copy: "Copied"
+      case .save: "Saved"
+      default: PinAction.copy.title
+      }
+    copyButton.title = title
+    copyButton.showIcon(pin.confirmed == nil ? Self.copySymbol : "checkmark")
   }
 
   // MARK: Drawing
@@ -98,6 +122,7 @@ final class PinView: NSView {
   private func addControls() {
     controls.setViews(
       [
+        copyButton,
         makeButton("Pin Options", symbol: "ellipsis") { [weak self] in self?.showOptions() },
         makeButton("Close Pin", symbol: "xmark") { [weak self] in self?.perform(.close) },
       ], in: .center)
@@ -113,18 +138,10 @@ final class PinView: NSView {
 
   private func makeButton(
     _ title: String, symbol: String, clicked: @escaping () -> Void
-  ) -> NSButton {
-    let button = RoundButton(title: title, target: nil, action: nil)
+  ) -> PillActionButton {
+    // Its white disc keeps the icon legible over any image.
+    let button = PillActionButton(title: title, target: nil, action: nil)
     button.showIcon(symbol)
-    button.isBordered = false
-    // A white disc keeps the icon legible over any image.
-    button.wantsLayer = true
-    button.layer?.backgroundColor = NSColor.white.cgColor
-    button.layer?.borderColor = NSColor(white: 0.6, alpha: 1).cgColor
-    button.layer?.borderWidth = 1
-    button.layer?.cornerRadius = Self.buttonSize / 2
-    button.widthAnchor.constraint(equalToConstant: Self.buttonSize).isActive = true
-    button.heightAnchor.constraint(equalToConstant: Self.buttonSize).isActive = true
     button.clicked = clicked
     return button
   }
@@ -165,29 +182,28 @@ final class PinView: NSView {
   private func makeOptions() -> NSMenu {
     let menu = NSMenu()
     menu.appearance = NSAppearance(named: .aqua)
-    menu.addItem(.sectionHeader(title: "Opacity"))
-    for choice in PinOpacity.allCases {
-      let item = NSMenuItem(
-        title: choice.title, action: #selector(chooseOpacity), keyEquivalent: "")
-      item.target = self
-      item.tag = choice.rawValue
-      item.state = choice == opacity ? .on : .off
-      menu.addItem(item)
-    }
+    add(Pin.menu, to: menu)
     menu.addItem(.separator())
-    let close = NSMenuItem(title: "Close Pin", action: #selector(closePin), keyEquivalent: "")
-    close.target = self
-    menu.addItem(close)
+    menu.addItem(.sectionHeader(title: "Opacity"))
+    add(PinOpacity.allCases.map(PinAction.setOpacity), to: menu)
+    menu.addItem(.separator())
+    add(Pin.closingMenu, to: menu)
     return menu
   }
 
-  @objc private func chooseOpacity(_ item: NSMenuItem) {
-    guard let choice = PinOpacity(rawValue: item.tag) else { return }
-    perform(.setOpacity(choice))
+  private func add(_ actions: [PinAction], to menu: NSMenu) {
+    for action in actions {
+      let item = NSMenuItem(
+        title: action.title, action: #selector(chooseAction), keyEquivalent: "")
+      item.target = self
+      item.representedObject = action
+      item.state = action == .setOpacity(opacity) ? .on : .off
+      menu.addItem(item)
+    }
   }
 
-  @objc private func closePin() {
-    perform(.close)
+  @objc private func chooseAction(_ item: NSMenuItem) {
+    if let action = item.representedObject as? PinAction { perform(action) }
   }
 
   // MARK: Pointer
@@ -218,11 +234,6 @@ final class PinView: NSView {
     }
     NSCursor.frameResize(position: handle.cursorPosition, directions: .all).set()
   }
-}
-
-/// A button whose layer is exactly as large as its constraints say, so its disc is round.
-private final class RoundButton: ActionButton {
-  override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsetsZero }
 }
 
 extension PinHandle {
