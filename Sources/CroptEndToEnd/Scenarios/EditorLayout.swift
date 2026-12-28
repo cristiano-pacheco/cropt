@@ -142,6 +142,26 @@ extension Scenario {
       user.capturesToLose = 1
     },
 
+    Scenario("Space let go in another window does not stay down") { user in
+      let picture = try await user.captureArea()
+      let editor = try await user.edit()
+      await user.hold(" ")
+      try await user.chooseFromMenuBar("Settings…")
+      let settings = try await user.find("the settings") {
+        user.windows.first { $0 !== editor.window && $0.isKeyWindow }
+      }
+      await user.letGo(" ")
+      settings.close()
+
+      try await user.wait(for: "the Editor") { editor.window.isKeyWindow }
+      let (start, end) = (CGPoint(x: 60, y: 80), CGPoint(x: 420, y: 300))
+      try await editor.drag(from: start, to: end)
+      try await user.click("Save", in: editor)
+      let arrow = ArrowAnnotation(
+        start: start, end: end, style: user.style(of: ArrowAnnotation.self, on: picture))
+      try check(await user.savedPicture(), is: try await picture.with([arrow]), "the file")
+    },
+
     Scenario("The Editor window moves by the empty part of its bar") { user in
       _ = try await user.captureArea()
       let editor = try await user.edit()

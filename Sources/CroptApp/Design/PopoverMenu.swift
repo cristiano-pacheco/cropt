@@ -290,6 +290,8 @@ private final class PopoverLayer: NSView {
         choose(shown.options[focusedIndex])
       } else {
         close()
+        // A letter goes on to the image, where the user may be writing. Escape and Tab do not.
+        return !event.isLetter
       }
     }
     return true
@@ -302,5 +304,13 @@ private final class PopoverLayer: NSView {
       focusedIndex = shown.options.firstIndex(where: \.isChosen) ?? 0
     }
     show(shown)
+  }
+}
+
+extension NSEvent {
+  /// Whether the key writes something, unlike Escape, Tab and the keys for functions.
+  fileprivate var isLetter: Bool {
+    guard specialKey == nil, let scalar = characters?.unicodeScalars.first else { return false }
+    return scalar.properties.generalCategory != .control
   }
 }

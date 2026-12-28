@@ -1,6 +1,7 @@
 import Foundation
 
 /// The Captures the user closed and can bring back: at most five, for an hour, only in memory.
+/// While a Receipt offers some of them, there can be more.
 ///
 /// Each starts with a Receipt on screen. `QuickAccess` keeps the Captures themselves.
 @MainActor
@@ -104,9 +105,10 @@ final class RecentlyClosed {
     receiptLeft()
   }
 
-  /// One whose Receipt is on screen stays, because the user can still click it.
+  /// Those that a Receipt on screen offers stay, because the user can still click it.
   private func discardOldest() {
-    for item in items.dropLast(Self.most) where item.receipt == nil { discard(item.id) }
+    let offered = Set(items.compactMap(\.receipt).flatMap(\.captures))
+    for item in items.dropLast(Self.most) where !offered.contains(item.id) { discard(item.id) }
   }
 
   private func discard(_ id: Thumbnail.ID) {

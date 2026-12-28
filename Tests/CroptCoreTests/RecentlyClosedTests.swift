@@ -268,6 +268,85 @@ struct RecentlyClosedTests {
     #expect(cropt.quickAccess.thumbnails.isEmpty)
   }
 
+  @Test("Undo of Close All brings back all that its Receipt offers, also after closing another")
+  func undoCloseAllAfterAnother() async throws {
+    for _ in 1...5 { await cropt.capture() }
+    let ids = cropt.quickAccess.thumbnails.map(\.id)
+    await controller.perform(.closeAll, on: ids[0])
+    #expect(cropt.user.messages.isEmpty, "Nothing is lost, so nothing is asked")
+    for _ in 1...2 {
+      await cropt.capture()
+      await controller.perform(.close, on: try newest)
+    }
+
+    let receipt = try #require(cropt.quickAccess.receipts.first { $0.title == "Closed 5" })
+    for id in receipt.captures { await controller.perform(.bringBack(id)) }
+
+    #expect(cropt.quickAccess.thumbnails.map(\.id) == ids)
+  }
+
+  @Test("Once the Receipt of Close All has left, only the five newest stay")
+  func limitAfterCloseAll() async throws {
+    for _ in 1...5 { await cropt.capture() }
+    await controller.perform(.closeAll, on: try newest)
+    await cropt.capture()
+    await controller.perform(.close, on: try newest)
+    #expect(closedMenu?.submenu.count == 7, "All six, and Clear")
+
+    await cropt.clock.advance(by: 6)
+
+    #expect(closedMenu?.submenu.count == 6)
+  }
+
+  @Test(
+    "Save and Save All during a slow After-Capture save close the Thumbnail once it worked",
+    arguments: [ThumbnailAction.save, .saveAll], [true, false])
+  func saveDuringAfterCaptureSave(action: ThumbnailAction, saveWorks: Bool) async throws {
+    controller.settings[.afterCaptureActions] = [.showThumbnail, .save]
+    var click: Task<Void, Never>?
+    folders.whileWriting = {
+      guard click == nil, let id = cropt.quickAccess.thumbnails.first?.id else { return }
+      click = Task { await controller.perform(action, on: id) }
+      for _ in 0..<50 { await Task.yield() }
+      folders.isFull = !saveWorks
+    }
+
+    await cropt.capture()
+    await click?.value
+
+    #expect(folders.files.count == (saveWorks ? 1 : 0))
+    #expect(cropt.quickAccess.receipts.map(\.title) == (saveWorks ? ["Saved"] : []))
+    #expect(cropt.quickAccess.thumbnails.count == (saveWorks ? 0 : 1))
+  }
+
+  @Test("Close All closes every Editor at once, and not one that the user opens again")
+  func editAfterUndoOfCloseAll() async throws {
+    for _ in 1...2 {
+      await cropt.capture(CGRect(x: 0, y: 0, width: 100, height: 50))
+      let editor = try await cropt.editNewestThumbnail()
+      editor.chooseTool(withKey: "p")
+      // Long strokes, so the pictures take a while.
+      for _ in 1...10 {
+        editor.drag(along: (0..<400).map { CGPoint(x: ($0 * 37) % 100, y: ($0 * 61) % 50) })
+      }
+      await controller.editor(editor, hasFocus: false)
+    }
+    let ids = cropt.quickAccess.thumbnails.map(\.id)
+
+    let closing = Task { await controller.perform(.closeAll, on: ids[0]) }
+    while cropt.quickAccess.receipts.isEmpty { await Task.yield() }
+    #expect(cropt.editorWindows.open.isEmpty)
+    for id in ids { await controller.perform(.bringBack(id)) }
+    await controller.perform(.edit, on: ids[1])
+    await closing.value
+
+    let editor = try #require(cropt.editorWindows.open.first)
+    #expect(cropt.editorWindows.open.count == 1, "The user works in it")
+    #expect(editor.content.annotations.count == 10)
+    #expect(cropt.quickAccess.thumbnails.map(\.id) == [ids[0]])
+    #expect(cropt.quickAccess.thumbnails.first?.preview != nil)
+  }
+
   @Test("A drop after another edit closes nothing, and no button says that it worked")
   func dropAfterEdit() async throws {
     await cropt.capture()

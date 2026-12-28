@@ -104,6 +104,60 @@ extension Scenario {
       try check(await user.savedPicture(), is: picture.cropped(to: crop), "the file")
     },
 
+    Scenario("Every way out counts a crop size that is still being typed") { user in
+      try user.mac.settings.set(.closesAfterExport, to: false)
+      let picture = try await user.captureArea()
+      let editor = try await user.edit()
+      func typeWidth(_ width: Int) async throws -> Picture {
+        try await editor.choose("Crop")
+        try await user.click("Width", in: editor)
+        await user.type("\(width)")
+        let crop = CGRect(
+          x: (picture.width - width) / 2, y: 0, width: width, height: picture.height)
+        return picture.cropped(to: crop)
+      }
+
+      var wanted = try await typeWidth(500)
+      try await user.click("Copy", in: editor)
+      try check(await user.copiedPicture(), is: wanted, "the copied image")
+
+      wanted = try await typeWidth(400)
+      try await user.dragOut("Edited image", of: editor.window)
+      try check(user.mac.drops.pictures.first, is: wanted, "the dropped file")
+
+      wanted = try await typeWidth(300)
+      try await user.click("Pin on the screen", in: editor)
+      let pin = try await user.window("Pin")
+      try await user.hover(over: "Pinned capture", in: pin)
+      try await user.click("Pin Options", in: pin, choosing: "Save")
+      try check(await user.savedPicture(), is: wanted, "the image of the Pin")
+
+      wanted = try await typeWidth(200)
+      await user.clickAnotherApp()
+      try await user.click("Save", in: user.thumbnail())
+      try check(await user.savedPicture(number: 2), is: wanted, "the file from the Thumbnail")
+    },
+
+    Scenario("The Crop button ends the crop and gives the tool from before back") { user in
+      let picture = try await user.captureArea()
+      let editor = try await user.edit()
+      try await editor.choose("Rectangle")
+      try await editor.choose("Crop")
+      try await user.click("Width", in: editor)
+      await user.type("\(picture.width - 100)")
+      try await editor.choose("Crop")
+      let (start, end) = (CGPoint(x: 100, y: 80), CGPoint(x: 420, y: 300))
+      try await editor.drag(from: start, to: end)
+      try await user.click("Save", in: editor)
+      let rectangle = RectangleAnnotation(
+        box: CGRect(x: 100, y: 80, width: 320, height: 220),
+        style: user.style(of: RectangleAnnotation.self, on: picture))
+      let crop = CGRect(x: 50, y: 0, width: picture.width - 100, height: picture.height)
+      try check(
+        await user.savedPicture(), is: try await picture.with([rectangle]).cropped(to: crop),
+        "the file")
+    },
+
     Scenario("Move and resize a crop with the arrow keys") { user in
       let picture = try await user.captureArea()
       let editor = try await user.edit()

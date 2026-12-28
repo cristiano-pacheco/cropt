@@ -168,7 +168,7 @@ final class TestApplication: NSApplication {
   /// `NSApplication` gives plain keys only to the app that macOS has in front.
   override func sendEvent(_ event: NSEvent) {
     startOfEvent = Computing.mainThreadTime
-    if QuietMac.isOn, [.keyDown, .keyUp].contains(event.type),
+    if QuietMac.isOn, [.keyDown, .keyUp, .flagsChanged].contains(event.type),
       !event.modifierFlags.contains(.command), let window = QuietMac.keyWindow
     {
       if let event = QuietMac.monitored(event) { window.sendEvent(event) }
