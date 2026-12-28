@@ -36,6 +36,7 @@ Inside CroptCore, `AppController` receives what the user asks for in menus, butt
 | Type | What it looks after |
 | --- | --- |
 | `QuickAccess` | The Thumbnails, what the user does with them, and the After-Capture Actions |
+| `RecentlyClosed` | The Captures that can be brought back, their Receipts and how long both stay |
 | `OpenEditors` | The open Editors, and what each one shows now |
 | `PinBoard` | The Pins |
 | `RunningWork` | Every copy, save, Pin and After-Capture Action that has not ended. Closing and quitting wait for them here. |

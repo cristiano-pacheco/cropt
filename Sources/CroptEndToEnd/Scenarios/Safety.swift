@@ -5,6 +5,7 @@ extension Scenario {
   /// quiet mode can do what a scenario may need.
   static let safety = [
     Scenario("A scenario cannot touch what belongs to the person at this Mac") { user in
+      try user.mac.settings.set(.closesAfterExport, to: false)
       // Everything that Cropt does with this Mac, in one go.
       _ = try await user.captureArea()
       try await user.click("Copy", in: user.thumbnail())

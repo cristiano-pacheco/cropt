@@ -51,6 +51,7 @@ extension Scenario {
     },
 
     Scenario("Three Editors keep their images apart") { user in
+      try user.mac.settings.set(.closesAfterExport, to: false)
       var pages: [(editor: EditorPage, picture: Picture)] = []
       for place in 0..<3 {
         let area = User.usualArea.offsetBy(dx: CGFloat(40 * place), dy: CGFloat(30 * place))

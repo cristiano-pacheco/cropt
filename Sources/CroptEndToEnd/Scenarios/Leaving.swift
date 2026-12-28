@@ -6,6 +6,7 @@ extension Scenario {
   /// Leaving the Editor and coming back: no edit may get lost.
   static let leaving = [
     Scenario("A click outside the Editor brings the Thumbnail back with the edits") { user in
+      try user.mac.settings.set(.closesAfterExport, to: false)
       let picture = try await user.captureArea()
       let editor = try await user.edit()
       try await user.wait(for: "the Thumbnail to leave") { user.thumbnails.isEmpty }
@@ -64,6 +65,7 @@ extension Scenario {
       let one = user.text("One", clickedAt: CGPoint(x: 100, y: 120), on: picture)
       try check(user.mac.clipboard.picture, is: try await picture.with([one]), "the copied image")
 
+      try await user.click("Bring Back", in: user.receipt())
       let again = try await user.edit()
       try await again.choose("Select")
       try await again.click(at: CGPoint(x: 115, y: 120))

@@ -1,8 +1,8 @@
 import CroptCore
 import Foundation
 
-/// Stands in for the clock: it is always the moment the test says. A Self-Timer takes no time. A
-/// wait longer than a Self-Timer can be ends only when the test calls `advance`.
+/// Stands in for the clock: it is always the moment the test says. A second of a Self-Timer takes no
+/// time. A longer wait ends only when the test calls `advance`.
 @MainActor
 final class InMemoryClock: Timekeeping {
   /// 14:05:09 on 27 December 2026 in `timeZone`.
@@ -14,8 +14,8 @@ final class InMemoryClock: Timekeeping {
   private var longWaits: [(end: Date, continuation: CheckedContinuation<Void, Never>)] = []
 
   func wait(for duration: Duration) async throws {
-    let seconds = TimeInterval(duration.components.seconds)
-    if duration > .seconds(AppSettings.selfTimerLimits.upperBound) {
+    let seconds = duration / .seconds(1)
+    if duration > .seconds(1) {
       await withCheckedContinuation { longWaits.append((now + seconds, $0)) }
       return
     }
