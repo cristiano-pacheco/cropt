@@ -22,7 +22,7 @@ They run in this order: Thumbnail, copy, pin, save, Editor. The quick ones come 
 A Capture has one Thumbnail and at most one Editor. While the Editor has the keyboard, its Thumbnail is hidden. In every other case the Thumbnail is on screen with the image as edited so far. Each of several Editors follows this by itself.
 
 - **What counts as leaving:** another app, the wallpaper, Settings, another Editor, minimising and another Space. A popover, question or panel of Cropt and a running selection only borrow the keyboard. `EditorFocus` waits 150 ms before it decides, because macOS takes the keyboard from one window before it gives it to the next.
-- **Copy, save, pin and drag** always use the current content, in both places. The original may show what a Redaction hides, so it does not leave once there are edits. While the picture of an edited image is not ready, the Thumbnail shows a pencil and never the earlier image.
+- **Copy, save, pin and drag** always use the current content, in both places. The original may show what a Redaction hides, so it does not leave once there are edits. While the picture of an edited image is not ready, the Thumbnail shows an empty card and never the earlier image.
 - **Closing the Editor never asks.** The Thumbnail keeps the original, the Annotations and the key of the Redactions, and Edit opens them again as objects. The undo history ends. For a moment after the window closed, until the edited image is ready, the Editor stays without a window and the Thumbnail still takes the image from it.
 
 ## After the user is done with a Capture
@@ -32,6 +32,8 @@ Copying, saving and dropping close the Thumbnail and its Editor, unless the user
 A **Receipt** takes the place of a Thumbnail that left, for 6 seconds, and longer while the pointer is over it. The other Thumbnails move only after it left, so nothing moves under the pointer.
 
 **Save All** gives a Capture that is saved already no second file, and stops at the first failure, so a full disk is reported once. **Close All** leaves one Receipt, whose Undo brings back the last five. With more than five it asks first, because the others are lost.
+
+**A Pin** is a place of its Capture too. Copy and Save from it give exactly what it shows, even when the Capture was edited later, and it stays. Edit opens the one Editor of the Capture. When the last place of a Capture closes, the Capture goes to Recently Closed. While that last Pin is being copied or saved, it closes only once that worked.
 
 **Recently Closed** keeps the last five closed Captures for an hour, only in memory. Each has the original, the Annotations as objects and the key of its Redactions, so nothing is measured twice. Quitting does not ask about them, because the user closed them.
 

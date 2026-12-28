@@ -306,7 +306,7 @@ struct QuittingTests {
     #expect(
       cropt.user.messages.map(\.title) == ["Quit and lose 1 capture?", "Quit and lose 1 capture?"])
     #expect(cropt.user.messages.last?.text.contains("closes pins") == true)
-    for pin in cropt.pins.pins { controller.perform(.close, on: pin.id) }
+    for pin in cropt.pins.pins { await controller.perform(.close, on: pin.id) }
     #expect(!controller.needsTimeToQuit)
   }
 
