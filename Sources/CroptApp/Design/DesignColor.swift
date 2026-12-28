@@ -1,4 +1,5 @@
 import AppKit
+import CroptCore
 import SwiftUI
 
 /// Every colour of Cropt's own interface, in sRGB. `docs/design/design.md`, section 2, says what
@@ -23,6 +24,10 @@ struct DesignColor: ShapeStyle, Equatable {
   }
   var nsColor: NSColor {
     NSColor(srgbRed: part(16), green: part(8), blue: part(0), alpha: opacity)
+  }
+  /// The same colour for a drawing of CroptCore.
+  var annotationColor: AnnotationColor {
+    AnnotationColor(red: part(16), green: part(8), blue: part(0))
   }
   func resolve(in environment: EnvironmentValues) -> Color.Resolved {
     color.resolve(in: environment)

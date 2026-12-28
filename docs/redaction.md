@@ -2,7 +2,7 @@
 
 A Redaction hides an area by pixelating or blurring it. Ordinary versions of both can be reversed: someone who knows the font tries every likely word, pixelates it the same way and compares. This page explains how Cropt avoids that and where the protection ends.
 
-**For passwords, use a filled rectangle.** It shows nothing about what is beneath it. The Redaction tool says so beside its options.
+**For passwords, use a filled rectangle.** It shows nothing about what is beneath it. The Redaction tool says so over the image, and a click there chooses the Filled Rectangle tool.
 
 ## How it works
 

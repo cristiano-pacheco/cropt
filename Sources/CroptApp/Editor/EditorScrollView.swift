@@ -11,6 +11,8 @@ final class EditorScrollView: NSScrollView {
     hasHorizontalScroller = true
     autohidesScrollers = true
     backgroundColor = EditorCanvas.surroundings
+    // It starts below the bar, so macOS has nothing to blur where the image meets the title bar.
+    automaticallyAdjustsContentInsets = false
   }
 
   @available(*, unavailable)

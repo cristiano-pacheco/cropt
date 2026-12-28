@@ -7,6 +7,8 @@ public enum EditorAction: Equatable, Sendable {
   case copy
   /// Write the edited image to a new file in the user's folder.
   case save
+  /// Keep the edited image on `Display`, in front of all windows.
+  case pin(on: Display)
   /// Close the window. The Thumbnail keeps what the user did.
   case close
 }

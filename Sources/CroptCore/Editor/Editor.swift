@@ -300,6 +300,32 @@ public final class Editor: Identifiable {
     change { $0.replace(with: annotation) }
   }
 
+  /// A picture of what `option` looks like for the kind that the toolbar is about, or `nil` when a
+  /// symbol explains it better. It is `size` points large, with `scale` pixels for each point, and
+  /// its lines are `thickness` points thick.
+  public func example(
+    of option: AnnotationChoice.Option, for choice: AnnotationChoice, size: CGSize, scale: CGFloat,
+    thickness: CGFloat, color: AnnotationColor
+  ) -> CGImage? {
+    var style = AnnotationStyle()
+    style.color = color
+    style.thickness = thickness
+    // An outline would not show on the white of the toolbar.
+    style.leastOutline = nil
+    style[choice] = option
+    let box = CGRect(origin: .zero, size: size).insetBy(dx: 2, dy: thickness / 2 + 1)
+    guard let example = styledKind?.example(in: box, style: style),
+      let space = CGColorSpace(name: CGColorSpace.sRGB),
+      let context = CGContext.canvas(
+        width: Int(size.width * scale), height: Int(size.height * scale), in: space,
+        layout: CGImageAlphaInfo.premultipliedLast.rawValue)
+    else { return nil }
+    context.translateBy(x: 0, y: size.height * scale)
+    context.scaleBy(x: scale, y: -scale)
+    renderer.drawExample(example, in: context)
+    return context.makeImage()
+  }
+
   private var styledKind: (any Annotation.Type)? {
     selectedAnnotation.map { type(of: $0) } ?? tool.kind
   }
@@ -440,6 +466,11 @@ public final class Editor: Identifiable {
   }
 
   // MARK: Export
+
+  /// What is being made from the image now, so its button can show that it takes a while.
+  public internal(set) var runningAction: EditorAction?
+  /// How often the user pinned the image.
+  public internal(set) var pinCount = 0
 
   /// Whether the image is as it was captured.
   var isUnchanged: Bool { content.looksSame(as: original) }

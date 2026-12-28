@@ -408,6 +408,18 @@ final class User {
     await settle()
   }
 
+  /// Presses a key without letting it go, until `letGo`.
+  func hold(_ letter: String) async {
+    step("hold “\(letter)”")
+    addKey(letter, code: Self.code(of: letter), [], types: [.keyDown])
+    await settle()
+  }
+
+  func letGo(_ letter: String) async {
+    addKey(letter, code: Self.code(of: letter), [], types: [.keyUp])
+    await settle()
+  }
+
   private func addKey(
     _ letter: String, code: UInt16, _ modifiers: NSEvent.ModifierFlags,
     types: [NSEvent.EventType] = [.keyDown, .keyUp]

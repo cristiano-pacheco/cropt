@@ -69,9 +69,11 @@ extension Scenario {
       _ = try await user.window("Pin")
       try await user.chooseFromMenuBar("Settings…")
       _ = try await user.window("General")
+      // Settings takes the keyboard from the Editor.
+      try await user.wait(for: "the Thumbnail of the Editor") { user.thumbnails.count == 2 }
 
       let looks = user.windows.map(\.effectiveAppearance) + [NSApp.effectiveAppearance]
-      try check(looks.count, is: 5, "the number of windows, and the app itself")
+      try check(looks.count, is: 6, "the number of windows, and the app itself")
       try check(looks.map(\.name.rawValue), is: looks.map { _ in "NSAppearanceNameAqua" }, "looks")
     },
   ]
