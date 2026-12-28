@@ -29,8 +29,9 @@ struct ArrowShape {
   let unit: CGFloat
 
   /// `middle` is the point halfway along the arrow.
-  init(from start: CGPoint, through middle: CGPoint, to end: CGPoint, thickness: CGFloat, form: Form)
-  {
+  init(
+    from start: CGPoint, through middle: CGPoint, to end: CGPoint, thickness: CGFloat, form: Form
+  ) {
     self.form = form
     line = SampledCurve(from: start, through: middle, to: end)
     unit = min(thickness, line.length / (form == .double ? 9 : 6))

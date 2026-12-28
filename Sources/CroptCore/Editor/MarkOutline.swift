@@ -36,7 +36,7 @@ struct MarkOutline {
   func prepare(_ canvas: AnnotationCanvas) {
     let scale = canvas.shadowScale
     canvas.context.setShadow(
-      offset: CGSize(width: 0, height: drop * scale.dy), blur: blur * scale.blur,
+      offset: CGSize(width: 0, height: -drop * scale), blur: blur * scale,
       color: CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.28))
     canvas.context.setStrokeColor(color)
     canvas.context.setFillColor(color)
@@ -44,11 +44,11 @@ struct MarkOutline {
 }
 
 extension AnnotationCanvas {
-  /// Shadows ignore the scale and the direction of the context. This is what to multiply their
-  /// distance and blur with.
-  fileprivate var shadowScale: (dy: CGFloat, blur: CGFloat) {
-    let down = context.convertToDeviceSpace(CGSize(width: 0, height: 1)).height
-    return (down, abs(down))
+  /// What to multiply the size of a shadow with. Shadows ignore the scale of the context, and `ctm`
+  /// has the part of it they ignore: a window at 2x still measures them in points. For them, y
+  /// always grows upwards.
+  fileprivate var shadowScale: CGFloat {
+    hypot(context.ctm.c, context.ctm.d)
   }
 
   /// Fills `path` with the colour of `style`. `unit` is how large its parts are.

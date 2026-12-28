@@ -24,17 +24,18 @@ struct EditorStartTests {
     #expect(editor.tool == .select)
 
     editor.chooseTool(withKey: "r")
-    #expect(editor.style == AnnotationStyle())
+    #expect(editor.style.color == .red)
+    #expect(editor.style.leastOutline == 0.5, "Half a point")
   }
 
-  @Test("The Editor starts with the chosen tool, colour and thickness, also after a restart")
+  @Test("The Editor starts with the chosen tool, colour and size, also after a restart")
   func chosen() async throws {
     let rectangle = try #require(EditorTool.all.first { $0.key == "r" })
     let blue = try #require(AnnotationColor.palette.first { $0.name == "Blue" }).color
     let settings = InMemoryCropt(settings: store).controller.settings
     settings.editorStartingTool = rectangle
     settings[.editorColor] = blue
-    settings[.editorThickness] = 10
+    settings[.editorStep] = .extraLarge
 
     let editor = try await openEditor(in: InMemoryCropt(screen: screen, settings: store))
     #expect(editor.tool == rectangle)
@@ -43,21 +44,21 @@ struct EditorStartTests {
 
     let drawn = try #require(editor.content.annotations.first)
     #expect(drawn.style.color == blue)
-    #expect(drawn.style.thickness == 10)
+    #expect(drawn.style.thickness == 4, "2.25 × 0.6 × 3, the unit of a small image")
   }
 
   @Test("Text and Counters start with the chosen colour, and with sizes of their own")
   func writing() async throws {
     let cropt = InMemoryCropt(screen: screen, settings: store)
     cropt.controller.settings[.editorColor] = .black
-    cropt.controller.settings[.editorThickness] = 2
+    cropt.controller.settings[.editorStep] = .extraSmall
 
     let editor = try await openEditor(in: cropt)
 
     for key in ["t", "n"] {
       editor.chooseTool(withKey: key)
       #expect(editor.style.color == .black)
-      #expect(editor.style.thickness > 20)
+      #expect(editor.style.thickness > 4)
     }
     // From then on, each keeps its own.
     editor.restyle { $0.color = .red }
@@ -71,16 +72,16 @@ struct EditorStartTests {
     let settings = InMemoryCropt(settings: store).controller.settings
     settings.editorStartingTool = highlighter
     settings[.editorColor] = .black
-    settings[.editorThickness] = 2
+    settings[.editorStep] = .extraSmall
 
     let editor = try await openEditor(in: InMemoryCropt(screen: screen, settings: store))
 
     #expect(editor.tool == highlighter)
     #expect(editor.style.color == AnnotationColor.palette.first { $0.name == "Yellow" }?.color)
-    #expect(editor.style.thickness == 28)
+    #expect(editor.style.thickness == 5)
     editor.chooseTool(withKey: "p")
     #expect(editor.style.color == .black)
-    #expect(editor.style.thickness == 2)
+    #expect(editor.style.thickness == 1)
   }
 
   @Test("What the user changes in one Editor does not change how the next one starts")

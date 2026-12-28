@@ -175,7 +175,9 @@ struct NewAnnotationStyles {
   /// The style of the next Annotation of `kind`. Without a kind, only the colour means something.
   subscript(kind: (any Annotation.Type)?) -> AnnotationStyle {
     get {
-      guard let kind else { return AnnotationStyle(color: sharedColor, thickness: 1, leastOutline: nil) }
+      guard let kind else {
+        return AnnotationStyle(color: sharedColor, thickness: 1, leastOutline: nil)
+      }
       var style =
         changed[ObjectIdentifier(kind)]
         ?? AnnotationStyle(
