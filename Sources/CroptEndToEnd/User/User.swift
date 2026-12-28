@@ -13,6 +13,9 @@ final class User {
   let mac: TestMac
   /// What the user did, for the message of a failure.
   private(set) var steps: [String] = []
+  /// How many clicks, drags, keys and choices from a menu it took. Typing a value belongs to the
+  /// click on its field.
+  private(set) var actionCount = 0
   /// Something that goes wrong today and has a ticket. See `knownFailure`.
   private(set) var knownFailures: [String] = []
 
@@ -281,6 +284,7 @@ final class User {
     // The first is never before now, or it would seem older than a window that just appeared.
     time = count == 1 ? max(time, ProcessInfo.processInfo.systemUptime) + 1 : time + 0.1
     pressed = (window, button, count)
+    if count == 1 { actionCount += 1 }
     clickNumber += 1
     guard !activate(window, at: point) else { return }
     addMouse(button == .left ? .leftMouseDown : .rightMouseDown, at: point)
@@ -389,6 +393,7 @@ final class User {
 
   func press(_ key: Key, _ modifiers: NSEvent.ModifierFlags = []) async {
     step("press \(key)")
+    actionCount += 1
     addKey(key.rawValue, code: key.code, modifiers)
     await settle()
   }
@@ -397,6 +402,7 @@ final class User {
   func pressCommand(_ letter: String) async {
     let isCapital = letter != letter.lowercased()
     let modifiers: NSEvent.ModifierFlags = isCapital ? [.command, .shift] : .command
+    actionCount += 1
     step("press \(modifiers.contains(.shift) ? "⇧" : "")⌘\(letter.uppercased())")
     addKey(letter, code: Self.code(of: letter), modifiers)
     await settle()
@@ -475,6 +481,7 @@ final class User {
     _ title: String, file: String = #fileID, line: Int = #line
   ) async throws {
     step("choose “\(title)” from the menu bar")
+    actionCount += 1
     let titles = mac.menuBar.titles
     guard let menu = mac.menuBar.menu else {
       throw Failure("there is no icon in the menu bar", file: file, line: line)
@@ -490,6 +497,7 @@ final class User {
     _ keys: KeyCombination, file: String = #fileID, line: Int = #line
   ) async throws {
     step("press a global shortcut")
+    actionCount += 1
     guard mac.hotKeys.press(keys) else {
       throw Failure("Cropt does not listen for these keys", file: file, line: line)
     }

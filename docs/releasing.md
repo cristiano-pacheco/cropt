@@ -43,12 +43,12 @@ Releases must always use the same certificate, or users have to grant Screen Rec
 6. Rename that folder and save. Cropt says what is wrong and offers another folder.
 7. Drag a Thumbnail and an edited image into Finder, Mail, a chat app and a page in a browser.
 8. Copy an image and paste it into the same apps.
-9. With an Editor open, click another app, the wallpaper and Show Desktop, and come back from the menu bar. No change is lost.
-10. Capture over an app in full screen, and in another Space.
+9. With an Editor open and an arrow in it, click another app, then the wallpaper, minimise it, and use Show Desktop and Hide Others. Each time the Thumbnail shows the arrow, and a click on it brings the Editor back.
+10. Capture over an app in full screen, and in another Space. Move the Editor by its top bar and make it full screen.
 11. With a second display of another scale, capture on each and move an Editor from one to the other.
 12. With the dark theme, look at every window, menu and question. The windows are light with dark text.
 13. Turn on **Start at login**, log out with an unsaved Capture, and log in again. Cropt asks before it quits, and starts by itself.
-14. Turn on VoiceOver, and capture, edit and save without the pointer.
+14. Turn on VoiceOver, and capture, edit, save and undo a × without the pointer. VoiceOver reads the note that takes the place of the Thumbnail. Turn on **Keyboard navigation** in System Settings: Tab reaches every button of the Editor.
 15. Take the permission away in System Settings and capture. Cropt says what to do.
 
 ## Signing secrets

@@ -10,6 +10,8 @@ final class TestScreen: ScreenCapturing {
   /// What Cropt sees when it asks for the windows on screen, from front to back.
   var windows: [ScreenWindow] = []
   let hasPermission = true
+  /// What a Window Capture gives, when it is larger than any display.
+  var windowPicture: Picture?
   /// Called when Cropt takes an image of the display.
   var willCapture: (() -> Void)?
 
@@ -53,7 +55,8 @@ final class TestScreen: ScreenCapturing {
     of window: ScreenWindow, includesShadow: Bool
   ) async throws(ScreenCaptureError) -> WindowImage {
     guard windows.contains(window) else { throw .windowGone }
-    return WindowImage(image: try image(picture(at: window.frame)), pixelsPerPoint: scale)
+    return WindowImage(
+      image: try image(windowPicture ?? picture(at: window.frame)), pixelsPerPoint: scale)
   }
 
   /// One image: this display never changes.

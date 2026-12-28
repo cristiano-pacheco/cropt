@@ -151,7 +151,8 @@ final class ThumbnailView: NSView, PointerFollowing {
   override func mouseExited(with event: NSEvent) { isUnderPointer = false }
 
   private func fadeActions() {
-    let motion = isUnderPointer ? Motion.hoverLayerAppears : .hoverLayerLeaves
+    let motion = (isUnderPointer ? Motion.hoverLayerAppears : .hoverLayerLeaves)
+      .following(.current)
     if isUnderPointer { actions.isHidden = false }
     NSAnimationContext.runAnimationGroup { context in
       context.duration = motion.duration

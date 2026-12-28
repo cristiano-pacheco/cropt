@@ -10,6 +10,8 @@ final class TestClipboard {
   private let real = NSPasteboard.general
   private let realCount: Int
   private var wroteToReal = false
+  /// Whether macOS takes no image now.
+  var refusesImages = false
 
   init() {
     realCount = real.changeCount
@@ -40,6 +42,17 @@ final class TestClipboard {
     }
     original = MethodReplacement.replace("clearContents", of: NSPasteboard.self, with: clear)
       .function(Clear.self)
+
+    typealias SetData = @convention(c) (NSPasteboard, Selector, NSData, NSString) -> Bool
+    let setName = "setData:forType:"
+    var originalSet: SetData?
+    let set: @MainActor @convention(block) (NSPasteboard, NSData, NSString) -> Bool = {
+      [weak self] pasteboard, data, type in
+      if self?.refusesImages == true { return false }
+      return originalSet?(pasteboard, NSSelectorFromString(setName), data, type) ?? false
+    }
+    originalSet = MethodReplacement.replace(setName, of: NSPasteboard.self, with: set)
+      .function(SetData.self)
 
     // The older way to start a write. Nothing can be written without one of the two.
     typealias Declare = @convention(c) (NSPasteboard, Selector, NSArray, AnyObject?) -> Int

@@ -11,6 +11,11 @@ final class MessageWindow: MessagePresenting {
   }
 
   func present(_ message: AppMessage) async -> Bool {
+    let response = Self.alert(for: message).runInFront(activating: application)
+    return message.actionTitle != nil && response == .alertFirstButtonReturn
+  }
+
+  static func alert(for message: AppMessage) -> NSAlert {
     let alert = NSAlert()
     alert.messageText = message.title
     alert.informativeText = message.text
@@ -26,9 +31,7 @@ final class MessageWindow: MessagePresenting {
     } else {
       alert.addButton(withTitle: "OK")
     }
-
-    let response = alert.runInFront(activating: application)
-    return message.actionTitle != nil && response == .alertFirstButtonReturn
+    return alert
   }
 }
 
