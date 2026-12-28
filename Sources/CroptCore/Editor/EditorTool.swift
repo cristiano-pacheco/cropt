@@ -69,6 +69,8 @@ struct EditorPress {
   let selected: (any Annotation)?
   /// How to draw a new Annotation of the tool's kind.
   let style: AnnotationStyle
+  /// The image itself, for what looks at its pixels.
+  let levels: ImageLevels
   /// Whether the user has yet to draw the crop.
   var isCropUntouched = false
 

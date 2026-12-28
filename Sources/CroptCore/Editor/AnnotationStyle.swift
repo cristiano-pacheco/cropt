@@ -120,8 +120,12 @@ public struct StyleControls: Sendable {
       public let value: CGFloat
     }
 
-    init(title: String) {
+    /// Whether they are sizes of a font, which people know in points.
+    let isText: Bool
+
+    init(title: String, isText: Bool = false) {
       self.title = title
+      self.isText = isText
     }
   }
 
@@ -170,6 +174,12 @@ struct NewAnnotationStyles {
     self.step = step
     self.hasOutline = hasOutline
     self.scale = scale
+  }
+
+  /// The sizes to offer for `kind`.
+  func sizes(of kind: any Annotation.Type) -> [StyleControls.Sizes.Option] {
+    kind.controls.sizes?.isText == true
+      ? scale.fontSizes(of: kind, at: step) : scale.sizes(of: kind)
   }
 
   /// The style of the next Annotation of `kind`. Without a kind, only the colour means something.
