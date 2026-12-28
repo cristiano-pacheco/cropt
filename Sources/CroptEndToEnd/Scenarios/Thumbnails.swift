@@ -113,6 +113,10 @@ extension Scenario {
       user.keepPicture(of: pin, as: "pin")
       try check(user.mac.clipboard.picture, is: picture, "the copied image")
 
+      try await user.click("Pin Options", in: pin, choosing: "Save")
+      try check(await user.savedPicture(), is: picture, "the saved file")
+      _ = try await user.control("Saved", in: pin)
+
       try await user.click("Pin Options", in: pin, choosing: "Edit")
       try await user.wait(for: "the Editor") { user.editorWindows.count == 1 }
       await user.pressCommand("w")
