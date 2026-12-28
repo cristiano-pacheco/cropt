@@ -16,25 +16,30 @@ struct EditorToolbar: View {
   let undo: () -> Void
   let redo: () -> Void
   let zoom: (ZoomChange) -> Void
+  /// Gives the keyboard back to the image.
+  let focusImage: () -> Void
 
   var body: some View {
     VStack(spacing: 0) {
       HStack(spacing: 14) {
-        tools
-        Spacer(minLength: 0)
-        HStack(spacing: 4) {
-          IconButton("Undo (⌘Z)", symbol: "arrow.uturn.backward") { undo() }
-            .disabled(!editor.canUndo)
-          IconButton("Redo (⇧⌘Z)", symbol: "arrow.uturn.forward") { redo() }
-            .disabled(!view.canRedo(in: editor))
+        if editor.isCropping {
+          IconButton("Crop (C)", symbol: EditorTool.crop.symbol, isChosen: true) {}
+          Spacer(minLength: 0)
+          CropControls(editor: editor, focusImage: focusImage)
+          Spacer(minLength: 0)
+          CropFinish(editor: editor, focusImage: focusImage)
+        } else {
+          tools
+          Spacer(minLength: 0)
+          history
+          exportControls
         }
-        exportControls
       }
       .frame(height: Self.toolRowHeight)
       Rectangle().fill(Color(white: 0.9)).frame(height: 1)
       HStack(spacing: 14) {
-        if editor.tool == .crop {
-          CropOptions(editor: editor)
+        if editor.isCropping {
+          history
         } else {
           StyleOptions(editor: editor)
         }
@@ -48,6 +53,15 @@ struct EditorToolbar: View {
     .foregroundStyle(.black)
     .background(.white)
     .overlay(alignment: .bottom) { Rectangle().fill(Color(white: 0.8)).frame(height: 1) }
+  }
+
+  private var history: some View {
+    HStack(spacing: 4) {
+      IconButton("Undo (⌘Z)", symbol: "arrow.uturn.backward") { undo() }
+        .disabled(!editor.canUndo)
+      IconButton("Redo (⇧⌘Z)", symbol: "arrow.uturn.forward") { redo() }
+        .disabled(!view.canRedo(in: editor))
+    }
   }
 
   /// Every tool, with a line between the groups.
