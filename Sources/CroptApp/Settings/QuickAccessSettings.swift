@@ -9,14 +9,9 @@ struct QuickAccessSettings: View {
     SettingsPage {
       SettingsSection("Thumbnails") {
         SettingsMenu(
-          title: "Corner of the screen", value: settings[.quickAccessCorner].title
-        ) {
-          Picker("Corner of the screen", selection: settings.binding(.quickAccessCorner)) {
-            ForEach(ScreenCorner.allCases, id: \.self) { Text($0.title) }
-          }
-          .pickerStyle(.inline)
-          .labelsHidden()
-        }
+          title: "Corner of the screen",
+          groups: [ScreenCorner.allCases.map { .init(value: $0, title: $0.title) }],
+          chosen: settings.binding(.quickAccessCorner))
         SettingsChoice(
           title: "Size", options: ThumbnailSize.allCases.map { ($0, $0.title) },
           chosen: settings.binding(.thumbnailSize))

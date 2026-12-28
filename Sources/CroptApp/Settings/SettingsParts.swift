@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Everything on one tab: cards with a title above each.
@@ -86,43 +87,92 @@ private struct RowToggleStyle: ToggleStyle {
         .labelsHidden()
         .controlSize(.small)
     }
+    // A click on the name works too.
+    .contentShape(Rectangle())
+    .onTapGesture { configuration.isOn.toggle() }
   }
 }
 
-/// A pill that opens a menu of macOS, for a list that can be longer than the window. `items` are
-/// the menu, usually a `Picker` in the style `inline`.
-struct SettingsMenu<Items: View>: View {
+/// A pill that opens a menu of macOS, for a list that can be longer than the window.
+struct SettingsMenu<Value: Hashable>: View {
+  struct Option {
+    let value: Value
+    let title: String
+    var symbol: String?
+  }
+
   let title: String
-  let value: String
-  var symbol: String?
-  @ViewBuilder let items: Items
+  /// A line lies between two groups.
+  let groups: [[Option]]
+  @Binding var chosen: Value
+  @State private var anchor = NSView()
 
   var body: some View {
+    let option = groups.joined().first { $0.value == chosen }
     LabeledContent {
-      Menu {
-        items
-      } label: {
+      Button(action: open) {
         HStack(spacing: 6) {
-          if let symbol {
-            Image(systemName: symbol).font(.design(Typeface.barIcon)).accessibilityHidden(true)
+          if let symbol = option?.symbol {
+            Image(systemName: symbol).font(.design(Typeface.barIcon))
           }
-          Text(value)
+          Text(option?.title ?? "")
           Image(systemName: "chevron.down")
             .font(.design(Typeface.chevron))
             .foregroundStyle(DesignColor.textSecondary)
-            .accessibilityHidden(true)
         }
       }
-      .menuStyle(.button)
-      .menuIndicator(.hidden)
       .buttonStyle(PillButtonStyle())
-      .fixedSize()
+      .background { MenuAnchor(view: anchor).accessibilityHidden(true) }
       .accessibilityLabel(title)
-      .accessibilityValue(value)
+      .accessibilityValue(option?.title ?? "")
     } label: {
       Text(title).accessibilityHidden(true)
     }
   }
+
+  private func open() {
+    let menu = NSMenu()
+    menu.appearance = NSAppearance(named: .aqua)
+    for (index, group) in groups.enumerated() {
+      if index > 0 { menu.addItem(.separator()) }
+      for option in group {
+        let item = ActionItem(option.title) { chosen = option.value }
+        item.image = option.symbol.flatMap {
+          NSImage(systemSymbolName: $0, accessibilityDescription: nil)
+        }
+        item.state = option.value == chosen ? .on : .off
+        menu.addItem(item)
+      }
+    }
+    // Under the pill.
+    let bottom = anchor.isFlipped ? anchor.bounds.maxY + 4 : anchor.bounds.minY - 4
+    menu.popUp(positioning: nil, at: CGPoint(x: anchor.bounds.minX, y: bottom), in: anchor)
+  }
+}
+
+/// Where a menu opens.
+private struct MenuAnchor: NSViewRepresentable {
+  let view: NSView
+
+  func makeNSView(context: Context) -> NSView { view }
+  func updateNSView(_ view: NSView, context: Context) {}
+}
+
+private final class ActionItem: NSMenuItem {
+  private let choose: () -> Void
+
+  init(_ title: String, choose: @escaping () -> Void) {
+    self.choose = choose
+    super.init(title: title, action: #selector(chosen), keyEquivalent: "")
+    target = self
+  }
+
+  @available(*, unavailable)
+  required init(coder: NSCoder) {
+    fatalError("ActionItem is only created in code")
+  }
+
+  @objc private func chosen() { choose() }
 }
 
 /// A few choices beside each other, of which one is chosen.

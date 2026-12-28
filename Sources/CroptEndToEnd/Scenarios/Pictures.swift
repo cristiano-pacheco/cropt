@@ -181,6 +181,28 @@ extension Scenario {
       _ = try await user.thumbnail()
     },
 
+    // No scenario can make the drawing slow, so the view gets a Thumbnail without a picture.
+    Scenario("Pictures of a Thumbnail that waits for its picture", showing: .light) { user in
+      let info = CaptureInfo(takenAt: user.mac.clock.now, pixelsPerPoint: user.mac.screen.scale)
+      guard let image = Picture.ofPlaces(width: 300, height: 200)?.image,
+        let original = Export(encoding: image, info: info)
+      else { throw Failure("there is no image") }
+      let size = ThumbnailSize.medium.points
+      let view = ThumbnailView(
+        thumbnail: Thumbnail(
+          id: .init(number: 1), preview: nil, sizeOnScreen: size, original: original),
+        size: size,
+        handlers: ThumbnailHandlers(
+          perform: { _, _ in }, bringBack: { _ in }, holdReceipt: { _, _ in },
+          prepareForDragging: { _ in }, fileForDragging: { _ in nil }, dragEnded: { _, _ in }))
+      let window = FloatingPanel(frame: CGRect(origin: CGPoint(x: 40, y: 40), size: size))
+      window.contentView = view
+      window.orderFrontRegardless()
+      try await Task.sleep(for: .milliseconds(400))
+      try await user.checkPicture(of: window, as: "thumbnail/updating")
+      window.close()
+    },
+
     Scenario("Pictures of a small Thumbnail", showing: .light) { user in
       user.capturesToLose = 1
       try user.mac.settings.set(.thumbnailSize, to: .small)
