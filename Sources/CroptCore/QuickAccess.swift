@@ -182,7 +182,10 @@ final class QuickAccess {
   /// Saves the current image, from the Thumbnail or its Editor.
   func save(_ id: Thumbnail.ID) async {
     guard let thumbnail = thumbnail(id) else { return }
-    _ = await save(currentImage(of: thumbnail), of: id)
+    let image = currentImage(of: thumbnail)
+    // Once for each version, or an impatient second click would write a second file.
+    guard runningSave(of: image, from: id) == nil else { return }
+    _ = await save(image, of: id)
   }
 
   // The three below return whether it worked. The Thumbnail does not have to be in the stack.
@@ -197,10 +200,6 @@ final class QuickAccess {
   }
 
   private func save(_ image: CurrentImage, of id: Thumbnail.ID) async -> Bool {
-    // Once for each version, or an impatient second click would write a second file.
-    if lastSave[id] == image.id, let save = running.newest(.save, from: .thumbnail(id)) {
-      return await save.value
-    }
     lastSave[id] = image.id
     return await run(.save, on: id) { [self] in
       let export = await image.export()
@@ -211,6 +210,10 @@ final class QuickAccess {
       show()
       return true
     }
+  }
+
+  private func runningSave(of image: CurrentImage, from id: Thumbnail.ID) -> Task<Bool, Never>? {
+    lastSave[id] == image.id ? running.newest(.save, from: .thumbnail(id)) : nil
   }
 
   private func pin(
@@ -449,6 +452,7 @@ final class QuickAccess {
 
   /// Saves, unless the user did that from the Thumbnail in the meantime.
   private func saveOnce(_ image: CurrentImage, of id: Thumbnail.ID) async -> Bool {
+    if let save = runningSave(of: image, from: id) { return await save.value }
     if thumbnail(id)?.savedImages.contains(image.id) == true { return true }
     return await save(image, of: id)
   }

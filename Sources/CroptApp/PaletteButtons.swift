@@ -15,10 +15,12 @@ struct PaletteButtons: View {
         } label: {
           Circle()
             .fill(Color(cgColor: color.cgColor))
-            .stroke(Color(white: 0.6), lineWidth: 1)
+            .stroke(DesignColor.swatchEdge, lineWidth: 0.5)
             .frame(width: 16, height: 16)
             .padding(3)
-            .overlay { if isChosen { Circle().stroke(.black, lineWidth: 2) } }
+            .overlay {
+              if isChosen { Circle().stroke(DesignColor.accent, lineWidth: Metrics.focusRing) }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

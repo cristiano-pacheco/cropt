@@ -346,6 +346,11 @@ final class User {
     case enter = "\r"
     case delete = "\u{7f}"
     case tab = "\t"
+    // The arrow keys, as AppKit writes them.
+    case up = "\u{F700}"
+    case down = "\u{F701}"
+    case left = "\u{F702}"
+    case right = "\u{F703}"
 
     fileprivate var code: UInt16 {
       switch self {
@@ -353,6 +358,10 @@ final class User {
       case .enter: 36
       case .delete: 51
       case .tab: 48
+      case .up: 126
+      case .down: 125
+      case .left: 123
+      case .right: 124
       }
     }
   }
