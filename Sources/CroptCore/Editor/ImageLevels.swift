@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// The image being edited, with smaller and smaller copies of it.
 ///
@@ -13,6 +14,9 @@ struct ImageLevels: Sendable {
 
   /// Smaller copies than this are not worth making.
   private static let smallestSide = 512
+
+  /// How many pixels of one line `brightness` reads at most.
+  private static let longestRead = 4096
 
   /// Unpacks `image` and makes the copies, away from the main thread. Returns `nil` when there is
   /// not enough memory.
@@ -54,6 +58,56 @@ struct ImageLevels: Sendable {
       in: CGRect(
         x: part.minX * scale.width, y: part.minY * scale.height,
         width: part.width * scale.width, height: part.height * scale.height))
+  }
+
+  /// How bright the image is, from 0 to 255, at evenly spaced places of some columns, or of rows
+  /// when not `isVertical`. `side` is the part of those lines to look at. Gives one list for each
+  /// line, or `nil` when macOS cannot draw them. The places are in no particular order.
+  func brightness(
+    of lines: Range<Int>, isVertical: Bool, along side: Range<CGFloat>, samples: Int
+  ) -> [[UInt8]]? {
+    let start = Int(max(0, side.lowerBound))
+    let length = Int(min(side.upperBound, isVertical ? size.height : size.width)) - start
+    let count = min(samples, length)
+    guard count > 0, !lines.isEmpty,
+      let space = CGColorSpace(name: CGColorSpace.genericGrayGamma2_2)
+    else { return nil }
+    let (width, height) = isVertical ? (lines.count, count) : (count, lines.count)
+    guard
+      let canvas = CGContext.canvas(
+        width: width, height: height, in: space, layout: CGImageAlphaInfo.none.rawValue)
+    else { return nil }
+    canvas.setFillColor(CGColor(gray: 1, alpha: 1))
+    canvas.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    canvas.interpolationQuality = .none
+    // Core Graphics reads all of what it draws smaller. So of very long lines it gets only some
+    // parts, spread over the whole length.
+    let parts = length > Self.longestRead ? 32 : 1
+    let partLength = min(length, Self.longestRead) / parts
+    let partCount = count / parts
+    for index in 0..<parts {
+      let place = start + index * length / parts
+      let area =
+        isVertical
+        ? CGRect(x: lines.lowerBound, y: place, width: lines.count, height: partLength)
+        : CGRect(x: place, y: lines.lowerBound, width: partLength, height: lines.count)
+      guard let part = levels[0].cropping(to: area) else { return nil }
+      let target =
+        isVertical
+        ? CGRect(x: 0, y: index * partCount, width: width, height: partCount)
+        : CGRect(x: index * partCount, y: 0, width: partCount, height: height)
+      canvas.draw(part, in: target)
+    }
+    guard let image = canvas.makeImage(), let data = image.dataProvider?.data as Data? else {
+      return nil
+    }
+    let bytes = [UInt8](data)
+    let row = image.bytesPerRow
+    guard bytes.count >= row * (height - 1) + width else { return nil }
+    if isVertical {
+      return (0..<width).map { x in (0..<height).map { bytes[$0 * row + x] } }
+    }
+    return (0..<height).map { Array(bytes[($0 * row)..<($0 * row + width)]) }
   }
 
   /// An empty drawing area in sRGB. It keeps the transparency of the image.

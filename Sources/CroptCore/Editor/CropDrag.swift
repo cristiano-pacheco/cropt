@@ -6,6 +6,8 @@ struct CropDrag: EditorDrag {
   private let part: CropPart
   /// How far the pointer has to go, in pixels. A click with a shaky hand must not draw a crop.
   private let threshold: CGFloat
+  /// Where the crop caught hold of the image in the last step.
+  private(set) var snap = CropSnap()
 
   init(_ press: EditorPress) {
     self.press = press
@@ -17,34 +19,51 @@ struct CropDrag: EditorDrag {
     threshold = part == .outside ? (isFirst ? 3 : 8) * press.pointLength : 0
   }
 
-  func content(at point: CGPoint) -> EditorContent { content(at: point, with: []) }
+  mutating func content(at point: CGPoint) -> EditorContent { content(at: point, with: []) }
 
-  func content(at point: CGPoint, with modifiers: DragModifiers) -> EditorContent {
+  mutating func content(at point: CGPoint, with modifiers: DragModifiers) -> EditorContent {
+    snap = CropSnap()
     var content = press.content
     let distance = press.distance(to: point)
     guard hypot(distance.dx, distance.dy) > threshold else { return content }
     let ratio = content.cropRatio.value(for: press.imageSize)
     let keepsShape = modifiers.contains(.shift)
+    let snapping =
+      modifiers.contains(.command)
+      ? nil : CropSnapping(levels: press.levels, pointLength: press.pointLength)
 
     switch part {
     case .inside:
-      content.crop = CropGeometry(image: press.imageSize, ratio: ratio)
-        .moving(content.crop, by: distance)
+      let geometry = CropGeometry(image: press.imageSize, ratio: ratio)
+      let moved = snapping?.moving(content.crop, by: distance, in: geometry)
+      content.crop = moved?.crop ?? geometry.moving(content.crop, by: distance)
+      snap = moved?.snap ?? snap
     case .handle(let handle):
       let present = keepsShape ? content.crop.width / content.crop.height : nil
-      let geometry = CropGeometry(image: press.imageSize, ratio: ratio ?? present)
       // Follows the distance, not the pointer itself, so the edge does not jump at the start.
       let position = handle.position(on: content.crop)
-      let target = CGPoint(x: position.x + distance.dx, y: position.y + distance.dy)
-      content.crop = geometry.resizing(content.crop, with: handle, to: target)
+      content.crop = resized(
+        content.crop, with: handle,
+        to: CGPoint(x: position.x + distance.dx, y: position.y + distance.dy),
+        in: CropGeometry(image: press.imageSize, ratio: ratio ?? present), snapping)
     case .outside:
-      let geometry = CropGeometry(image: press.imageSize, ratio: ratio ?? (keepsShape ? 1 : nil))
       let start = CGPoint(
         x: min(max(press.point.x, 0), press.imageSize.width).rounded(),
         y: min(max(press.point.y, 0), press.imageSize.height).rounded())
-      content.crop = geometry.resizing(
-        CGRect(origin: start, size: .zero), with: .bottomRight, to: point)
+      content.crop = resized(
+        CGRect(origin: start, size: .zero), with: .bottomRight, to: point,
+        in: CropGeometry(image: press.imageSize, ratio: ratio ?? (keepsShape ? 1 : nil)), snapping)
     }
     return content
+  }
+
+  private mutating func resized(
+    _ crop: CGRect, with handle: BoxHandle, to point: CGPoint, in geometry: CropGeometry,
+    _ snapping: CropSnapping?
+  ) -> CGRect {
+    guard let snapping else { return geometry.resizing(crop, with: handle, to: point) }
+    let resized = snapping.resizing(crop, with: handle, to: point, in: geometry)
+    snap = resized.snap
+    return resized.crop
   }
 }
