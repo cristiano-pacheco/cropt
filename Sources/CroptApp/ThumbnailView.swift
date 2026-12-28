@@ -24,19 +24,18 @@ final class ThumbnailView: NSView {
   private let id: Thumbnail.ID
   private let handlers: ThumbnailHandlers
   private let buttonRow = NSStackView()
+  private let preview: DraggableImage
   private var shownButtons: [ThumbnailButton] = []
 
   init(thumbnail: Thumbnail, size: CGSize, handlers: ThumbnailHandlers) {
     self.id = thumbnail.id
     self.handlers = handlers
-    super.init(frame: CGRect(origin: .zero, size: size))
-
-    // Never larger than it was on screen, so a small Capture is not enlarged.
-    let preview = DraggableImage(
-      NSImage(cgImage: thumbnail.preview, size: thumbnail.sizeOnScreen),
+    preview = DraggableImage(
+      Self.image(of: thumbnail),
       label: "Capture. Drag it into another app.",
       fileForDragging: { handlers.fileForDragging(thumbnail.id) },
       fileWasDropped: { handlers.fileWasDropped(thumbnail.id) })
+    super.init(frame: CGRect(origin: .zero, size: size))
     preview.frame = CGRect(
       x: Self.padding, y: Self.buttonRowHeight,
       width: size.width - 2 * Self.padding,
@@ -53,7 +52,7 @@ final class ThumbnailView: NSView {
       buttonRow.centerYAnchor.constraint(
         equalTo: bottomAnchor, constant: -Self.buttonRowHeight / 2),
     ])
-    show(thumbnail.buttons)
+    show(thumbnail)
     addTrackingArea(
       NSTrackingArea(
         rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseEnteredAndExited], owner: self))
@@ -63,8 +62,19 @@ final class ThumbnailView: NSView {
     handlers.prepareForDragging(id)
   }
 
-  /// Changes the buttons when they are not the ones on screen, for example after a save.
-  func show(_ buttons: [ThumbnailButton]) {
+  /// Never larger than it was on screen, so a small Capture is not enlarged. While Cropt still
+  /// draws an edited image, a pencil takes its place.
+  private static func image(of thumbnail: Thumbnail) -> NSImage {
+    if let preview = thumbnail.preview {
+      return NSImage(cgImage: preview, size: thumbnail.sizeOnScreen)
+    }
+    return NSImage(systemSymbolName: "pencil", accessibilityDescription: nil) ?? NSImage()
+  }
+
+  /// Changes the picture and the buttons, for example after an edit or a save.
+  func show(_ thumbnail: Thumbnail) {
+    preview.image = Self.image(of: thumbnail)
+    let buttons = thumbnail.buttons
     guard buttons != shownButtons else { return }
     shownButtons = buttons
     buttonRow.setViews(buttons.map(makeButton), in: .center)

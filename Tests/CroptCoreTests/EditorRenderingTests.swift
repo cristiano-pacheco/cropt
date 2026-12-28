@@ -119,7 +119,7 @@ struct EditorRenderingTests {
     made.editor.change {
       $0.annotations.append(StampAnnotation(bounds: CGRect(x: 0, y: 0, width: 5, height: 5)))
     }
-    #expect(made.editor.hasUnexportedChanges)
+    #expect(made.editor.canUndo)
     #expect(try await KnownImage.rows(of: copy(made))[0][0] == red)
 
     made.editor.undo()
