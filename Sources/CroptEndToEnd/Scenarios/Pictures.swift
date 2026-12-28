@@ -48,7 +48,6 @@ extension Scenario {
       let bottom = CGRect(origin: window.frame.origin, size: CGSize(width: 420, height: 260))
       try await user.click("Zoom", in: editor)
       try await user.checkPicture(of: window, as: "editor/zoom", part: bottom)
-      user.capturesToLose = 1
     },
 
     Scenario("Pictures of a crop", showing: .light) { user in
@@ -319,7 +318,6 @@ extension Scenario {
     },
 
     Scenario("Pictures of the smallest Editor, and Tab leaves the image", showing: .light) { user in
-      user.capturesToLose = 1
       let editor = try await user.editExample()
       let window = editor.window
       window.setContentSize(window.contentMinSize)
@@ -338,6 +336,7 @@ extension Scenario {
 extension User {
   /// Captures the example app and opens its Editor.
   fileprivate func editExample() async throws -> EditorPage {
+    capturesToLose = 1
     _ = try await captureArea(ExampleScreen.light.page)
     return try await edit()
   }
@@ -369,6 +368,9 @@ extension User {
   fileprivate func checkOverlay(_ panel: NSWindow, as name: String, part: CGRect) async throws {
     step("look at \(name)")
     try await waitUntilBackgroundRests()
-    checkPicture(drawing(of: panel, part: part, over: mac.screen.picture), as: name)
+    let picture = try await restingDrawing {
+      drawing(of: panel, part: part, over: mac.screen.picture)
+    }
+    checkPicture(picture, as: name)
   }
 }
