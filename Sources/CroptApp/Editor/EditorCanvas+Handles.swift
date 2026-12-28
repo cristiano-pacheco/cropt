@@ -3,35 +3,34 @@ import CroptCore
 
 /// What marks the selected Annotation. It is never part of the Export.
 extension EditorCanvas {
-  private static let handleSize: CGFloat = 9
-
   func drawOverlay() {
     if editor.tool == .crop {
       drawCrop()
     } else if let annotation = editor.selectedAnnotation {
       if let frame = annotation.selectionFrame {
-        drawFrame(viewRect(of: frame).insetBy(dx: -3, dy: -3))  // Beside it, not over it.
+        drawFrame(viewRect(of: frame))
       }
       // While typing, the pointer places the insertion point.
       guard !editor.isTyping else { return }
       for handle in annotation.handles(tolerance: toleranceInPixels) {
         switch handle.kind {
-        case .box: drawHandle(at: handle.position)
+        case .box: drawDisc(at: handle.position, diameter: 10)
         case .point: drawRing(at: handle.position)
-        case .middle: drawDisc(at: handle.position)
+        case .middle: drawDisc(at: handle.position, diameter: 11)
         }
       }
     }
   }
 
-  /// White with a dark edge, so it is visible on any image. `rect` is in this view.
-  func drawFrame(_ rect: CGRect) {
-    for (color, width) in [(NSColor.black, 3), (NSColor.white, 1)] as [(NSColor, CGFloat)] {
-      let border = NSBezierPath(rect: rect)
-      border.lineWidth = width
-      color.setStroke()
-      border.stroke()
-    }
+  /// The edge of a box. `rect` is in this view. White beside the line keeps it visible on any image.
+  private func drawFrame(_ rect: CGRect) {
+    let border = NSBezierPath(rect: rect)
+    NSColor.white.withAlphaComponent(0.8).setStroke()
+    border.lineWidth = 2
+    border.stroke()
+    DesignColor.accent.nsColor.setStroke()
+    border.lineWidth = 1
+    border.stroke()
   }
 
   /// The end of a line, which shows through. `position` is on the image.
@@ -45,11 +44,15 @@ extension EditorCanvas {
     ring.stroke()
   }
 
-  /// The middle of a line, which bends it. `position` is on the image.
-  private func drawDisc(at position: CGPoint) {
-    let disc = circle(at: position, diameter: 9)
+  /// The corner or edge of a box, or the middle of a line, which bends it. `position` is on the
+  /// image, and `diameter` is all of it.
+  private func drawDisc(at position: CGPoint, diameter: CGFloat) {
+    let disc = circle(at: position, diameter: diameter - 2)
+    NSGraphicsContext.saveGraphicsState()
+    Elevation(y: 0.5, blur: 2, opacity: 0.35).nsShadow.set()
     NSColor.white.setFill()
-    disc.fill()
+    circle(at: position, diameter: diameter).fill()
+    NSGraphicsContext.restoreGraphicsState()
     DesignColor.accent.nsColor.setStroke()
     disc.lineWidth = 2
     disc.stroke()
@@ -59,17 +62,6 @@ extension EditorCanvas {
     NSBezierPath(
       ovalIn: CGRect(origin: viewPoint(of: position), size: .zero)
         .insetBy(dx: -diameter / 2, dy: -diameter / 2))
-  }
-
-  /// `position` is on the image.
-  func drawHandle(at position: CGPoint) {
-    let square = NSBezierPath(
-      rect: CGRect(origin: viewPoint(of: position), size: .zero)
-        .insetBy(dx: -Self.handleSize / 2, dy: -Self.handleSize / 2))
-    NSColor.white.setFill()
-    square.fill()
-    NSColor.black.setStroke()
-    square.stroke()
   }
 }
 

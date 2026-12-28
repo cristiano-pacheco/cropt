@@ -10,6 +10,8 @@ final class TestScreen: ScreenCapturing {
   /// What Cropt sees when it asks for the windows on screen, from front to back.
   var windows: [ScreenWindow] = []
   let hasPermission = true
+  /// Called when Cropt takes an image of the display.
+  var willCapture: (() -> Void)?
 
   init(size: CGSize, scale: CGFloat) throws {
     self.scale = scale
@@ -38,11 +40,13 @@ final class TestScreen: ScreenCapturing {
   func openPermissionSettings() {}
 
   func image(of display: Display) async throws(ScreenCaptureError) -> CGImage {
-    try image(picture)
+    willCapture?()
+    return try image(picture)
   }
 
   func imagesOfAllDisplays() async throws(ScreenCaptureError) -> [Display.ID: CGImage] {
-    [CGMainDisplayID(): try image(picture)]
+    willCapture?()
+    return [CGMainDisplayID(): try image(picture)]
   }
 
   func image(

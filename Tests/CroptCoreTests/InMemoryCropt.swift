@@ -5,7 +5,8 @@ import Testing
 /// A whole Cropt in memory: the controller and everything macOS would give it.
 ///
 /// Thumbnails and Editors stay open after a copy, a save or a drop, unlike by default, so that a test
-/// can go on with them. `RecentlyClosedTests` tests the other way.
+/// can go on with them. `RecentlyClosedTests` tests the other way. Without `settings` of its own,
+/// Editors start with Select. `EditorStartTests` tests what they really start with.
 @MainActor
 struct InMemoryCropt {
   let application = InMemoryApplication()
@@ -49,6 +50,7 @@ struct InMemoryCropt {
       keyboard: keyboard, namePrompt: namePrompt, menuBar: menuBar, sounds: sounds,
       loginItem: loginItem, tallestScrollingCapture: tallestScrollingCapture)
     controller.settings[.closesAfterExport] = closesAfterExport
+    if settings == nil { controller.settings.editorFixedTool = .select }
   }
 
   /// Lets the user capture `rect` of `display`.

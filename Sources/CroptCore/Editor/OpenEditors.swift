@@ -77,10 +77,7 @@ final class OpenEditors {
       return false
     }
     let editor = Editor(
-      id: Editor.ID(number: nextNumber), image: levels, of: thumbnail,
-      tool: settings.editorStartingTool,
-      styles: settings.editorStartingStyles(
-        for: levels.size, pixelsPerPoint: thumbnail.original.info.pixelsPerPoint))
+      id: Editor.ID(number: nextNumber), image: levels, of: thumbnail, settings: settings)
     nextNumber += 1
     items.append(Item(editor: editor, made: thumbnail.export))
     windows.show(editor, on: display)

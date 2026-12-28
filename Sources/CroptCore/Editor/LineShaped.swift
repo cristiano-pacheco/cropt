@@ -5,7 +5,7 @@ import CoreGraphics
 protocol LineShaped: DrawnByDragging {
   var start: CGPoint { get set }
   var end: CGPoint { get set }
-  init(start: CGPoint, end: CGPoint, style: AnnotationStyle)
+  init(id: AnnotationID, start: CGPoint, end: CGPoint, style: AnnotationStyle)
 }
 
 extension LineShaped {
@@ -13,13 +13,15 @@ extension LineShaped {
   static var drawingHandle: AnnotationHandle.Kind { .end }
 
   init(at point: CGPoint, style: AnnotationStyle) {
-    self.init(start: point.onWholePixels, end: point.onWholePixels, style: style)
+    self.init(
+      id: AnnotationID(), start: point.onWholePixels, end: point.onWholePixels, style: style)
   }
 
   /// Goes up, from left to right.
   static func example(in box: CGRect, style: AnnotationStyle) -> (any Annotation)? {
     Self(
-      start: CGPoint(x: box.minX, y: box.maxY), end: CGPoint(x: box.maxX, y: box.minY),
+      id: AnnotationID(), start: CGPoint(x: box.minX, y: box.maxY),
+      end: CGPoint(x: box.maxX, y: box.minY),
       style: style)
   }
 
@@ -38,6 +40,25 @@ extension LineShaped {
 
   mutating func resize(with handle: AnnotationHandle.Kind, to point: CGPoint) {
     moveEnd(handle, to: point)
+  }
+
+  mutating func resizeEvenly(
+    with handle: AnnotationHandle.Kind, to point: CGPoint, within area: CGRect?
+  ) {
+    guard handle != .middle else { return resize(with: handle, to: point) }
+    let fixed = handle == .start ? end : start
+    let (across, down) = (point.x - fixed.x, point.y - fixed.y)
+    let turn = CGFloat.pi / 4
+    let angle = (atan2(down, across) / turn).rounded() * turn
+    // -1, 0 or 1 each, also for a diagonal, so the end is always on whole pixels.
+    let (x, y) = (cos(angle).rounded(), sin(angle).rounded())
+    var steps = (x * across + y * down) / (x * x + y * y)
+    if let area {
+      if x != 0 { steps = min(steps, x > 0 ? area.maxX - fixed.x : fixed.x - area.minX) }
+      if y != 0 { steps = min(steps, y > 0 ? area.maxY - fixed.y : fixed.y - area.minY) }
+    }
+    steps = steps.rounded()
+    resize(with: handle, to: CGPoint(x: fixed.x + x * steps, y: fixed.y + y * steps))
   }
 
   mutating func moveEnd(_ handle: AnnotationHandle.Kind, to point: CGPoint) {
