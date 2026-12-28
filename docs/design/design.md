@@ -453,7 +453,7 @@ This fixes the corner bug: (6, 6) to (900, 600) gives exactly that area. It also
 
 Within 6 pt, a dragged edge snaps to the edges of the image, then its middle lines, then straight edges in the content. ⌘ during the drag turns it off. A 1 pt `accent` line shows it. Moving a crop snaps to the image only.
 
-Content edges, for a vertical one: look only at columns within 6 pt of the pointer, and at up to 512 evenly spaced rows of the crop. A column counts when at least 60% of the rows differ in brightness by 12 of 255 or more from the column before it. The highest share wins, then the nearest. Horizontal edges likewise. With a ratio, only the dragged side snaps.
+Content edges, for a vertical one: look only at columns within 6 pt of the pointer, and at up to 512 evenly spaced rows of the crop. A column counts when at least 60% of the rows become brighter, or at least 60% darker, by 12 of 255 or more than the column before it. The common direction keeps noise out. More than 3 such columns in a row are a gradient and do not count, and a crop side under 20 pt does not look at the content. The highest share wins, then the nearest. On images longer than 4096 px, the rows come from 32 parts spread over the crop. Horizontal edges likewise. With a ratio, only the dragged side snaps.
 
 ### After Apply
 

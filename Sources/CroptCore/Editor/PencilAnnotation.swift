@@ -8,7 +8,13 @@ struct PencilAnnotation: Freehand {
 
   static var controls: StyleControls { .colorAndThickness }
 
+  var bounds: CGRect {
+    let area = strokeBounds
+    return MarkOutline(ofLine: style, width: style.thickness)?.bounds(around: area) ?? area
+  }
+
   func draw(on canvas: AnnotationCanvas) {
+    paintOutline(on: canvas)
     paint(style.color, in: canvas.context)
   }
 }

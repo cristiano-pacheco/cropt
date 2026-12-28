@@ -3,6 +3,9 @@ import CroptCore
 import Testing
 
 /// A whole Cropt in memory: the controller and everything macOS would give it.
+///
+/// Thumbnails and Editors stay open after a copy, a save or a drop, unlike by default, so that a test
+/// can go on with them. `RecentlyClosedTests` tests the other way.
 @MainActor
 struct InMemoryCropt {
   let application = InMemoryApplication()
@@ -28,7 +31,7 @@ struct InMemoryCropt {
     screen: InMemoryScreen = InMemoryScreen(), clipboard: InMemoryClipboard? = nil,
     temporaryFiles: InMemoryTemporaryFiles? = nil, saveFolders: InMemorySaveFolders? = nil,
     settings: InMemorySettings? = nil, loginItem: InMemoryLoginItem? = nil,
-    tallestScrollingCapture: Int = 60_000
+    tallestScrollingCapture: Int = 60_000, closesAfterExport: Bool = false
   ) {
     let clipboard = clipboard ?? InMemoryClipboard()
     self.clipboard = clipboard
@@ -45,6 +48,7 @@ struct InMemoryCropt {
       editorWindows: editorWindows, clock: clock, messages: user, shortcutRegistrar: shortcuts,
       keyboard: keyboard, namePrompt: namePrompt, menuBar: menuBar, sounds: sounds,
       loginItem: loginItem, tallestScrollingCapture: tallestScrollingCapture)
+    controller.settings[.closesAfterExport] = closesAfterExport
   }
 
   /// Lets the user capture `rect` of `display`.

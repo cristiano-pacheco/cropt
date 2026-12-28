@@ -9,12 +9,16 @@ extension Scenario {
     Scenario("The Editor offers for each tool what can be changed about it") { user in
       _ = try await user.captureArea()
       let editor = try await user.edit()
-      let slots = ["Colour", "Thickness", "Size", "Strength", "Arrow style", "Fill", "Method"]
+      let slots = [
+        "Colour", "Thickness", "Size", "Strength", "Arrow style", "Fill", "Method",
+        "Font size", "Text style",
+      ]
       let offered = [
         "Select": [], "Rectangle": ["Colour", "Thickness"], "Filled Rectangle": ["Colour"],
         "Ellipse": ["Colour", "Thickness", "Fill"], "Line": ["Colour", "Thickness"],
         "Arrow": ["Colour", "Thickness", "Arrow style"], "Redaction": ["Strength", "Method"],
-        "Spotlight": [], "Counter": ["Colour", "Size"], "Pencil": ["Colour", "Thickness"],
+        "Text": ["Colour", "Font size", "Text style"], "Spotlight": [],
+        "Counter": ["Colour", "Size"], "Pencil": ["Colour", "Thickness"],
         "Highlighter": ["Colour", "Thickness"],
       ]
       var places: [CGFloat] = []
@@ -24,11 +28,18 @@ extension Scenario {
         try check(Set(shown.map(\.name)), is: Set(wanted), "the slots of \(tool)")
         try check(editor.window.namelessControls, is: [], "the controls without a name")
         // The second place is the size of every tool, wherever the first one is empty.
-        places += shown.filter { ["Thickness", "Size", "Strength"].contains($0.name) }
+        places += shown.filter { ["Thickness", "Size", "Strength", "Font size"].contains($0.name) }
           .map(\.frame.minX)
       }
       try check(Set(places).count, is: 1, "the number of places for the size")
 
+      try await editor.choose("Text")
+      try await user.click("Text style", in: editor)
+      user.keepPicture(of: editor.window, as: "text-styles")
+      await user.press(.escape)
+      try await user.click("Font size", in: editor)
+      user.keepPicture(of: editor.window, as: "text-sizes")
+      await user.press(.escape)
       try await editor.choose("Arrow")
       user.keepPicture(of: editor.window, as: "arrow")
       try await user.click("Arrow style", in: editor)

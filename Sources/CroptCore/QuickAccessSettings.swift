@@ -10,6 +10,11 @@ extension SettingKey where Value == ThumbnailSize {
   public static var thumbnailSize: Self { Self("thumbnailSize", default: .medium) }
 }
 
+extension SettingKey where Value == Bool {
+  /// Whether the Thumbnail and the Editor close once the user copied, saved or dropped the image.
+  public static var closesAfterExport: Self { Self("closesAfterExport", default: true) }
+}
+
 extension AppSettings {
   /// Where the user wants the Thumbnails.
   var quickAccessLayout: QuickAccessLayout {

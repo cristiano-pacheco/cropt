@@ -35,7 +35,9 @@ Scrolling captures only join content from top to bottom, and you do the scrollin
 - Saving takes one click and never replaces an existing file. The first time, Cropt asks you to confirm the folder, starting at the Desktop.
 - A pin keeps an image above other windows. You can move it, resize it and change its opacity. A tall scrolling capture opens at a size you can read, and you scroll over the pin to see the rest.
 
-Cropt keeps no history. If you close a thumbnail before you copy, save or drag the image out, the capture is gone. Before it quits, Cropt asks about captures and edits you have not saved, copied as an image or dragged out. Quitting closes pins, ends a scrolling capture and deletes files you copied, so these do not keep a capture.
+When you copy, save or drop a capture into another app, its thumbnail and editor close. A note in their place brings them back with one click, and the menu keeps the last five for an hour, with your edits. You can turn the closing off in Settings.
+
+Cropt keeps no history on disk. Before it quits, Cropt asks about captures and edits you have not saved, copied as an image or dragged out. Quitting closes pins, ends a scrolling capture and deletes files you copied, so these do not keep a capture.
 
 ### Edit
 
