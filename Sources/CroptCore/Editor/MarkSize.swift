@@ -45,16 +45,21 @@ struct MarkScale {
     max(1, (kind.usualSize * unit * step.factor).rounded())
   }
 
+  /// The step that gives `pixels` for `kind`, or `nil` when none does.
+  func step(_ pixels: CGFloat, of kind: any Annotation.Type) -> MarkStep? {
+    MarkStep.allCases.last { self.pixels($0, of: kind) == pixels }
+  }
+
   /// The name of a font size of `value` pixels, such as "18 pt".
   func pointTitle(_ value: CGFloat) -> String {
     let points = (value / pixelsPerPoint * 10).rounded() / 10
     return points == points.rounded() ? "\(Int(points)) pt" : "\(points) pt"
   }
 
-  /// The font sizes to offer: the usual ones, and the one the image asks for at `step`.
-  func fontSizes(of kind: any Annotation.Type, at step: MarkStep) -> [StyleControls.Sizes.Option] {
+  /// The font sizes to offer: the usual ones, and the one that new text starts with.
+  func fontSizes(startingWith start: CGFloat) -> [StyleControls.Sizes.Option] {
     let usual = ([12, 14, 18, 24, 36, 48, 72] as [CGFloat]).map { ($0 * pixelsPerPoint).rounded() }
-    return Set(usual + [pixels(step, of: kind)]).sorted().map {
+    return Set(usual + [start]).sorted().map {
       StyleControls.Sizes.Option(title: pointTitle($0), value: $0)
     }
   }

@@ -2,7 +2,7 @@ import CoreGraphics
 
 /// An arrow that points at its end. It can be bent.
 struct ArrowAnnotation: LineShaped {
-  let id = AnnotationID()
+  var id: AnnotationID
   var start: CGPoint
   var end: CGPoint
   var style: AnnotationStyle
@@ -10,7 +10,10 @@ struct ArrowAnnotation: LineShaped {
   /// both as parts of its length. So the bend turns and grows with the arrow. `nil` is straight.
   private var bend: CGPoint?
 
-  init(start: CGPoint, end: CGPoint, style: AnnotationStyle) {
+  init(
+    id: AnnotationID = AnnotationID(), start: CGPoint, end: CGPoint, style: AnnotationStyle
+  ) {
+    self.id = id
     self.start = start
     self.end = end
     self.style = style

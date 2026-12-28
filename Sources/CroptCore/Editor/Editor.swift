@@ -16,6 +16,10 @@ public final class Editor: Identifiable {
 
   /// How far the pointer may miss what it takes hold of, in points on screen.
   public nonisolated static let pointerTolerance: CGFloat = 7
+  /// The same for the handles of the selected Annotation.
+  nonisolated static let handleReach: CGFloat = 10
+  /// How long after an arrow key the next one belongs to the same step to undo, in seconds.
+  private nonisolated static let nudgePause: TimeInterval = 1
 
   /// Tells this Editor from the others.
   public nonisolated let id: ID
@@ -56,16 +60,19 @@ public final class Editor: Identifiable {
   private var selection: AnnotationID?
   /// The style of new Annotations.
   private var styles: NewAnnotationStyles
+  /// The last arrow key that moved an Annotation, until something else changes.
+  private var lastNudge: (id: AnnotationID, time: TimeInterval)?
+  /// Remembers for the next Editor what the user chooses in this one.
+  private let settings: AppSettings
 
   /// Opens the Capture of `thumbnail`, whose original pixels are in `image`, as the user left it.
-  /// It starts with `tool`, and draws with `styles` until the user changes them.
-  init(
-    id: ID, image: ImageLevels, of thumbnail: Thumbnail, tool: EditorTool,
-    styles: NewAnnotationStyles
-  ) {
+  /// `settings` say with which tool and styles it starts.
+  init(id: ID, image: ImageLevels, of thumbnail: Thumbnail, settings: AppSettings) {
     self.id = id
-    self.tool = tool
-    self.styles = styles
+    self.settings = settings
+    tool = settings.editorStartingTool
+    styles = settings.editorStartingStyles(
+      for: image.size, pixelsPerPoint: thumbnail.original.info.pixelsPerPoint)
     info = thumbnail.original.info
     self.thumbnail = thumbnail.id
     let edits = thumbnail.edits
@@ -90,6 +97,11 @@ public final class Editor: Identifiable {
   /// Changes the tool. Only the select tool keeps the selection. The crop tool starts a session,
   /// and any other one applies the crop.
   public func choose(_ tool: EditorTool) {
+    if tool.canStart { settings.remember(tool) }
+    change(to: tool)
+  }
+
+  private func change(to tool: EditorTool) {
     endAction()
     if tool == .crop {
       guard cropSession == nil else { return }
@@ -112,7 +124,7 @@ public final class Editor: Identifiable {
     } else if isCropping {
       cancelCrop()
     } else if tool != .select {
-      choose(.select)
+      change(to: .select)  // Leaving a tool is not a wish to start without it next time.
     } else {
       selection = nil
     }
@@ -241,6 +253,7 @@ public final class Editor: Identifiable {
 
   /// Remembers `content` as it was before a change, in the session when there is one.
   private func record(_ content: EditorContent, isCropTouched: Bool? = nil) {
+    lastNudge = nil
     if cropSession != nil {
       cropSession?.record(content, isTouched: isCropTouched)
     } else {
@@ -257,9 +270,68 @@ public final class Editor: Identifiable {
 
   /// What the pointer would take hold of at `point`, or `nil` when it is no Annotation.
   public func annotationPart(at point: CGPoint, tolerance: CGFloat) -> AnnotationPart? {
-    let hit = content.hit(at: point, tolerance: tolerance, selected: selectedAnnotation)
-    if let handle = hit?.handle { return .handle(handle.kind) }
-    return hit != nil && tool == .select ? .body : nil
+    guard tool == .select || tool.movesSelected,
+      let hit = content.hit(
+        at: point, tolerance: tolerance, selected: selectedAnnotation, onlySelected: tool != .select
+      )
+    else { return nil }
+    return hit.handle.map { .handle($0.kind) } ?? .body
+  }
+
+  /// Selects the topmost Annotation at `point`, whatever the tool. Returns whether there is one.
+  public func select(at point: CGPoint, tolerance: CGFloat) -> Bool {
+    guard !isCropping else { return false }
+    endAction()
+    guard let hit = content.annotation(at: point, tolerance: tolerance) else { return false }
+    selection = hit.id
+    return true
+  }
+
+  /// Puts a copy of the selected Annotation beside it, and selects the copy.
+  public func duplicateSelection() {
+    endAction()
+    guard let selected = selectedAnnotation else { return }
+    let copy = selected.copy(offsetBy: (12 * info.pixelsPerPoint).rounded(), in: content.crop)
+    change { $0.annotations.append(copy) }
+    selection = copy.id
+  }
+
+  /// Whether the selected Annotation lies on all others, or below all of them.
+  public var isSelectionInFront: Bool { content.annotations.last?.id == selectedAnnotation?.id }
+  /// The same for the bottom.
+  public var isSelectionAtBack: Bool { content.annotations.first?.id == selectedAnnotation?.id }
+
+  /// Puts the selected Annotation on all others.
+  public func bringSelectionToFront() {
+    moveSelection { $0.append($1) }
+  }
+
+  /// Puts the selected Annotation below all others.
+  public func sendSelectionToBack() {
+    moveSelection { $0.insert($1, at: 0) }
+  }
+
+  private func moveSelection(_ insert: (inout [any Annotation], any Annotation) -> Void) {
+    endAction()
+    guard let selected = selectedAnnotation else { return }
+    change {
+      $0.annotations.removeAll { $0.id == selected.id }
+      insert(&$0.annotations, selected)
+    }
+  }
+
+  /// Moves the selected Annotation by an arrow key. `time`, in seconds, is when it was pressed: keys
+  /// within a second of each other are one step to undo.
+  public func nudgeSelection(by distance: CGVector, at time: TimeInterval) {
+    guard !isCropping, !isTyping, running == nil, var selected = selectedAnnotation else { return }
+    selected.move(by: distance, keepingMiddleIn: content.crop)
+    var new = content
+    new.replace(with: selected)
+    guard new != content else { return }
+    let isNext = lastNudge.map { $0.id == selected.id && time - $0.time <= Self.nudgePause }
+    if isNext != true { record(content) }
+    lastNudge = (selected.id, time)
+    content = new
   }
 
   /// Deletes the selected Annotation.
@@ -293,7 +365,11 @@ public final class Editor: Identifiable {
   public func restyle(_ body: (inout AnnotationStyle) -> Void) {
     cancelDrag()
     guard let kind = styledKind else { return }
-    body(&styles[kind])
+    let old = styles[kind]
+    var new = old
+    body(&new)
+    styles[kind] = new
+    settings.remember(new, insteadOf: old, of: kind, scale: styles.scale)
     guard typing == nil else { return changeTyping { body(&$0.style) } }
     guard var annotation = selectedAnnotation else { return }
     body(&annotation.style)
@@ -407,6 +483,8 @@ public final class Editor: Identifiable {
   public func drag(to point: CGPoint, with modifiers: DragModifiers = []) {
     guard let new = running?.drag.content(at: point, with: modifiers) else { return }
     if new != content { content = new }
+    // ⌥ moves a copy, and the user can press and release it on the way.
+    if let held = running?.drag.selection, held != selection { selection = held }
   }
 
   /// Ends the drag. All of it is one step to undo.
@@ -442,6 +520,7 @@ public final class Editor: Identifiable {
 
   /// Takes the last change back. During a drag or while typing, takes back only that.
   public func undo() {
+    lastNudge = nil
     guard running == nil else { return cancelDrag() }
     if let typing {
       finishTyping()
@@ -457,6 +536,7 @@ public final class Editor: Identifiable {
   /// Makes the last undone change again.
   public func redo() {
     guard canRedo else { return }
+    lastNudge = nil
     endAction()
     if cropSession != nil {
       if let next = cropSession?.redo(from: content) { content = next }

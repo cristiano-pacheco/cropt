@@ -26,7 +26,10 @@ struct EditorBottomBar: View {
         ])
         if editor.selectedAnnotation != nil {
           IconPillGroup(items: [
-            .init(title: "Delete (⌫)", symbol: "trash") { editor.deleteSelection() }
+            .init(title: "Duplicate (⌘D)", symbol: "plus.square.on.square") {
+              editor.duplicateSelection()
+            },
+            .init(title: "Delete (⌫)", symbol: "trash") { editor.deleteSelection() },
           ])
         }
         Spacer(minLength: 0)

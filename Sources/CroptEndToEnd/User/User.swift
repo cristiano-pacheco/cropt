@@ -312,9 +312,11 @@ final class User {
   func movePointer(to point: CGPoint, in window: NSWindow) { movePointer(to: point, over: window) }
 
   private func movePointer(to point: CGPoint, over window: NSWindow) {
+    let last = QuietMac.pointer
     lastPlace = point
     QuietMac.pointer = point
-    hover.move(to: point, over: window, time: time)
+    hover.move(
+      to: point, over: window, from: last, in: windows.first { $0.touches(last) }, time: time)
   }
 
   /// Does what macOS does when the user clicks a window without the keyboard. Returns whether the
@@ -410,15 +412,9 @@ final class User {
   private static func code(of letter: String) -> UInt16 {
     let codes: [String: UInt16] = [
       "a": 0, "s": 1, "z": 6, "x": 7, "c": 8, "v": 9, "w": 13, "=": 24, "9": 25, "-": 27, "0": 29,
+      "d": 2, " ": 49,
     ]
     return codes[letter.lowercased()] ?? 0
-  }
-
-  /// Holds Space or lets it go.
-  func holdSpace(_ isHeld: Bool) async {
-    step(isHeld ? "hold Space" : "let go of Space")
-    addKey(" ", code: 49, [], types: [isHeld ? .keyDown : .keyUp])
-    await settle()
   }
 
   /// Presses a key without letting it go, until `letGo`.

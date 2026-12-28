@@ -5,7 +5,7 @@ import CoreGraphics
 protocol Freehand: Annotation {
   /// Where the pointer went. There is at least one point.
   var points: [CGPoint] { get set }
-  init(points: [CGPoint], style: AnnotationStyle)
+  init(id: AnnotationID, points: [CGPoint], style: AnnotationStyle)
 }
 
 extension Freehand {
@@ -14,8 +14,7 @@ extension Freehand {
   /// What the stroke itself covers.
   var strokeBounds: CGRect { stroke.bounds }
   var bounds: CGRect { strokeBounds }
-  // The handles show where it is, and a frame would cover a straight stroke.
-  var selectionFrame: CGRect? { nil }
+  var selectionFrame: CGRect? { CGRect(around: points) }
 
   func contains(_ point: CGPoint, tolerance: CGFloat) -> Bool {
     stroke.contains(point, tolerance: tolerance)
@@ -65,8 +64,21 @@ extension Freehand {
 
   mutating func resize(with handle: AnnotationHandle.Kind, to point: CGPoint) {
     guard case .box(let handle) = handle else { return }
+    stretch(to: handle.resizing(CGRect(around: points), to: point))
+  }
+
+  mutating func resizeEvenly(
+    with handle: AnnotationHandle.Kind, to point: CGPoint, within area: CGRect?
+  ) {
+    let box = CGRect(around: points)
+    guard case .box(let kind) = handle, box.width > 0, box.height > 0 else {
+      return resize(with: handle, to: point)
+    }
+    stretch(to: kind.resizing(box, to: point, ratio: box.width / box.height, within: area))
+  }
+
+  private mutating func stretch(to new: CGRect) {
     let old = CGRect(around: points)
-    let new = handle.resizing(old, to: point)
     // A straight stroke has no width or no height to stretch, so it stays where it is that way.
     points = points.map {
       CGPoint(
@@ -92,7 +104,7 @@ struct FreehandDrag<Kind: Freehand>: EditorDrag {
   init(_ press: EditorPress) {
     self.press = press
     kept = [press.point.limited(to: press.content.crop)]
-    stroke = Kind(points: kept, style: press.style)
+    stroke = Kind(id: AnnotationID(), points: kept, style: press.style)
     spacing = press.tolerance / 3
     // A click draws nothing, but the dot of an "i" is only a short drag.
     start = DragStart(tolerance: spacing)

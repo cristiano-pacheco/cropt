@@ -184,6 +184,45 @@ struct PinnedCaptureTests {
     #expect(cropt.clipboard.png != nil)
   }
 
+  @Test(
+    "Edit from a Pin during a save from the Thumbnail keeps both, and no edit is lost")
+  func editDuringSaveFromThumbnail() async throws {
+    try await pinCapture(onlyThere: false)
+    let id = try #require(cropt.quickAccess.thumbnails.last).id
+    let pin = try pin.id
+    var edit: Task<Void, Never>?
+    folders.whileWriting = { [controller] in
+      edit = Task { await controller.perform(.edit, on: pin) }
+      while !cropt.quickAccess.thumbnails.isEmpty { await Task.yield() }
+    }
+
+    await controller.perform(.save, on: id)
+    await edit?.value
+
+    let editor = try #require(cropt.editorWindows.open.last)
+    #expect(cropt.quickAccess.receipts.isEmpty)
+    editor.chooseCropRatio(.wide)
+    #expect(controller.needsTimeToQuit, "Quitting asks about the edits")
+    folders.whileWriting = nil
+    await controller.perform(.copy, in: editor)
+    #expect(cropt.editorWindows.open.isEmpty, "The next copy closes both")
+  }
+
+  @Test("Closing the Thumbnail during a save from its Pin closes it once the save worked")
+  func closeDuringPinSave() async throws {
+    try await pinCapture(onlyThere: false)
+    let id = try #require(cropt.quickAccess.thumbnails.last).id
+    folders.whileWriting = { [controller] in
+      await controller.perform(.close, on: id)
+      #expect(cropt.quickAccess.thumbnails.count == 1)
+    }
+
+    await controller.perform(.save, on: try pin.id)
+
+    #expect(cropt.quickAccess.thumbnails.isEmpty)
+    #expect(cropt.pins.pins.count == 1)
+  }
+
   @Test("When saving a pinned Capture fails after the capture, its Thumbnail appears once")
   func afterCaptureFails() async throws {
     controller.settings[.afterCaptureActions] = [.pin, .save]

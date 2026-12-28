@@ -51,6 +51,26 @@ extension Scenario {
       user.capturesToLose = 1
     },
 
+    Scenario("A selection and the panel for a folder borrow the keyboard of the Editor") { user in
+      _ = try await user.captureArea()
+      let editor = try await user.edit()
+      try await user.chooseFromMenuBar("Capture Area")
+      let panel = try await user.selectionPanel()
+      try await Task.sleep(for: .milliseconds(400))
+      try check(user.thumbnails.isEmpty, "a selection is no reason for the Thumbnail to return")
+      await user.press(.escape)
+      try await user.wait(for: "the Editor") { !panel.isVisible && editor.window.isKeyWindow }
+
+      user.mac.folder.keepsPanelOpen = true
+      try await user.click("Save", in: editor)
+      try await user.wait(for: "the panel for the folder") { user.mac.folder.isPanelOpen }
+      try check(!editor.window.isKeyWindow, "the panel has the keyboard")
+      try await Task.sleep(for: .milliseconds(400))
+      try check(user.thumbnails.isEmpty, "a panel is no reason for the Thumbnail to return")
+      user.mac.folder.closePanel()
+      _ = try await user.savedPicture()
+    },
+
     Scenario("Close the Editor while typing, open it again and change the text") { user in
       let picture = try await user.captureArea()
       let editor = try await user.edit()

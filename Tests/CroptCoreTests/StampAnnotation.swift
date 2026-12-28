@@ -18,7 +18,7 @@ extension FixedAnnotation {
 /// The simplest Annotation: one flat colour. It stands in for the real kinds, which have their own
 /// tests, so the Editor's own rules can be tested without them.
 struct StampAnnotation: FixedAnnotation {
-  let id = AnnotationID()
+  var id = AnnotationID()
   var bounds: CGRect
   var color = CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
 
@@ -34,7 +34,7 @@ struct StampAnnotation: FixedAnnotation {
 
 /// Shows what is beneath it upside down, as a Redaction would show it blurred.
 struct MirrorAnnotation: FixedAnnotation {
-  let id = AnnotationID()
+  var id = AnnotationID()
   var bounds: CGRect
 
   func contains(_ point: CGPoint, tolerance: CGFloat) -> Bool { bounds.contains(point) }
@@ -49,7 +49,7 @@ struct MirrorAnnotation: FixedAnnotation {
 
 /// Darkens the image except where any of its kind is, as Spotlights do.
 struct WindowAnnotation: FixedAnnotation {
-  let id = AnnotationID()
+  var id = AnnotationID()
   var opening: CGRect
   var bounds: CGRect { .infinite }
 

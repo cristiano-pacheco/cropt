@@ -6,7 +6,7 @@ import CoreGraphics
 /// dark text stays dark. The second time only lightens what is darker than a faint tint, so a dark
 /// window gets the colour too and light text stays light.
 struct HighlighterAnnotation: Freehand {
-  let id = AnnotationID()
+  var id = AnnotationID()
   var points: [CGPoint]
   var style: AnnotationStyle
 

@@ -193,7 +193,7 @@ struct RedactionTests {
 
     let store = InMemorySettings()
     let settings = InMemoryCropt(settings: store).controller.settings
-    settings.editorStartingTool = try #require(EditorTool.all.first { $0.key == "b" })
+    settings.editorFixedTool = EditorTool.all.first { $0.key == "b" }
     settings[.editorStep] = step
     settings[.editorColor] = .black
     let made = try await open(secret(), settings: store)
@@ -208,13 +208,18 @@ struct RedactionTests {
 
   @Test("A higher box gets larger tiles, because it may hide large letters")
   func largeLetters() async throws {
-    let made = try await open(secret())
     for (height, width) in [(32, 8), (33, 16), (65, 32)] {
       let area = CGRect(x: 3, y: 3, width: 112, height: height)
-      hide(area, in: made.editor, by: .pixelate)
-      #expect(
-        try await tileWidth(in: made.cropt.exportedRows(of: made.editor), of: area) == width)
-      made.editor.undo()
+      // Two tiles side by side can get the same colour by chance and look like one. Each Capture has
+      // its own randomness, so that does not happen in all of them.
+      var widths: [Int] = []
+      for _ in 1...5 {
+        let made = try await open(secret())
+        hide(area, in: made.editor, by: .pixelate)
+        try await widths.append(
+          tileWidth(in: made.cropt.exportedRows(of: made.editor), of: area))
+      }
+      #expect(widths.min() == width)
     }
   }
 

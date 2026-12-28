@@ -1,6 +1,8 @@
 import CoreGraphics
 import CroptCore
 
+@testable import CroptApp
+
 extension Scenario {
   static let capturing = [
     Scenario("Capture an area and copy it") { user in
@@ -30,9 +32,9 @@ extension Scenario {
       let panel = try await user.selectionPanel()
       user.press(at: user.place(CGPoint(x: 200, y: 150)), in: panel)
       user.move(to: user.place(CGPoint(x: 400, y: 250)))
-      await user.holdSpace(true)
+      await user.hold(" ")
       user.move(to: user.place(CGPoint(x: 500, y: 300)))
-      await user.holdSpace(false)
+      await user.letGo(" ")
       user.modifiers = .shift
       user.move(to: user.place(CGPoint(x: 540, y: 300)))
       user.release()
@@ -63,6 +65,23 @@ extension Scenario {
         user.release()
         await user.settle()
       }
+    },
+
+    Scenario("No Capture has the selection or its hint in it") { user in
+      for freezes in [false, true] {
+        try user.mac.settings.set(.freezesScreen, to: freezes)
+        var captures = 0
+        var windows: [String] = []
+        user.mac.screen.willCapture = {
+          captures += 1
+          windows += user.windows.filter { $0 is SelectionPanel }.map(\.title)
+        }
+        _ = try await user.captureArea()
+        user.mac.screen.willCapture = nil
+        try check(captures, is: 1, "the number of images taken")
+        try check(windows.count, is: 0, "the number of selection panels on screen at that moment")
+      }
+      user.capturesToLose = 2
     },
 
     Scenario("The menu bar menu has groups and symbols") { user in
