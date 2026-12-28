@@ -56,6 +56,13 @@ struct ImageLevels: Sendable {
         width: part.width * scale.width, height: part.height * scale.height))
   }
 
+  /// An empty drawing area in sRGB. It keeps the transparency of the image.
+  func makeSmallCanvas(width: Int, height: Int) -> CGContext? {
+    CGColorSpace(name: CGColorSpace.sRGB).flatMap {
+      levels[0].makeCanvas(width: width, height: height, in: $0)
+    }
+  }
+
   /// An empty drawing area for `area`, with one unit for each pixel of the full image and y growing
   /// downwards. It keeps the colours and the transparency of the image.
   func makeContext(for area: CGRect) -> CGContext? {

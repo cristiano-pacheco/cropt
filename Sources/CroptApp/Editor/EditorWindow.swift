@@ -9,7 +9,7 @@ import SwiftUI
 final class EditorWindow: NSWindow, NSWindowDelegate {
   private static let smallestSize = CGSize(width: 860, height: 480)
 
-  private let editor: Editor
+  let editor: Editor
   private let handlers: EditorHandlers
   private let canvas: EditorCanvas
   private let scrollView: EditorScrollView
@@ -100,7 +100,7 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
   // MARK: Closing
 
   func windowShouldClose(_ sender: NSWindow) -> Bool {
-    // The controller closes the window, after asking about changes when there are any.
+    // The controller closes the window. The Thumbnail keeps the changes.
     handlers.perform(.close, editor)
     return false
   }

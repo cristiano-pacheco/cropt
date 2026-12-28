@@ -59,7 +59,7 @@ The window where one **Capture** is cropped and annotated.
 _Avoid_: Annotate tool, canvas. The one exception is the **Annotate** tab of the settings, which holds how an **Editor** starts.
 
 **Annotation**:
-An object placed over a **Capture** in the **Editor**, which can be changed until the **Editor** closes.
+An object placed over a **Capture** in the **Editor**, which can be changed as long as Cropt has the **Capture**.
 _Avoid_: Layer, markup, drawing
 
 **Redaction**:

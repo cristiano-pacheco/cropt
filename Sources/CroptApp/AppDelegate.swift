@@ -67,6 +67,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       perform: { [weak self] action, editor in
         Task { await self?.controller.perform(action, in: editor) }
       },
+      focusChanged: { [weak self] editor, hasFocus in
+        Task { await self?.controller.editor(editor, hasFocus: hasFocus) }
+      },
       prepareForDragging: { [weak self] editor in
         Task { await self?.controller.prepareForDragging(from: editor) }
       },
