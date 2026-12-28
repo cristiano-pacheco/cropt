@@ -31,6 +31,14 @@ public struct EditorRenderer: Sendable {
     image(of: content.annotations[...], of: content, in: content.crop, with: PixelCache())
   }
 
+  /// Draws `annotation` alone, on nothing. One pixel of the image is one unit of `context`.
+  func drawExample(_ annotation: any Annotation, in context: CGContext) {
+    annotation.draw(
+      on: AnnotationCanvas(
+        context: context, imageBounds: imageBounds, annotations: [annotation],
+        redactions: redactions, makePixelsBeneath: { _ in nil }))
+  }
+
   /// A small picture of the same image, for the Thumbnail. It never needs the flat image, so it is
   /// quick even for a large one, and it is made away from the main thread.
   @concurrent

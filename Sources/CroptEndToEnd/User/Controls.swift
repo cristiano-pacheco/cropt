@@ -58,6 +58,14 @@ extension NSWindow {
     return found
   }
 
+  /// The buttons and fields that VoiceOver has no name for, by the kind of their view.
+  var namelessControls: [String] {
+    var seen: Set<ObjectIdentifier> = []
+    var found: [String] = []
+    unsafe contentView?.superview?.collectNameless(into: &found, seen: &seen)
+    return found
+  }
+
   /// Every view, from back to front.
   var allViews: [NSView] {
     @MainActor func views(in view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
@@ -69,6 +77,24 @@ extension NSWindow {
 extension NSObject {
   fileprivate func answer(_ name: String) -> Any? {
     responds(to: Selector(name)) ? value(forKey: name) : nil
+  }
+
+  fileprivate func collectNameless(into found: inout [String], seen: inout Set<ObjectIdentifier>) {
+    guard seen.insert(ObjectIdentifier(self)).inserted else { return }
+    if let view = self as? NSView, view.isHiddenOrHasHiddenAncestor { return }
+    let roles = ["AXButton", "AXMenuButton", "AXPopUpButton", "AXTextField", "AXImage"]
+    // macOS names the buttons of a window by their subrole.
+    if let role = answer("accessibilityRole") as? String, roles.contains(role),
+      answer("isAccessibilityElement") as? Bool == true,
+      (answer("accessibilitySubrole") as? String ?? "").isEmpty, Control(self) == nil,
+      !(self is NSCell)
+    {
+      found.append("\(role) \(Swift.type(of: self))")
+    }
+    let children = answer("accessibilityChildren") as? [NSObject] ?? []
+    for child in children + ((self as? NSView)?.subviews ?? []) where !(child is NSWindow) {
+      child.collectNameless(into: &found, seen: &seen)
+    }
   }
 
   fileprivate func collectControls(into found: inout [Control], seen: inout Set<ObjectIdentifier>) {

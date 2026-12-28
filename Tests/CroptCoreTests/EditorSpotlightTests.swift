@@ -153,7 +153,7 @@ struct EditorSpotlightTests {
     let editor = try await open()
     let white = try #require(AnnotationColor.palette.first { $0.name == "White" }).color
     func drawWhite(at x: CGFloat) {
-      editor.chooseTool(withKey: "r")
+      editor.chooseTool(withKey: "f")
       editor.restyle {
         $0.color = white
         $0[.fill] = .filled
@@ -191,11 +191,11 @@ struct EditorSpotlightTests {
   }
 
   @Test(
-    "What was hidden stays hidden in a Spotlight, whichever came first", arguments: ["rs", "sr"])
+    "What was hidden stays hidden in a Spotlight, whichever came first", arguments: ["fs", "sf"])
   func hidden(order: String) async throws {
     let editor = try await open()
     let hidden = CGRect(x: 20, y: 5, width: 10, height: 20)
-    for key in order { draw(String(key), key == "r" ? hidden : first, in: editor) }
+    for key in order { draw(String(key), key == "f" ? hidden : first, in: editor) }
 
     let rows = try await cropt.exportedRows(of: editor)
 
@@ -240,7 +240,7 @@ struct EditorSpotlightTests {
   @Test("A click in a Spotlight takes what lies in it first, and else the Spotlight")
   func clickThrough() async throws {
     let editor = try await open()
-    draw("r", CGRect(x: 15, y: 15, width: 8, height: 8), in: editor)
+    draw("f", CGRect(x: 15, y: 15, width: 8, height: 8), in: editor)
     draw("s", first, in: editor)
     let ids = editor.content.annotations.map(\.id)
 

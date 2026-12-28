@@ -2,17 +2,18 @@ import AppKit
 import CroptCore
 import SwiftUI
 
-/// The window of one Editor: a toolbar above the image.
+/// The window of one Editor: the image between two bars.
 ///
 /// It also answers the main menu's items, such as Undo and Zoom In.
 @MainActor
 final class EditorWindow: NSWindow, NSWindowDelegate {
-  private static let smallestSize = CGSize(width: 860, height: 480)
+  private static let smallestSize = CGSize(width: 940, height: 500)
 
   let editor: Editor
   private let handlers: EditorHandlers
   private let canvas: EditorCanvas
   private let scrollView: EditorScrollView
+  private var buttons: WindowButtons?
   private var updates: Task<Void, Never>?
 
   /// Opens in the middle of `screen`.
@@ -24,21 +25,31 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
     let contentFrame = Self.contentFrame(for: editor, on: screen)
     super.init(
       contentRect: contentFrame,
-      styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false
+      styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+      backing: .buffered, defer: false
     )
     // macOS moves a new window to the main display when the other one is on its left. The canvas
     // reads the scale of the display below, so the window has to be there by then.
     setFrameOrigin(contentFrame.origin)
+    // The bar lies where the title was. The title still names the window for VoiceOver.
     title = editor.title
+    titleVisibility = .hidden
+    titlebarAppearsTransparent = true
+    titlebarSeparatorStyle = .none
+    // An empty one gives the window large corners. A higher style would reach over the image, and
+    // macOS would blur the image there.
+    toolbar = NSToolbar()
+    toolbarStyle = .unifiedCompact
     // Always light with dark text, whatever the system theme.
     appearance = NSAppearance(named: .aqua)
-    backgroundColor = .white
+    backgroundColor = DesignColor.bar.nsColor
     isReleasedWhenClosed = false
     // macOS would keep a picture of the window on disk to open it again after a crash.
     isRestorable = false
     contentMinSize = Self.smallestSize
     delegate = self
     layOutContent()
+    buttons = WindowButtons(of: self)
     makeFirstResponder(canvas)
     followEditor()
   }
@@ -50,29 +61,50 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
   }
 
   private func layOutContent() {
-    let toolbar = NSHostingView(
-      rootView: EditorToolbar(
+    let toolbar = host(
+      EditorToolbar(
+        editor: editor, view: canvas.viewState, handlers: handlers,
+        focusImage: { [weak self] in self?.focusImage() }))
+    let bottomBar = host(
+      EditorBottomBar(
         editor: editor, view: canvas.viewState, handlers: handlers,
         undo: { [weak canvas] in canvas?.undo() }, redo: { [weak canvas] in canvas?.redo() },
         zoom: { [weak canvas] in canvas?.zoom($0) },
-        focusImage: { [weak self] in self?.focusImage() }))
-    toolbar.sizingOptions = [.minSize]
+        display: { [weak self] in self?.screen.flatMap(Display.init) }))
+    let advice = host(AdvicePill(editor: editor))
+    advice.sizingOptions = [.intrinsicContentSize]
     let content = NSView()
-    for view in [toolbar, scrollView] {
+    // In the order of the Tab key. The advice lies over the image.
+    for view in [toolbar, scrollView, bottomBar, advice] {
       view.translatesAutoresizingMaskIntoConstraints = false
       content.addSubview(view)
+    }
+    for view in [toolbar, scrollView, bottomBar] {
       view.leadingAnchor.constraint(equalTo: content.leadingAnchor).isActive = true
       view.trailingAnchor.constraint(equalTo: content.trailingAnchor).isActive = true
     }
     NSLayoutConstraint.activate([
       toolbar.topAnchor.constraint(equalTo: content.topAnchor),
-      toolbar.heightAnchor.constraint(equalToConstant: EditorToolbar.height),
+      toolbar.heightAnchor.constraint(equalToConstant: Metrics.barHeight),
       scrollView.topAnchor.constraint(equalTo: toolbar.bottomAnchor),
-      scrollView.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+      scrollView.bottomAnchor.constraint(equalTo: bottomBar.topAnchor),
+      bottomBar.heightAnchor.constraint(equalToConstant: Metrics.barHeight),
+      bottomBar.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+      // The pill keeps this distance free around itself.
+      advice.topAnchor.constraint(equalTo: toolbar.bottomAnchor),
+      advice.centerXAnchor.constraint(equalTo: content.centerXAnchor),
     ])
     contentView = content
     content.layoutSubtreeIfNeeded()
     canvas.showAtOpeningZoom()
+  }
+
+  private func host(_ view: some View) -> NSHostingView<some View> {
+    let host = NSHostingView(rootView: view)
+    host.sizingOptions = [.minSize]
+    // The bars go up to the edge of the window, under its buttons.
+    host.safeAreaRegions = []
+    return host
   }
 
   /// Redraws the image after every change, whoever made it.
@@ -97,7 +129,7 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
     let size = CGSize(
       width: min(max(image.width / scale + margins, smallestSize.width), room.width * 0.85),
       height: min(
-        max(image.height / scale + margins + EditorToolbar.height, smallestSize.height),
+        max(image.height / scale + margins + 2 * Metrics.barHeight, smallestSize.height),
         room.height * 0.85))
     return CGRect(
       x: (room.midX - size.width / 2).rounded(), y: (room.midY - size.height / 2).rounded(),
@@ -113,6 +145,29 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
     return false
   }
 
+  // MARK: Full screen
+
+  func windowWillEnterFullScreen(_ notification: Notification) {
+    canvas.viewState.isFullScreen = true
+  }
+
+  func windowWillExitFullScreen(_ notification: Notification) {
+    canvas.viewState.isFullScreen = false
+  }
+
+  /// macOS calls this after every event, also after it laid out the title bar.
+  func windowDidUpdate(_ notification: Notification) { buttons?.place() }
+
+  func windowDidExitFullScreen(_ notification: Notification) { buttons?.place() }
+
+  /// The empty toolbar would cover the bar.
+  func window(
+    _ window: NSWindow,
+    willUseFullScreenPresentationOptions options: NSApplication.PresentationOptions
+  ) -> NSApplication.PresentationOptions {
+    [.fullScreen, .autoHideMenuBar, .autoHideDock, .autoHideToolbar]
+  }
+
   func windowWillClose(_ notification: Notification) {
     updates?.cancel()
   }
@@ -125,6 +180,10 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
   @objc func saveDocument(_ sender: Any?) {
     focusImage()
     handlers.perform(.save, editor)
+  }
+  @objc func finish(_ sender: Any?) {
+    focusImage()
+    handlers.perform(.close, editor)
   }
   @objc func zoomIn(_ sender: Any?) { canvas.zoom(.larger) }
   @objc func zoomOut(_ sender: Any?) { canvas.zoom(.smaller) }

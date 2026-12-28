@@ -8,6 +8,8 @@ func makeMainMenu() -> NSMenu {
   let file = NSMenu(title: "File")
   file.addItem(withTitle: "Save", action: #selector(EditorWindow.saveDocument), keyEquivalent: "s")
 
+  file.addItem(withTitle: "Done", action: #selector(EditorWindow.finish), keyEquivalent: "\r")
+
   let edit = NSMenu(title: "Edit")
   edit.addItem(withTitle: "Undo", action: #selector(EditorWindow.undo), keyEquivalent: "z")
   edit.addItem(withTitle: "Redo", action: #selector(EditorWindow.redo), keyEquivalent: "Z")

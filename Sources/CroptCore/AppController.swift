@@ -456,9 +456,13 @@ public final class AppController {
   ) async {
     guard editors.hasWindow(editor) else { return }
     editor.applyCrop()
+    editor.runningAction = action
+    defer { if editor.runningAction == action { editor.runningAction = nil } }
     switch action {
     case .copy: await quickAccess.copy(editor.thumbnail, invertsClosing: invertsClosing)
     case .save: await quickAccess.save(editor.thumbnail, invertsClosing: invertsClosing)
+    case .pin(let display):
+      if await quickAccess.pin(editor.thumbnail, on: display) { editor.pinCount += 1 }
     case .close: await quickAccess.close(editor)
     }
   }

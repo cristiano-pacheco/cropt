@@ -6,6 +6,7 @@ extension Scenario {
   /// Drawing in the Editor, and how the result leaves it.
   static let editing = [
     Scenario("Draw an arrow and save it") { user in
+      try user.mac.settings.set(.closesAfterExport, to: false)
       let picture = try await user.captureArea()
       let editor = try await user.edit()
       try await editor.choose("Arrow")
@@ -17,6 +18,8 @@ extension Scenario {
         style: user.style(of: ArrowAnnotation.self, on: picture))
       try check(await user.savedPicture(), is: try await picture.with([arrow]), "the file")
       _ = try await user.control("Saved", in: editor.window)
+      try await user.click("Copy", in: editor)
+      _ = try await user.control("Copied", in: editor.window)
     },
 
     Scenario("Bend an arrow, give it two heads, and move an end") { user in
@@ -25,6 +28,7 @@ extension Scenario {
       try await editor.choose("Arrow")
       try await editor.drag(from: CGPoint(x: 100, y: 200), to: CGPoint(x: 400, y: 200))
       try await editor.drag(from: CGPoint(x: 250, y: 200), to: CGPoint(x: 250, y: 280))
+      try await user.click("Arrow style", in: editor)
       try await user.click("Double", in: editor)
       try await editor.drag(from: CGPoint(x: 400, y: 200), to: CGPoint(x: 450, y: 120))
 
@@ -42,8 +46,10 @@ extension Scenario {
       let picture = try await user.captureArea()
       let editor = try await user.edit()
       try await editor.choose("Rectangle")
+      try await user.click("Colour", in: editor)
       try await user.click("Blue", in: editor)
-      try await user.click("Thickness: Extra large", in: editor)
+      try await user.click("Thickness", in: editor)
+      try await user.click("Extra large", in: editor)
       try await editor.drag(from: CGPoint(x: 50, y: 60), to: CGPoint(x: 250, y: 160))
       // By its edge, between two handles.
       try await editor.choose("Select")
@@ -86,9 +92,12 @@ extension Scenario {
       try await editor.choose("Text")
       try await editor.click(at: CGPoint(x: 100, y: 120))
       await user.type("let")
-      try await user.click("Code label", in: editor)
-      try await user.click("Font size: 24 pt", in: editor)
-      try await user.click("Yellow", in: editor)
+      for (slot, choice) in [
+        ("Text style", "Code label"), ("Font size", "24 pt"), ("Colour", "Yellow"),
+      ] {
+        try await user.click(slot, in: editor)
+        try await user.click(choice, in: editor)
+      }
       await user.type(" x")
       await user.press(.escape)
 
@@ -103,10 +112,12 @@ extension Scenario {
     Scenario("Draw on an enlarged image") { user in
       let picture = try await user.captureArea()
       let editor = try await user.edit()
-      try await user.click("100%", in: editor, choosing: "200%")
+      try await user.click("Zoom", in: editor)
+      try await user.click("200%", in: editor)
       await user.pressCommand("=")
       await user.pressCommand("-")
-      _ = try await user.control("200%", in: editor.window)
+      try check(
+        try await user.control("Zoom", in: editor.window).value as? String, is: "200%", "the zoom")
       try await editor.choose("Ellipse")
       // The middle stays in the window.
       let box = CGRect(
