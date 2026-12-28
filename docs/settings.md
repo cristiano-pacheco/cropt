@@ -9,7 +9,8 @@ The choices behind the settings that the code alone does not explain. [exports.m
 | Sound after each capture | On | macOS does the same. With a Self-Timer, the sound says when the capture happened. |
 | Corner of the thumbnails | Bottom left | Chosen by the maintainer. |
 | Size of the thumbnails | Medium | |
-| Tool, colour and thickness of the Editor | Select, red, 6 pixels | With Select, the first drag draws nothing by accident. |
+| Tool, colour and size of marks in the Editor | Select, red, Medium | With Select, the first drag draws nothing by accident. |
+| Outline and shadow on marks | On | They keep a red arrow visible on red. On a light page they hardly show. |
 
 ## Start at login
 
@@ -31,7 +32,7 @@ There is one sound, `Pop`, which comes with macOS. Cropt plays it once the image
 
 ## How the Editor starts
 
-The settings decide only how an Editor opens. What the user changes in an open Editor ends with it. Kinds of Annotation with an `ownStyle` start with that style. Those with an `ownSize`, which are text and Counter, start with the chosen colour and their own size.
+The settings decide only how an Editor opens. What the user changes in an open Editor ends with it. The size is a step, such as Medium, and not a number of pixels: `MarkScale` turns it into pixels for each image and each kind. An Annotation keeps the pixels, and also whether it has an outline. Kinds with an `ownColor` start with that colour.
 
 The Annotate tab offers the tools in `EditorTool.groups`, so a new tool appears there by itself. Crop is left out, because it is needed only now and then and has to be left again before anything else. Another tool like that sets `canStart` to `false`.
 

@@ -7,8 +7,8 @@ import CroptCore
 @MainActor
 final class EditorCanvas: NSView {
   /// The space around the image, in points. It leaves room to grab the crop's edges.
-  static let margin: CGFloat = 24
-  static let surroundings = NSColor(white: 0.92, alpha: 1)
+  static let margin = Metrics.Space.vast
+  static let surroundings = DesignColor.canvas.nsColor
   /// How far the pointer may miss, in points.
   private static let tolerance: CGFloat = 7
 
@@ -18,6 +18,8 @@ final class EditorCanvas: NSView {
     case pan(from: CGPoint)
   }
 
+  /// Whether a drag moves the image, whatever the tool.
+  var isSpaceDown = false
   let viewState = EditorViewState()
   let editor: Editor
   var press: Press?
@@ -32,14 +34,14 @@ final class EditorCanvas: NSView {
   private(set) var textView: EditorTextView?
   /// The style of the text being written, to notice when the toolbar changes it.
   private var typingStyle = AnnotationStyle()
-  /// Whether the zoom follows the size of the window, to keep the whole image visible.
-  private var isFitted = true
 
   init(editor: Editor) {
     self.editor = editor
     area = editor.shownArea
     drawn = editor.content
     super.init(frame: .zero)
+    // Otherwise macOS may ask it to draw over the bars.
+    clipsToBounds = true
     overlay.autoresizingMask = [.width, .height]
     overlay.drawContent = { [weak self] in self?.drawOverlay() }
     addSubview(overlay)
@@ -67,17 +69,20 @@ final class EditorCanvas: NSView {
   var pointsPerPixel: CGFloat { viewState.zoom / screenScale }
   private var screenScale: CGFloat { unsafe window?.backingScaleFactor ?? 1 }
 
-  /// The room for the image, in screen pixels.
-  private var roomInPixels: CGSize {
+  /// What the window has room for, in screen pixels.
+  private var canvasInPixels: CGSize {
     let room = enclosingScrollView?.contentSize ?? .zero
-    return CGSize(
-      width: max(1, room.width - 2 * Self.margin) * screenScale,
-      height: max(1, room.height - 2 * Self.margin) * screenScale)
+    return CGSize(width: room.width * screenScale, height: room.height * screenScale)
+  }
+  private var marginInPixels: CGFloat { Self.margin * screenScale }
+
+  private var fittingZoom: CGFloat {
+    EditorZoom.fitting(area.size, in: canvasInPixels, margin: marginInPixels)
   }
 
   func showAtOpeningZoom() {
-    let zoom = EditorZoom.opening(area.size, in: roomInPixels)
-    isFitted = zoom == EditorZoom.fitting(area.size, in: roomInPixels)
+    let zoom = EditorZoom.opening(area.size, in: canvasInPixels, margin: marginInPixels)
+    viewState.isFitted = zoom == fittingZoom
     apply(zoom)
     scroll(.zero)
   }
@@ -90,16 +95,16 @@ final class EditorCanvas: NSView {
     case .smaller: setZoom(EditorZoom.step(below: zoom), around: middle)
     case .exactly(let zoom): setZoom(zoom, around: middle)
     case .fit:
-      isFitted = true
-      apply(EditorZoom.fitting(area.size, in: roomInPixels))
+      viewState.isFitted = true
+      apply(fittingZoom)
     }
   }
 
   /// `point` is in this view. The part of the image under it stays under it.
   func setZoom(_ zoom: CGFloat, around point: CGPoint) {
-    let smallest = EditorZoom.fitting(area.size, in: roomInPixels)
+    let smallest = EditorZoom.whole(area.size, in: canvasInPixels, margin: marginInPixels)
     let zoom = EditorZoom.limited(zoom, smallest: smallest)
-    isFitted = false
+    viewState.isFitted = false
     let onImage = imagePoint(at: point)
     let offset = CGPoint(x: point.x - visibleRect.minX, y: point.y - visibleRect.minY)
     apply(zoom)
@@ -134,8 +139,8 @@ final class EditorCanvas: NSView {
       let onImage = imagePoint(at: middle)
       let offset = CGPoint(x: visibleRect.width / 2, y: visibleRect.height / 2)
       area = newArea
-      if isFitted {
-        apply(EditorZoom.fitting(area.size, in: roomInPixels))
+      if viewState.isFitted {
+        apply(fittingZoom)
       } else {
         apply(viewState.zoom)
         keep(onImage, at: offset)
@@ -155,12 +160,12 @@ final class EditorCanvas: NSView {
   override func viewDidChangeBackingProperties() {
     super.viewDidChangeBackingProperties()
     guard unsafe window != nil else { return }
-    if isFitted { refit() } else { apply(viewState.zoom) }
+    if viewState.isFitted { refit() } else { apply(viewState.zoom) }
   }
 
   private func refit() {
-    guard isFitted else { return }
-    let zoom = EditorZoom.fitting(area.size, in: roomInPixels)
+    guard viewState.isFitted else { return }
+    let zoom = fittingZoom
     if zoom != viewState.zoom { apply(zoom) }
   }
 
@@ -267,8 +272,23 @@ final class EditorCanvas: NSView {
   // MARK: Keyboard
 
   override func keyDown(with event: NSEvent) {
+    if event.charactersIgnoringModifiers == " " {
+      isSpaceDown = true
+      if press == nil { NSCursor.openHand.set() }
+      return
+    }
     // Turns Escape and Return into commands, and letters into text.
     interpretKeyEvents([event])
+  }
+
+  override func keyUp(with event: NSEvent) {
+    if event.charactersIgnoringModifiers == " " { isSpaceDown = false }
+    super.keyUp(with: event)
+  }
+
+  override func resignFirstResponder() -> Bool {
+    isSpaceDown = false
+    return super.resignFirstResponder()
   }
 
   override func doCommand(by selector: Selector) {
@@ -298,9 +318,7 @@ final class EditorCanvas: NSView {
     dirtyRect.fill()
     guard let context = NSGraphicsContext.current?.cgContext else { return }
 
-    // Shows through where the image is transparent.
-    NSColor.white.setFill()
-    viewRect(of: area).fill()
+    drawPaper(in: dirtyRect)
 
     context.saveGState()
     context.translateBy(x: Self.margin, y: Self.margin)
@@ -310,5 +328,22 @@ final class EditorCanvas: NSView {
     // changes, so every step of a crop drag would draw the image.
     editor.renderer.draw(drawn, showing: area, in: context)
     context.restoreGState()
+  }
+
+  /// What shows through where the image is transparent, with a shadow and an edge around it, so a
+  /// white image does not end in nothing.
+  private func drawPaper(in dirtyRect: CGRect) {
+    let paper = viewRect(of: area)
+    NSGraphicsContext.saveGraphicsState()
+    // While the user scrolls inside a large image, there is no shadow to draw.
+    if !paper.contains(dirtyRect) { Elevation.image.nsShadow.set() }
+    DesignColor.surface.nsColor.setFill()
+    paper.fill()
+    NSGraphicsContext.restoreGraphicsState()
+    guard !paper.contains(dirtyRect) else { return }
+    let edge = NSBezierPath(rect: paper.insetBy(dx: -0.25, dy: -0.25))
+    edge.lineWidth = 0.5
+    DesignColor.surfaceEdge.nsColor.setStroke()
+    edge.stroke()
   }
 }

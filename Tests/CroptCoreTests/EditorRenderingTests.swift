@@ -243,11 +243,30 @@ struct EditorRenderingTests {
     func zoom(_ width: CGFloat, _ height: CGFloat) -> CGFloat {
       EditorZoom.opening(CGSize(width: width, height: height), in: window)
     }
-    #expect(zoom(400, 300) == 1, "A small image is not enlarged")
+    #expect(zoom(600, 300) == 1, "An image that covers half of the canvas is not enlarged")
     #expect(zoom(2000, 1000) == 0.5)
     #expect(zoom(2000, 60_000) == 0.5, "The width fits, and the user scrolls down")
     #expect(zoom(800, 60_000) == 1)
     #expect(EditorZoom.fitting(CGSize(width: 1000, height: 64_000), in: window) == 0.0125)
+  }
+
+  @Test("A small image opens enlarged in whole steps, and Fit does the same")
+  func smallImage() {
+    // The smallest window on a Retina display, without its bars.
+    let canvas = CGSize(width: 1880, height: 792)
+    func zoom(_ width: CGFloat, _ height: CGFloat) -> CGFloat {
+      let image = CGSize(width: width, height: height)
+      let opening = EditorZoom.opening(image, in: canvas, margin: 64)
+      #expect(EditorZoom.fitting(image, in: canvas, margin: 64) == opening)
+      return opening
+    }
+    #expect(zoom(360, 160) == 3, "It covers more than half of the height")
+    #expect(zoom(1, 1) == 4)
+    #expect(zoom(40, 24) == 4)
+    #expect(zoom(600, 270) == 2)
+    #expect(zoom(900, 300) == 1, "Twice as large would leave too little around it")
+    #expect(zoom(20, 660) == 1, "A thin image that fits is not cut")
+    #expect(zoom(3504, 700) == 0.5, "A large one leaves its margin free")
   }
 
   @Test("Zoom goes up and down in steps, and stops at its limits")
