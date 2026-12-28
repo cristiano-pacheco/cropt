@@ -10,7 +10,7 @@ public struct Thumbnail: Identifiable, Sendable {
 
   /// Tells this Thumbnail from the others.
   public let id: ID
-  /// A small copy of the Capture as edited so far, only for showing on screen. It is `nil` while
+  /// A small copy of what the Thumbnail shows of the Capture as edited so far, only for showing on screen. It is `nil` while
   /// Cropt still draws it. Show an empty card then, and never an earlier image, which may have what
   /// the user hides now.
   public internal(set) var preview: CGImage?
@@ -25,6 +25,8 @@ public struct Thumbnail: Identifiable, Sendable {
   var edited: Export?
   /// The versions of the image that the user saved.
   var savedImages: Set<Export.ID> = []
+  /// Whether the user changed the image in the Editor.
+  var isEdited = false
   /// Whether the user has saved what the Thumbnail shows.
   var isSaved = false
   /// What the user just did with success, for a moment. Its button says so.
@@ -46,6 +48,30 @@ public struct Thumbnail: Identifiable, Sendable {
     let size = ThumbnailSize.large.points
     return CGSize(width: size.width * 2, height: size.height * 2)
   }()
+
+  /// Where `preview` goes on a card of this size, in points from the top left corner. It can reach
+  /// over the edge, where the card cuts it.
+  public func pictureFrame(on card: CGSize) -> CGRect {
+    ThumbnailPicture(of: sizeOnScreen).frame(on: card)
+  }
+
+  /// What the corner of the picture says about what the picture does not show, if anything.
+  public var badge: ThumbnailBadge? {
+    if preview == nil { return nil }
+    if isEdited { return .edited }
+    return ThumbnailPicture(of: sizeOnScreen).isMostlyCut ? .size(pixelSize) : nil
+  }
+
+  /// How many pixels the image has, such as "1900 × 1100".
+  var pixelSize: String {
+    [sizeOnScreen.width, sizeOnScreen.height]
+      .map { "\(Int(($0 * original.info.pixelsPerPoint).rounded()))" }.joined(separator: " × ")
+  }
+
+  /// The menu, in groups. Those that are not in `buttons` are for every Thumbnail.
+  public static let menu: [[ThumbnailAction]] = [
+    [.copy, .edit, .save, .pin], [.saveAll, .closeAll], [.close],
+  ]
 
   /// The buttons to show, in reading order.
   public var buttons: [ThumbnailButton] {
@@ -76,11 +102,36 @@ public enum ThumbnailAction: Equatable, Sendable {
   case pin
   /// Take the Thumbnail and its Editor off the screen. The Capture stays in Recently Closed.
   case close
+  /// Save every Capture in Quick Access that is not saved yet.
+  case saveAll
+  /// Close every Thumbnail in Quick Access.
+  case closeAll
+
+  /// The name in the menu, which the user reads.
+  public var title: String {
+    switch self {
+    case .copy: "Copy"
+    case .save: "Save"
+    case .edit: "Edit"
+    case .pin: "Pin"
+    case .close: "Close"
+    case .saveAll: "Save All"
+    case .closeAll: "Close All"
+    }
+  }
+}
+
+/// A short note in the corner of a Thumbnail.
+public enum ThumbnailBadge: Equatable, Sendable {
+  /// The user changed the image in the Editor.
+  case edited
+  /// How many pixels the image has, because the Thumbnail shows only a small part of it.
+  case size(String)
 }
 
 /// One button of a Thumbnail.
 public struct ThumbnailButton: Equatable, Sendable {
-  /// What the button does, in one word. The user reads it in the tooltip, and VoiceOver says it.
+  /// What the button does, in one word. The user reads it on the button or in its tooltip, and VoiceOver says it.
   public let title: String
   /// The name of the SF Symbol drawn on the button.
   public let symbol: String

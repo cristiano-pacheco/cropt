@@ -52,13 +52,15 @@ struct QuickAccessSettingsTests {
   @Test("The preview is sharp on a Retina display at the largest size")
   func sharpPreview() async throws {
     let cropt = InMemoryCropt(screen: screen)
-    cropt.controller.settings[.thumbnailSize] = .large
 
-    await cropt.capture(CGRect(x: 0, y: 0, width: 1000, height: 200))
+    let size = CGSize(width: 1000, height: 200)
+    await cropt.capture(
+      CGRect(origin: .zero, size: size), on: Display(id: 1, size: size, scale: 1))
 
     let preview = try #require(cropt.quickAccess.thumbnails.first?.preview)
-    let frame = QuickAccessLayout(size: .large).frames(
+    let card = QuickAccessLayout(size: .large).frames(
       count: 1, in: CGRect(x: 0, y: 0, width: 1000, height: 800))[0]
-    #expect(CGFloat(preview.width) == frame.width * 2)
+    #expect(CGFloat(preview.width) == card.width, "Nothing is made smaller, and the rest is cut")
+    #expect(preview.height == 200)
   }
 }
