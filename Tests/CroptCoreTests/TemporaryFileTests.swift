@@ -90,12 +90,12 @@ struct TemporaryFileTests {
     if fromEditor {
       let editor = try await cropt.editNewestThumbnail()
       let file = try #require(cropt.controller.fileForDragging(from: editor))
-      cropt.controller.fileWasDropped(from: editor)
+      await cropt.controller.fileWasDropped(from: editor)
       await cropt.controller.perform(.close, in: editor)
       return file
     }
     let file = try #require(cropt.controller.fileForDragging(id))
-    cropt.controller.fileWasDropped(id)
+    await cropt.controller.fileWasDropped(id)
     await cropt.controller.perform(.close, on: id)
     return file
   }
@@ -120,7 +120,7 @@ struct TemporaryFileTests {
     await cropt.capture()
     let id = try #require(cropt.quickAccess.thumbnails.first?.id)
     _ = try #require(cropt.controller.fileForDragging(id))
-    cropt.controller.fileWasDropped(id)
+    await cropt.controller.fileWasDropped(id)
 
     await cropt.clock.advance(by: 600)
 
@@ -134,11 +134,11 @@ struct TemporaryFileTests {
     await cropt.capture()
     let id = try #require(cropt.quickAccess.thumbnails.first?.id)
     let first = try #require(cropt.controller.fileForDragging(id))
-    cropt.controller.fileWasDropped(id)
+    await cropt.controller.fileWasDropped(id)
     await cropt.clock.advance(by: 400)
 
     let second = try #require(cropt.controller.fileForDragging(id))
-    cropt.controller.fileWasDropped(id)
+    await cropt.controller.fileWasDropped(id)
     await cropt.clock.advance(by: 200)
 
     #expect(second != first)

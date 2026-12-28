@@ -20,6 +20,10 @@ public enum AppCommand: Equatable, Sendable {
   case captureWindowWithSelfTimer
   /// Let the user drag a rectangle and scroll what is under it, and capture all of it.
   case captureScrolling
+  /// Bring a Capture back from Recently Closed.
+  case bringBack(Thumbnail.ID)
+  /// Forget every Capture in Recently Closed.
+  case clearRecentlyClosed
   /// Bring the window of an open Editor to the front.
   case showEditor(Editor.ID)
   /// Open the settings window.
@@ -37,8 +41,23 @@ public struct AppMenuItem: Equatable, Sendable {
   /// The keys shown beside the title, or `nil` when it has none. They also choose the item while
   /// the menu is open.
   public let shortcut: Shortcut?
-  /// What happens when the user chooses the item.
-  public let command: AppCommand
+  /// A small picture before the title, or `nil`.
+  public let picture: CGImage?
+  /// What happens when the user chooses the item, or `nil` when it opens `submenu`.
+  public let command: AppCommand?
+  /// The items of the menu that opens beside this one, or none.
+  public let submenu: [AppMenuItem]
+
+  init(
+    title: String, shortcut: Shortcut? = nil, picture: CGImage? = nil,
+    command: AppCommand? = nil, submenu: [AppMenuItem] = []
+  ) {
+    self.title = title
+    self.shortcut = shortcut
+    self.picture = picture
+    self.command = command
+    self.submenu = submenu
+  }
 }
 
 /// Decides what Cropt does.
@@ -175,7 +194,7 @@ public final class AppController {
     CaptureStart.allCases.map { start in
       AppMenuItem(
         title: start.title, shortcut: shortcuts.menuShortcut(for: start), command: start.command)
-    } + editors.menuItems + [
+    } + editors.menuItems + quickAccess.menuItems + [
       AppMenuItem(
         title: "Settings…", shortcut: Shortcut(key: ",", modifiers: [.command]),
         command: .openSettings),
@@ -197,6 +216,10 @@ public final class AppController {
       await captureWindow(withSelfTimer: true)
     case .captureScrolling:
       await captureScrolling()
+    case .bringBack(let id):
+      quickAccess.bringBack(id)
+    case .clearRecentlyClosed:
+      quickAccess.clearRecentlyClosed()
     case .showEditor(let id):
       await quickAccess.showEditor(id)
     case .openSettings:
@@ -378,8 +401,18 @@ public final class AppController {
   // MARK: Quick Access
 
   /// Does what the user asked for with one Thumbnail, and returns when it is done.
-  public func perform(_ action: ThumbnailAction, on id: Thumbnail.ID) async {
-    await quickAccess.perform(action, on: id)
+  ///
+  /// A copy or save closes the Thumbnail when the setting says so. `invertsClosing` does the
+  /// opposite this time.
+  public func perform(
+    _ action: ThumbnailAction, on id: Thumbnail.ID, invertsClosing: Bool = false
+  ) async {
+    await quickAccess.perform(action, on: id, invertsClosing: invertsClosing)
+  }
+
+  /// Keeps a Receipt on screen while the pointer is over it.
+  public func holdReceipt(_ id: Thumbnail.ID, isHeld: Bool) {
+    quickAccess.holdReceipt(id, isHeld: isHeld)
   }
 
   /// Gets the image ready, because a drag has to start at once and a large image takes a moment.
@@ -399,19 +432,25 @@ public final class AppController {
   }
 
   /// Remembers that another app took the file from `fileForDragging`, and keeps it for 10 minutes.
-  public func fileWasDropped(_ id: Thumbnail.ID) {
+  /// Then the Thumbnail closes, when the setting says so.
+  public func fileWasDropped(_ id: Thumbnail.ID) async {
     files.fileWasDropped(from: .thumbnail(id))
+    await quickAccess.fileWasDropped(id)
   }
 
   // MARK: Editor
 
   /// Does what the user asked for with the image in `editor`, and returns when it is done.
-  public func perform(_ action: EditorAction, in editor: Editor) async {
+  ///
+  /// `invertsClosing` works as for a Thumbnail.
+  public func perform(
+    _ action: EditorAction, in editor: Editor, invertsClosing: Bool = false
+  ) async {
     guard editors.hasWindow(editor) else { return }
     editor.applyCrop()
     switch action {
-    case .copy: await quickAccess.copy(editor.thumbnail)
-    case .save: await quickAccess.save(editor.thumbnail)
+    case .copy: await quickAccess.copy(editor.thumbnail, invertsClosing: invertsClosing)
+    case .save: await quickAccess.save(editor.thumbnail, invertsClosing: invertsClosing)
     case .close: await quickAccess.close(editor)
     }
   }
@@ -441,8 +480,8 @@ public final class AppController {
   }
 
   /// Remembers that another app took the file from `fileForDragging`, and keeps it for 10 minutes.
-  public func fileWasDropped(from editor: Editor) {
-    fileWasDropped(editor.thumbnail)
+  public func fileWasDropped(from editor: Editor) async {
+    await fileWasDropped(editor.thumbnail)
   }
 
   // MARK: Quitting

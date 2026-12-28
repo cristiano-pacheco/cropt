@@ -56,16 +56,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     settingsWindow.makeTabs = { [controller] in settingsTabs(for: controller) }
     quickAccess.handlers = ThumbnailHandlers(
       perform: { [weak self] action, id in
-        Task { await self?.controller.perform(action, on: id) }
+        let inverts = Self.isOptionDown
+        Task { await self?.controller.perform(action, on: id, invertsClosing: inverts) }
       },
+      bringBack: { [weak self] in self?.perform(.bringBack($0)) },
+      holdReceipt: { [weak self] in self?.controller.holdReceipt($0, isHeld: $1) },
       prepareForDragging: { [weak self] id in
         Task { await self?.controller.prepareForDragging(id) }
       },
       fileForDragging: { [weak self] in self?.controller.fileForDragging($0) },
-      fileWasDropped: { [weak self] in self?.controller.fileWasDropped($0) })
+      fileWasDropped: { [weak self] id in
+        Task { await self?.controller.fileWasDropped(id) }
+      })
     editorWindows.handlers = EditorHandlers(
       perform: { [weak self] action, editor in
-        Task { await self?.controller.perform(action, in: editor) }
+        let inverts = Self.isOptionDown
+        Task { await self?.controller.perform(action, in: editor, invertsClosing: inverts) }
       },
       focusChanged: { [weak self] editor, hasFocus in
         Task { await self?.controller.editor(editor, hasFocus: hasFocus) }
@@ -74,7 +80,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await self?.controller.prepareForDragging(from: editor) }
       },
       fileForDragging: { [weak self] in self?.controller.fileForDragging(from: $0) },
-      fileWasDropped: { [weak self] in self?.controller.fileWasDropped(from: $0) })
+      fileWasDropped: { [weak self] editor in
+        Task { await self?.controller.fileWasDropped(from: editor) }
+      })
     pinWindows.controller = controller
     menuBarIcon.items = { [controller] in controller.menuItems }
     menuBarIcon.perform = { [weak self] in self?.perform($0) }
@@ -100,6 +108,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
   func applicationWillTerminate(_ notification: Notification) {
     controller.stop()
+  }
+
+  /// Whether the user clicked with ⌥, which does the opposite of closing or staying open.
+  private static var isOptionDown: Bool {
+    NSApp.currentEvent?.modifierFlags.contains(.option) == true
   }
 
   private func perform(_ command: AppCommand) {

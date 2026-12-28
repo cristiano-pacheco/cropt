@@ -9,6 +9,7 @@ The choices behind the settings that the code alone does not explain. [exports.m
 | Sound after each capture | On | macOS does the same. With a Self-Timer, the sound says when the capture happened. |
 | Corner of the thumbnails | Bottom left | Chosen by the maintainer. |
 | Size of the thumbnails | Medium | |
+| Close after copying, saving or dropping | On | The user is done with the Capture then. It can be brought back for an hour. |
 | Tool, colour and size of marks in the Editor | Select, red, Medium | With Select, the first drag draws nothing by accident. |
 | Outline and shadow on marks | On | They keep a red arrow visible on red. On a light page they hardly show. |
 

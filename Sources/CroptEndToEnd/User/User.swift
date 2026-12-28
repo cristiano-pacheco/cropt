@@ -154,6 +154,11 @@ final class User {
     windows.filter { $0.title == "Thumbnail" }.sorted { $0.frame.minY < $1.frame.minY }
   }
 
+  /// What says that a Thumbnail just left.
+  func receipt(file: String = #fileID, line: Int = #line) async throws -> NSWindow {
+    try await window("Receipt", file: file, line: line)
+  }
+
   var editorWindows: [NSWindow] { windows.filter { $0 is EditorWindow } }
 
   // MARK: Controls

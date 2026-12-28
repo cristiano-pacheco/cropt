@@ -17,6 +17,16 @@ public struct QuickAccessLayout: Equatable, Sendable {
     thumbnailSize = size.points
   }
 
+  /// The height of a Receipt, in points.
+  public static let receiptHeight: CGFloat = 44
+
+  /// Where a Receipt goes in the `place` of its Thumbnail: at the edge nearest the corner.
+  public func receiptFrame(in place: CGRect) -> CGRect {
+    CGRect(
+      x: place.minX, y: corner.isTop ? place.maxY - Self.receiptHeight : place.minY,
+      width: place.width, height: Self.receiptHeight)
+  }
+
   /// Where to put `count` Thumbnails, oldest first, inside `area`.
   ///
   /// Both use macOS screen coordinates, in points measured from the bottom left. When the whole

@@ -44,6 +44,14 @@ _Avoid_: Overlay, tray, history
 The small floating preview of one **Capture** in **Quick Access**, carrying the actions the user can take on it.
 _Avoid_: Popup, notification
 
+**Receipt**:
+The slip that takes the place of a **Thumbnail** for a few seconds after it left, and brings it back.
+_Avoid_: Toast, notification
+
+**Recently Closed**:
+The last **Captures** the user closed, which can be brought back with their edits.
+_Avoid_: History, trash
+
 **Pin**:
 An image kept floating above all other windows.
 _Avoid_: Sticker, floating screenshot
