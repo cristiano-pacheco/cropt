@@ -15,6 +15,7 @@ extension EditorCanvas {
 
     if editor.isDragging { drawThirds(of: crop) }
     drawCropHandles(around: crop)
+    drawSnapLines()
     if editor.isDragging { drawSize(beside: crop) }
   }
 
@@ -34,6 +35,23 @@ extension EditorCanvas {
         NSColor.white.withAlphaComponent(0.75).setFill()
         line.fill(using: .sourceOver)
       }
+    }
+  }
+
+  /// Shows what the crop caught hold of, across the whole image.
+  private func drawSnapLines() {
+    let snap = editor.cropSnap
+    let image = viewRect(of: area)
+    DesignColor.accent.nsColor.setFill()
+    if let x = snap.x {
+      let place = viewPoint(of: CGPoint(x: x, y: 0)).x
+      let line = CGRect(x: place - 0.5, y: image.minY, width: 1, height: image.height)
+      backingAlignedRect(line, options: .alignAllEdgesNearest).fill()
+    }
+    if let y = snap.y {
+      let place = viewPoint(of: CGPoint(x: 0, y: y)).y
+      let line = CGRect(x: image.minX, y: place - 0.5, width: image.width, height: 1)
+      backingAlignedRect(line, options: .alignAllEdgesNearest).fill()
     }
   }
 

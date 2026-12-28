@@ -133,6 +133,8 @@ public final class Editor: Identifiable {
   public var isCropping: Bool { cropSession != nil }
   /// Whether a drag on the image is going on.
   public var isDragging: Bool { running != nil }
+  /// Where the dragged crop caught hold of the image.
+  public var cropSnap: CropSnap { (running?.drag as? CropDrag)?.snap ?? CropSnap() }
 
   /// Keeps the crop and gives the tool from before back. The whole session is one step to undo.
   public func applyCrop() {
@@ -353,7 +355,8 @@ public final class Editor: Identifiable {
     }
     let press = EditorPress(
       content: content, point: point, tolerance: tolerance, imageSize: renderer.imageBounds.size,
-      selected: selectedAnnotation, style: styles[tool.kind], isCropUntouched: isCropUntouched)
+      selected: selectedAnnotation, style: styles[tool.kind], levels: renderer.levels,
+      isCropUntouched: isCropUntouched)
     guard let drag = tool.makeDrag(press) else {
       selection = nil
       return false

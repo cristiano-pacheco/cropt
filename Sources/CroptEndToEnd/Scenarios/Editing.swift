@@ -150,7 +150,7 @@ extension Scenario {
       try await editor.drag(
         from: CGPoint(x: secret.minX, y: secret.minY), to: CGPoint(x: secret.maxX, y: secret.maxY))
       try await editor.choose("Crop")
-      let crop = CGRect(x: 100, y: 50, width: 450, height: 310)
+      let crop = CGRect(x: 100, y: 50, width: 450, height: 300)
       try await editor.drag(
         from: CGPoint(x: crop.minX, y: crop.minY), to: CGPoint(x: crop.maxX, y: crop.maxY))
       await user.press(.enter)
