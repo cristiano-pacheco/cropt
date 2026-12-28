@@ -8,6 +8,9 @@ import Observation
 final class EditorViewState {
   /// How many screen pixels each image pixel gets.
   var zoom: CGFloat = 1
+  /// Whether the zoom follows the size of the window and of the crop.
+  var isFitted = true
+  var isFullScreen = false
   /// Whether some of the typing was undone and can come back.
   var canRedoTyping = false
 

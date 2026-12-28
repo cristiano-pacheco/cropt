@@ -91,16 +91,16 @@ final class WindowSelectionView: NSView {
       shade.append(NSBezierPath(rect: window))
       shade.windingRule = .evenOdd
     }
-    NSColor.black.withAlphaComponent(0.25).setFill()
+    DesignColor.screenShade.nsColor.setFill()
     shade.fill()
 
     guard let window else { return }
-    NSColor.systemBlue.withAlphaComponent(0.2).setFill()
+    DesignColor.windowTint.nsColor.setFill()
     NSBezierPath(rect: window).fill()
     // Inside the window, so it also shows when the window fills the display.
     let border = NSBezierPath(rect: window.insetBy(dx: 1.5, dy: 1.5))
     border.lineWidth = 3
-    NSColor.systemBlue.setStroke()
+    DesignColor.accent.nsColor.setStroke()
     border.stroke()
   }
 }

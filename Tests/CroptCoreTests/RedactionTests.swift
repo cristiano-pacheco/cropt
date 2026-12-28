@@ -223,8 +223,8 @@ struct RedactionTests {
     let made = try await open(secret())
     made.editor.chooseTool(withKey: "b")
     let advice = try #require(made.editor.styleControls.advice)
-    #expect(advice.contains("passwords"))
-    #expect(advice.contains("filled rectangle"))
+    #expect(advice.text.contains("passwords"))
+    #expect(advice.tool.title == "Filled Rectangle")
     made.editor.chooseTool(withKey: "r")
     #expect(made.editor.styleControls.advice == nil)
   }

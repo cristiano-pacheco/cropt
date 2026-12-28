@@ -41,6 +41,9 @@ public protocol Annotation: Equatable, Sendable {
 
   /// Moves it as a whole. `distance` is in whole pixels.
   mutating func move(by distance: CGVector)
+  /// One in `box`, for the toolbar to show what a style looks like. `nil` when a drawing that small
+  /// would not explain it.
+  static func example(in box: CGRect, style: AnnotationStyle) -> (any Annotation)?
   /// Where the user can resize it.
   var handles: [AnnotationHandle] { get }
   /// Resizes it so that the handle of this kind is at `point`.
@@ -76,6 +79,8 @@ public struct AnnotationHandle: Equatable, Sendable {
 }
 
 extension Annotation {
+  /// Most kinds need no example.
+  public static func example(in box: CGRect, style: AnnotationStyle) -> (any Annotation)? { nil }
   /// The thickness of most lines.
   public static var usualSize: CGFloat { 0.6 }
   /// Most kinds start with the colour of the settings.

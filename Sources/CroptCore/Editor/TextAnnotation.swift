@@ -19,6 +19,20 @@ struct TextAnnotation: ScaledFromCorners {
       .with(.textStyle)
   }
 
+  static func example(in box: CGRect, style: AnnotationStyle) -> (any Annotation)? {
+    var style = style
+    style.thickness = (0.95 * box.height).rounded()
+    // The edge and the shadow are what tells one look from another.
+    style.leastOutline = 0.5
+    let isWide = box.width > 1.5 * box.height
+    var text = TextAnnotation(text: isWide ? "Aa" : "A", start: box.origin, style: style)
+    let size = text.letterBox.size
+    // All begin at the same place in a list.
+    text.start = CGPoint(
+      x: isWide ? box.minX + 6 : box.midX - size.width / 2, y: box.midY - size.height / 2)
+    return text
+  }
+
   /// Whether there is anything to see. Spaces alone could not be found again.
   var isVisible: Bool { text.contains { !$0.isWhitespace } }
 

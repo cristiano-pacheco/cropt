@@ -65,8 +65,7 @@ struct EditorShapeTests {
   func filledRectangle() async throws {
     let made = try await open()
     draw(
-      "r", in: made.editor, from: CGPoint(x: 40.3, y: 30.2), to: CGPoint(x: 10.4, y: 10.6),
-      filled: true)
+      "f", in: made.editor, from: CGPoint(x: 40.3, y: 30.2), to: CGPoint(x: 10.4, y: 10.6))
     try await expectOnly(
       CGRect(x: 10, y: 11, width: 30, height: 19), isHiddenIn: export(made))
   }
@@ -75,7 +74,7 @@ struct EditorShapeTests {
   func filledRectangleAfterChanges() async throws {
     let made = try await open()
     draw(
-      "r", in: made.editor, from: CGPoint(x: 10, y: 10), to: CGPoint(x: 30, y: 30), filled: true)
+      "f", in: made.editor, from: CGPoint(x: 10, y: 10), to: CGPoint(x: 30, y: 30))
     made.editor.choose(.select)
     made.editor.drag(from: CGPoint(x: 20, y: 20), to: CGPoint(x: 30.4, y: 24.7))
     made.editor.drag(from: CGPoint(x: 40, y: 35), to: CGPoint(x: 60.6, y: 40.3))
@@ -89,7 +88,7 @@ struct EditorShapeTests {
     let clear = CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0)
     let made = try await open(KnownImage.make(width: 30, height: 30, filledWith: clear, in: space))
     draw(
-      "r", in: made.editor, from: CGPoint(x: 5, y: 5), to: CGPoint(x: 20, y: 20), filled: true)
+      "f", in: made.editor, from: CGPoint(x: 5, y: 5), to: CGPoint(x: 20, y: 20))
     await made.cropt.controller.perform(.copy, in: made.editor)
 
     let alphas = try KnownImage.alphas(
@@ -101,22 +100,21 @@ struct EditorShapeTests {
   }
 
   @Test(
-    "Outline and shadow lie only around lines, never around a filled shape", arguments: ["r", "e"])
-  func outlineOnlyAroundLines(key: String) async throws {
+    "Outline and shadow lie only around lines, never around a filled shape",
+    arguments: [("r", false), ("f", true), ("e", false), ("e", true)])
+  func outlineOnlyAroundLines(key: String, filled: Bool) async throws {
     let box = CGRect(x: 30, y: 15, width: 40, height: 30)
-    for filled in [true, false] {
-      let made = try await open()
-      made.editor.chooseTool(withKey: key)
-      made.editor.restyle {
-        $0.thickness = 6
-        $0[.fill] = filled ? .filled : .outlined
-      }
-      #expect(made.editor.style.leastOutline != nil)
-      made.editor.drag(from: box.origin, to: CGPoint(x: box.maxX, y: box.maxY))
-      let rows = try await export(made)
-      #expect((rows[46][50] == original(50, 46)) == filled, "Just below it")
-      #expect((made.editor.content.annotations.first?.bounds == box) == filled)
+    let made = try await open()
+    made.editor.chooseTool(withKey: key)
+    made.editor.restyle {
+      $0.thickness = 6
+      $0[.fill] = filled ? .filled : .outlined
     }
+    #expect(made.editor.style.leastOutline != nil)
+    made.editor.drag(from: box.origin, to: CGPoint(x: box.maxX, y: box.maxY))
+    let rows = try await export(made)
+    #expect((rows[46][50] == original(50, 46)) == filled, "Just below it")
+    #expect((made.editor.content.annotations.first?.bounds == box) == filled)
   }
 
   @Test("A line, a pencil stroke and an outlined shape look the same in the window and the Export")
@@ -241,7 +239,7 @@ struct EditorShapeTests {
   func crop() async throws {
     let made = try await open()
     draw(
-      "r", in: made.editor, from: CGPoint(x: 30, y: 20), to: CGPoint(x: 50, y: 40), filled: true)
+      "f", in: made.editor, from: CGPoint(x: 30, y: 20), to: CGPoint(x: 50, y: 40))
     made.editor.choose(.crop)
     made.editor.drag(from: CGPoint(x: 25, y: 15), to: CGPoint(x: 90, y: 55))
     made.editor.choose(.select)
