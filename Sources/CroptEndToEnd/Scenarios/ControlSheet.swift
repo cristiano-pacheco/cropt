@@ -4,8 +4,7 @@ import SwiftUI
 @testable import CroptApp
 @testable import CroptCore
 
-/// Every control of `Design` in every state, to compare with `mockups/states.png`. The controls in
-/// the last column work.
+/// Every control of `Design` in every state, to look at. The controls in the last column work.
 struct ControlSheet: View {
   @MainActor @Observable
   final class Model {

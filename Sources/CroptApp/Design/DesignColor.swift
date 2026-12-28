@@ -2,8 +2,7 @@ import AppKit
 import CroptCore
 import SwiftUI
 
-/// Every colour of Cropt's own interface, in sRGB. `docs/design/design.md`, section 2, says what
-/// each is for.
+/// Every colour of Cropt's own interface, in sRGB.
 ///
 /// They never follow the theme of macOS: every window is light with dark text. SwiftUI takes them
 /// directly, as in `.foregroundStyle(DesignColor.text)`, and AppKit through `nsColor`.

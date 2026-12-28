@@ -3,7 +3,7 @@ import AppKit
 @testable import CroptApp
 @testable import CroptCore
 
-/// What `docs/design/design.md` promises in "Targets", measured in the app.
+/// How much work the usual tasks take, and other promises of the design, measured in the app.
 extension Scenario {
   static let targets = [
     Scenario("The usual paths take as few steps as the design says") { user in

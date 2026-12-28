@@ -3,7 +3,7 @@
 #   scripts/e2e.sh              every scenario, at 1x and 2x
 #   scripts/e2e.sh crop         those with "crop" in their name
 #   scripts/e2e.sh --help       everything else
-# Failures leave their pictures in .build/e2e. CONTRIBUTING.md says how to write a scenario.
+# Failures leave their pictures in .build/e2e. docs/end-to-end.md says how to write a scenario.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
