@@ -84,7 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await self?.controller.fileWasDropped(from: editor) }
       })
     pinWindows.controller = controller
-    menuBarIcon.items = { [controller] in controller.menuItems }
+    menuBarIcon.groups = { [controller] in controller.menuGroups }
     menuBarIcon.perform = { [weak self] in self?.perform($0) }
     globalShortcuts.perform = { [weak self] in self?.perform($0) }
     let atLogin = LoginItem.didOpenCropt

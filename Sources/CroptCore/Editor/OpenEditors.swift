@@ -107,7 +107,8 @@ final class OpenEditors {
   var menuItems: [AppMenuItem] {
     items.filter(\.hasWindow).map {
       AppMenuItem(
-        title: "Show \($0.editor.title)", shortcut: nil, command: .showEditor($0.editor.id))
+        title: "Show \($0.editor.title)", symbol: "pencil.and.outline",
+        command: .showEditor($0.editor.id))
     }
   }
 

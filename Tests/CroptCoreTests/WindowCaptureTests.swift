@@ -48,7 +48,8 @@ struct WindowCaptureTests {
     let cropt = try makeCropt()
     cropt.controller.settings[.includesShadow] = false
 
-    let item = try #require(cropt.controller.menuItems.first { $0.title == "Capture Window" })
+    let item = try #require(
+      cropt.controller.menuGroups.joined().first { $0.title == "Capture Window" })
     await cropt.controller.perform(try #require(item.command))
 
     let thumbnail = try #require(cropt.quickAccess.thumbnails.first)
