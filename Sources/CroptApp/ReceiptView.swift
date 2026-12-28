@@ -60,14 +60,6 @@ final class ReceiptView: NSView {
   override func mouseEntered(with event: NSEvent) { holdReceipt(receipt.id, true) }
   override func mouseExited(with event: NSEvent) { holdReceipt(receipt.id, false) }
 
-  /// Call it when the panel appears. The pointer is often there already, because the user just
-  /// clicked in this place, and then macOS only tells when it leaves.
-  func lookForPointer() {
-    guard let window = unsafe window else { return }
-    let pointer = convert(window.mouseLocationOutsideOfEventStream, from: nil)
-    holdReceipt(receipt.id, bounds.contains(pointer))
-  }
-
   override func draw(_ dirtyRect: NSRect) {
     drawCard(cornerRadius: Metrics.thumbnailRadius)
   }

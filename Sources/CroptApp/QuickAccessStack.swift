@@ -177,7 +177,6 @@ private final class ReceiptPanel: QuickAccessPanel {
 
   override func appear(isReplacing: Bool) {
     super.appear(isReplacing: isReplacing)
-    receiptView.lookForPointer()
     receiptView.announce()
   }
 }

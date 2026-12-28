@@ -27,7 +27,8 @@ final class TestMac {
   /// Keeps every file inside `folder`, which has to exist.
   init(application: TestApplication, folder: URL, scale: CGFloat) throws {
     screen = try TestScreen(size: QuietMac.screenFrame.size, scale: scale)
-    self.folder = try TestSaveFolder(folder.appending(component: "Saved"))
+    self.folder = try TestSaveFolder(
+      folder.appending(component: "Saved"), application: application)
     temporaryFolder = folder.appending(component: "Temporary")
     try FileManager.default.createDirectory(at: temporaryFolder, withIntermediateDirectories: true)
     drops = TestDrops(application: application)

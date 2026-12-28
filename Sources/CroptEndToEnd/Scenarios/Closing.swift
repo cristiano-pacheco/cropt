@@ -25,6 +25,42 @@ extension Scenario {
       _ = try await user.thumbnail()
     },
 
+    Scenario("A Receipt that appears under the pointer stays until the pointer leaves") { user in
+      user.capturesToLose = 1
+      _ = try await user.captureArea()
+      _ = try await user.captureArea()
+      try await user.click("Close", in: user.thumbnails[0])
+      let receipt = try await user.receipt()
+      try check(receipt.frame.contains(QuietMac.pointer), "the pointer is on the Receipt")
+      try await user.letTimePass(.seconds(30))
+      try check(receipt.isVisible, "the Receipt waits")
+
+      try await user.hover(over: "Capture", in: user.thumbnail())
+      try await user.letTimePass(.seconds(6))
+      try await user.wait(for: "the Receipt to leave") { !receipt.isVisible }
+    },
+
+    Scenario("Edit a Capture while its save has not ended") { user in
+      let picture = try await user.captureArea()
+      user.mac.folder.keepsPanelOpen = true
+      try await user.click("Save", in: user.thumbnail())
+      try await user.wait(for: "the panel for the folder") { user.mac.folder.isPanelOpen }
+      let editor = try await user.edit()
+      user.mac.folder.closePanel()
+      try check(await user.savedPicture(), is: picture, "the saved file")
+      _ = try await user.control("Saved", in: editor.window)
+
+      try await editor.choose("Rectangle")
+      try await editor.drag(from: CGPoint(x: 50, y: 60), to: CGPoint(x: 250, y: 160))
+      try await user.click("Copy", in: editor)
+      let rectangle = RectangleAnnotation(
+        box: CGRect(x: 50, y: 60, width: 200, height: 100),
+        style: user.style(of: RectangleAnnotation.self, on: picture))
+      try check(
+        await user.copiedPicture(), is: try await picture.with([rectangle]), "the copied image")
+      try await user.wait(for: "the Editor to close") { user.editorWindows.isEmpty }
+    },
+
     Scenario("Close a Thumbnail with an open Editor, and undo: no edit is lost") { user in
       let picture = try await user.captureArea()
       let editor = try await user.edit()

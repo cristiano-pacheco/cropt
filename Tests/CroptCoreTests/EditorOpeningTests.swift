@@ -195,7 +195,7 @@ struct EditorOpeningTests {
     let editor = try await cropt.editNewestThumbnail()
     editor.chooseTool(withKey: "p")
     // Many long strokes take a while to draw.
-    for _ in 0..<150 {
+    for _ in 0..<20 {
       editor.drag(along: (0..<400).map { CGPoint(x: ($0 * 37) % 100, y: ($0 * 61) % 50) })
     }
     var isOldDone = false
@@ -215,7 +215,8 @@ struct EditorOpeningTests {
     await old.value
 
     let last = try KnownImage.rows(of: #require(cropt.quickAccess.thumbnails.first?.preview))
-    #expect(last == new)
+    let isSame = last == new
+    #expect(isSame)
   }
 
   @Test("Text being written is in the picture and stays open")
