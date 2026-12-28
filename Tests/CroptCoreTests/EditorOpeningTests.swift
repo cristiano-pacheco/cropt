@@ -187,6 +187,37 @@ struct EditorOpeningTests {
     #expect(editor.canUndo)
   }
 
+  @Test(
+    "A slow old picture never replaces a newer one, which hides something",
+    .timeLimit(.minutes(1)))
+  func slowOldPicture() async throws {
+    await cropt.capture(CGRect(x: 0, y: 0, width: 100, height: 50))
+    let editor = try await cropt.editNewestThumbnail()
+    editor.chooseTool(withKey: "p")
+    // Many long strokes take a while to draw.
+    for _ in 0..<150 {
+      editor.drag(along: (0..<400).map { CGPoint(x: ($0 * 37) % 100, y: ($0 * 61) % 50) })
+    }
+    var isOldDone = false
+    let old = Task {
+      await cropt.controller.editor(editor, hasFocus: false)
+      isOldDone = true
+    }
+    for _ in 0..<20 { await Task.yield() }
+    await cropt.controller.editor(editor, hasFocus: true)
+    editor.change { $0.annotations = [] }
+    editor.chooseTool(withKey: "b")
+    editor.drag(from: .zero, to: CGPoint(x: 100, y: 50))
+
+    await cropt.controller.editor(editor, hasFocus: false)
+    try #require(!isOldDone, "The old picture is not slow enough to test anything")
+    let new = try KnownImage.rows(of: #require(cropt.quickAccess.thumbnails.first?.preview))
+    await old.value
+
+    let last = try KnownImage.rows(of: #require(cropt.quickAccess.thumbnails.first?.preview))
+    #expect(last == new)
+  }
+
   @Test("Text being written is in the picture and stays open")
   func typeWhileLeaving() async throws {
     await cropt.capture(CGRect(x: 0, y: 0, width: 100, height: 50))

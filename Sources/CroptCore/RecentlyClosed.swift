@@ -105,8 +105,11 @@ final class RecentlyClosed {
   }
 
   private func discard(_ id: Thumbnail.ID) {
+    let wasOnScreen = receipt(of: id) != nil
     remove(id)
     gone(id)
+    // The pointer can hold a Receipt until the hour is over.
+    if wasOnScreen { receiptLeft() }
   }
 
   private func index(of id: Thumbnail.ID) -> Int? {

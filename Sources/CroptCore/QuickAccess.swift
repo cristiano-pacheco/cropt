@@ -38,12 +38,27 @@ final class QuickAccess {
   private var preparing: Set<Thumbnail.ID> = []
   /// The image that each Thumbnail saves, or saved last.
   private var lastSave: [Thumbnail.ID: Export.ID] = [:]
-  /// The Thumbnails the user closed while something was running. They close once all of it worked.
-  private var closeWhenSafe: Set<Thumbnail.ID> = []
+  /// The Thumbnails that close once all that is running for them worked and no drag goes on.
+  private var closeWhenSafe: [Thumbnail.ID: Closing] = [:]
+  /// How often the user went to the Editor of each Thumbnail. A copy or save that started before
+  /// the last time closes nothing.
+  private var timesEdited: [Thumbnail.ID: Int] = [:]
+  /// The newest picture of each Thumbnail that was started, also while it is still being drawn.
+  private var newestPicture: [Thumbnail.ID: Int] = [:]
+  /// The Thumbnails whose image is being dragged. Closing one would delete the file before the
+  /// other app has it.
+  private var dragging: Set<Thumbnail.ID> = []
   /// The image of the last drag from each Thumbnail.
   private var dragged: [Thumbnail.ID: Export.ID] = [:]
   /// Take away what a button says after a copy or save.
   private var confirmations: [Thumbnail.ID: Task<Void, Never>] = [:]
+
+  private struct Closing {
+    let reason: Receipt.Reason
+    /// The image that is out. When the user changed it since, the Thumbnail stays. `nil` when the
+    /// user closed the Thumbnail, whatever its image is.
+    var image: Export.ID?
+  }
 
   /// How long a Thumbnail waits for its picture before it appears with an empty card.
   private static let longestWaitForPicture = Duration.milliseconds(100)
@@ -182,12 +197,9 @@ final class QuickAccess {
     case .pin:
       _ = await pin(id, on: display)
     case .close:
-      // Closing now would lose the Capture if something fails.
-      if running.isRunning(from: .thumbnail(id)) {
-        closeWhenSafe.insert(id)
-      } else {
-        await close(id, because: .closed)
-      }
+      dragging.remove(id)
+      closeWhenSafe[id] = Closing(reason: .closed)
+      await closeIfSafe(id)
     }
   }
 
@@ -196,7 +208,12 @@ final class QuickAccess {
     guard let thumbnail = thumbnail(id) else { return }
     let image = currentImage(of: thumbnail)
     let closes = settings[.closesAfterExport] != invertsClosing
-    if await copy(image, of: id) { await finish(id, with: image.id, as: .copied, closes: closes) }
+    let edits = timesEdited[id]
+    // The user has the pointer again, so no drag goes on, even if macOS did not say so.
+    dragging.remove(id)
+    if await copy(image, of: id) {
+      await finish(id, with: image.id, as: .copied, closes: closes && timesEdited[id] == edits)
+    }
     await deleteUnusedFiles()
   }
 
@@ -207,13 +224,26 @@ final class QuickAccess {
     // Once for each version, or an impatient second click would write a second file.
     guard runningSave(of: image, from: id) == nil else { return }
     let closes = settings[.closesAfterExport] != invertsClosing
-    if await save(image, of: id) { await finish(id, with: image.id, as: .saved, closes: closes) }
+    let edits = timesEdited[id]
+    dragging.remove(id)
+    if await save(image, of: id) {
+      await finish(id, with: image.id, as: .saved, closes: closes && timesEdited[id] == edits)
+    }
   }
 
   /// Another app took the file of the last drag.
   func fileWasDropped(_ id: Thumbnail.ID) async {
-    guard let image = dragged.removeValue(forKey: id), settings[.closesAfterExport] else { return }
-    await finish(id, with: image, as: .dropped, closes: true)
+    dragging.remove(id)
+    if let image = dragged.removeValue(forKey: id) {
+      await finish(id, with: image, as: .dropped, closes: settings[.closesAfterExport])
+    }
+  }
+
+  /// No other app took the file of the last drag.
+  func dragWasCancelled(_ id: Thumbnail.ID) async {
+    dragging.remove(id)
+    dragged[id] = nil
+    await closeIfSafe(id)
   }
 
   /// Closes the Thumbnail and its Editor after the user got `image` out, or lets the button say that
@@ -222,11 +252,27 @@ final class QuickAccess {
     _ id: Thumbnail.ID, with image: Export.ID, as reason: Receipt.Reason, closes: Bool
   ) async {
     guard let thumbnail = thumbnail(id) else { return }
-    if closes, imageID(of: thumbnail) == image, !running.isRunning(from: .thumbnail(id)) {
-      await close(id, because: reason)
-    } else {
-      confirm(reason == .saved ? .save : .copy, on: id)
+    if closes, imageID(of: thumbnail) == image, closeWhenSafe[id]?.reason != .closed {
+      closeWhenSafe[id] = Closing(reason: reason, image: image)
     }
+    await closeIfSafe(id)
+    guard self.thumbnail(id) != nil else { return }
+    switch reason {
+    case .copied: confirm(.copy, on: id)
+    case .saved: confirm(.save, on: id)
+    // No button started it.
+    case .dropped, .closed: break
+    }
+  }
+
+  /// Closes the Thumbnail if it should close and nothing speaks against it any more. Closing earlier
+  /// would lose the Capture if something fails.
+  private func closeIfSafe(_ id: Thumbnail.ID) async {
+    guard !running.isRunning(from: .thumbnail(id)), !dragging.contains(id),
+      let closing = closeWhenSafe.removeValue(forKey: id), let thumbnail = thumbnail(id),
+      closing.image == nil || closing.image == imageID(of: thumbnail)
+    else { return }
+    await close(id, because: closing.reason)
   }
 
   private func confirm(_ action: ThumbnailAction, on id: Thumbnail.ID) {
@@ -282,22 +328,20 @@ final class QuickAccess {
   private func pin(
     _ image: CurrentImage, of id: Thumbnail.ID, sizeOnScreen: CGSize, on display: Display
   ) async -> Bool {
-    await run(.pin, on: id) { [self] in
+    let hasWorked = await run(.pin, on: id) { [self] in
       await pinBoard.pin(await image.export(), sizeOnScreen: sizeOnScreen, on: display)
     }
+    await closeIfSafe(id)
+    return hasWorked
   }
 
-  /// Runs `work`, and then closes the Thumbnail if the user asked for that in the meantime. After a
-  /// failure it stays.
+  /// Runs `work`. After a failure the Thumbnail stays, also if the user closed it in the meantime.
+  /// Call `closeIfSafe` afterwards.
   private func run(
     _ kind: RunningWork.Kind, on id: Thumbnail.ID, _ work: @escaping @MainActor () async -> Bool
   ) async -> Bool {
     let hasWorked = await running.run(kind, from: .thumbnail(id), work)
-    if !hasWorked {
-      closeWhenSafe.remove(id)
-    } else if !running.isRunning(from: .thumbnail(id)), closeWhenSafe.remove(id) != nil {
-      await close(id, because: .closed)
-    }
+    if !hasWorked { closeWhenSafe[id] = nil }
     return hasWorked
   }
 
@@ -310,8 +354,9 @@ final class QuickAccess {
     update(id) { $0.confirmed = nil }
     recentlyClosed.add(id, because: reason)
     show()
-    await deleteUnusedFiles()
+    // First, so the window is never there without its Thumbnail.
     if let editor = editors.editor(of: id) { await close(editor) }
+    await deleteUnusedFiles()
   }
 
   /// Brings a closed Capture back to its place, with its edits.
@@ -336,6 +381,8 @@ final class QuickAccess {
     thumbnails.removeAll { $0.id == id }
     lastSave[id] = nil
     dragged[id] = nil
+    timesEdited[id] = nil
+    newestPicture[id] = nil
   }
 
   /// The menu of the closed Captures, newest first, or nothing without any.
@@ -394,12 +441,14 @@ final class QuickAccess {
   /// now.
   func fileForDragging(_ id: Thumbnail.ID) -> URL? {
     guard let thumbnail = thumbnail(id) else { return nil }
-    // Closing now would delete the file before the other app has it.
-    closeWhenSafe.remove(id)
+    // Whoever drags the image still needs it.
+    closeWhenSafe[id] = nil
     let export = currentImage(of: thumbnail).exportNow()
     if let export { keep(export, of: id) }
+    guard let file = files.fileForDragging(export, from: .thumbnail(id)) else { return nil }
     dragged[id] = export?.id
-    return files.fileForDragging(export, from: .thumbnail(id))
+    dragging.insert(id)
+    return file
   }
 
   // MARK: Editing
@@ -407,8 +456,7 @@ final class QuickAccess {
   /// Shows the Editor of a Thumbnail with the keyboard. It opens on `display`, wherever Quick
   /// Access is by then, unless it is open already.
   private func edit(_ id: Thumbnail.ID, on display: Display) async {
-    // The Thumbnail has to be there when the Editor closes.
-    closeWhenSafe.remove(id)
+    staysForEditor(id)
     // At once, so a second click cannot open a second Editor.
     opening.insert(id)
     show()
@@ -430,8 +478,15 @@ final class QuickAccess {
   private func startEditing(_ id: Thumbnail.ID) {
     following.removeValue(forKey: id)?.cancel()
     drawing.remove(id)
-    closeWhenSafe.remove(id)
+    staysForEditor(id)
     update(id) { $0.preview = nil }
+  }
+
+  /// Cancels every closing that the user asked for before going to the Editor, also that of a copy
+  /// or save that still runs. Without its Thumbnail, the Editor could not give its image to anyone.
+  private func staysForEditor(_ id: Thumbnail.ID) {
+    closeWhenSafe[id] = nil
+    timesEdited[id, default: 0] += 1
   }
 
   /// Hides the Thumbnail when its Editor gets the keyboard, and brings it back with what the Editor
@@ -469,12 +524,16 @@ final class QuickAccess {
   }
 
   private func drawPicture(of editor: Editor) async {
+    let id = editor.thumbnail
+    let number = (newestPicture[id] ?? 0) + 1
+    newestPicture[id] = number
     let size = editor.sizeOnScreen
     let preview = await editor.renderer.preview(
       of: editor.content, fitting: Thumbnail.previewLimit)
-    // Not when the user went back to the Editor in the meantime.
-    guard !editors.hasFocus(editor.thumbnail) else { return }
-    update(editor.thumbnail) {
+    // Not when the user went back to the Editor in the meantime. And an older picture may take longer
+    // than a newer one, and show what the user has hidden since.
+    guard !editors.hasFocus(id), newestPicture[id] == number else { return }
+    update(id) {
       $0.preview = preview
       $0.sizeOnScreen = size
     }
@@ -530,6 +589,7 @@ final class QuickAccess {
     _ = await run(.afterCapture, on: thumbnail.id) { [self] in
       await perform(actions, on: thumbnail, display: display)
     }
+    await closeIfSafe(thumbnail.id)
     await deleteUnusedFiles()
   }
 

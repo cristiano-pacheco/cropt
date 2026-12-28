@@ -4,8 +4,8 @@ import AppKit
 @MainActor
 final class DraggableImage: NSImageView, NSDraggingSource {
   private let fileForDragging: () -> URL?
-  /// Called when another app took the file.
-  private let fileWasDropped: () -> Void
+  /// Called when the drag ends, with whether another app took the file.
+  private let dragEnded: (Bool) -> Void
   /// Whether it shows its image. The image always follows the pointer during a drag.
   private let isVisible: Bool
   /// Where the pointer went down, until a drag starts or the pointer goes up.
@@ -13,11 +13,11 @@ final class DraggableImage: NSImageView, NSDraggingSource {
 
   init(
     _ image: NSImage, label: String, isVisible: Bool = true, fileForDragging: @escaping () -> URL?,
-    fileWasDropped: @escaping () -> Void = {}
+    dragEnded: @escaping (Bool) -> Void
   ) {
     self.isVisible = isVisible
     self.fileForDragging = fileForDragging
-    self.fileWasDropped = fileWasDropped
+    self.dragEnded = dragEnded
     super.init(frame: .zero)
     self.image = image
     imageScaling = .scaleProportionallyDown
@@ -55,7 +55,7 @@ final class DraggableImage: NSImageView, NSDraggingSource {
 
   /// The file with the whole image, shown as the preview while it is dragged.
   private func makeDraggingItem() -> NSDraggingItem? {
-    guard let file = fileForDragging(), let image else { return nil }
+    guard let image, let file = fileForDragging() else { return nil }
     let item = NSDraggingItem(pasteboardWriter: file as NSURL)
     let scale = min(1, bounds.width / image.size.width, bounds.height / image.size.height)
     let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
@@ -71,7 +71,7 @@ final class DraggableImage: NSImageView, NSDraggingSource {
   func draggingSession(
     _ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation
   ) {
-    if operation != [] { fileWasDropped() }
+    dragEnded(operation != [])
   }
 
   func draggingSession(

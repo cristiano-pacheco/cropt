@@ -12,8 +12,8 @@ struct EditorHandlers {
   let prepareForDragging: (Editor) -> Void
   /// Gives the file to drag into another app, or `nil` when there is none.
   let fileForDragging: (Editor) -> URL?
-  /// Called when another app took that file.
-  let fileWasDropped: (Editor) -> Void
+  /// Called when that drag ends, with whether another app took the file.
+  let dragEnded: (Editor, Bool) -> Void
 }
 
 /// Shows each Editor in its own window.
