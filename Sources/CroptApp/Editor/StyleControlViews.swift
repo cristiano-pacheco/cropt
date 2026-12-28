@@ -65,14 +65,25 @@ struct StyleSlots: View {
     let options = Array(sizes.options.enumerated()).map { index, option in
       PopoverMenu.Option(
         title: option.title, isChosen: option.value == current,
-        example: { AnyView(LineExample(step: index, color: $0).frame(width: 40, height: 20)) },
+        // The name of a font size says it all.
+        example: sizes.isText
+          ? nil
+          : { AnyView(LineExample(step: index, color: $0).frame(width: 40, height: 20)) },
         choose: { editor.restyle { $0.thickness = option.value } })
     }
     return Slot(
-      title: sizes.title, value: nearest.map { sizes.options[$0].title } ?? "",
+      title: sizes.title, value: editor.sizeTitle ?? nearest.map { sizes.options[$0].title } ?? "",
       width: Metrics.wideSlotWidth, menu: PopoverMenu(options: options)
     ) {
-      LineExample(step: nearest ?? 0, color: .text).frame(width: 20, height: 16)
+      if sizes.isText {
+        let title = editor.sizeTitle ?? ""
+        Text(title)
+          // One with a fraction has little room.
+          .font(.system(size: title.count > 5 ? 11.5 : 13, weight: .medium))
+          .monospacedDigit().lineLimit(1).fixedSize()
+      } else {
+        LineExample(step: nearest ?? 0, color: .text).frame(width: 20, height: 16)
+      }
     }
   }
 

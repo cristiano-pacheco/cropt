@@ -11,12 +11,34 @@ protocol Freehand: Annotation {
 extension Freehand {
   private var stroke: FreehandStroke { FreehandStroke(points: points, width: style.thickness) }
 
-  var bounds: CGRect { stroke.bounds }
+  /// What the stroke itself covers.
+  var strokeBounds: CGRect { stroke.bounds }
+  var bounds: CGRect { strokeBounds }
   // The handles show where it is, and a frame would cover a straight stroke.
   var selectionFrame: CGRect? { nil }
 
   func contains(_ point: CGPoint, tolerance: CGFloat) -> Bool {
     stroke.contains(point, tolerance: tolerance)
+  }
+
+  /// Paints the outline and the shadow of the visible part, if the style has them.
+  func paintOutline(on canvas: AnnotationCanvas) {
+    guard let outline = MarkOutline(ofLine: style, width: style.thickness) else { return }
+    let context = canvas.context
+    let visible = context.boundingBoxOfClipPath
+    context.saveGState()
+    defer { context.restoreGState() }
+    outline.prepare(canvas)
+    // One shadow for all of the stroke, or it would be darker where the paths overlap.
+    context.beginTransparencyLayer(in: outline.bounds(around: stroke.bounds), auxiliaryInfo: nil)
+    context.setLineWidth(style.thickness + 2 * outline.width)
+    context.setLineCap(.round)
+    context.setLineJoin(.round)
+    for path in stroke.paths(near: outline.bounds(around: visible)) {
+      context.addPath(path)
+      context.strokePath()
+    }
+    context.endTransparencyLayer()
   }
 
   /// Paints the visible part of the stroke in `color`, which must be opaque: a long stroke is
@@ -84,7 +106,7 @@ struct FreehandDrag<Kind: Freehand>: EditorDrag {
       kept.append(point)
     }
     stroke.points = kept + [point]
-    guard isDrag, stroke.bounds.intersects(content.crop) else { return content }
+    guard isDrag, stroke.strokeBounds.intersects(content.crop) else { return content }
     content.annotations.append(stroke)
     return content
   }

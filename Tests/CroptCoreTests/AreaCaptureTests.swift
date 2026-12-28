@@ -108,7 +108,7 @@ struct AreaCaptureTests {
     cropt.user.selection = Self.smallSelection
 
     let item = try #require(cropt.controller.menuItems.first { $0.title == "Capture Area" })
-    await cropt.controller.perform(item.command)
+    await cropt.controller.perform(try #require(item.command))
 
     #expect(cropt.quickAccess.thumbnails.count == 1)
   }

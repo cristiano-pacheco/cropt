@@ -54,7 +54,7 @@ struct EditorToolbar: View {
     HStack(spacing: Metrics.Space.small) {
       ExportButton(
         title: "Save", doneTitle: "Saved", help: "Save the image (⌘S)",
-        isRunning: editor.runningAction == .save, isDone: editor.isSaved
+        isRunning: editor.runningAction == .save, isDone: editor.confirmed == .save
       ) { handlers.perform(.save, editor) }
       PillButton(title: "Done", help: "Close, and keep the changes (⌘↩)", isPrimary: true) {
         handlers.perform(.close, editor)

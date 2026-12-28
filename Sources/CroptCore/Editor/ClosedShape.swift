@@ -4,6 +4,8 @@ import CoreGraphics
 protocol ClosedShape: BoxShaped {
   /// Adds the outline of the shape that fills `box` to `path`.
   static func add(_ box: CGRect, to path: CGMutablePath)
+  /// Adds the line of the shape when it is not filled. `width` is how thick the line is.
+  static func addLine(_ box: CGRect, width: CGFloat, to path: CGMutablePath)
 }
 
 extension AnnotationChoice {
@@ -19,6 +21,8 @@ extension AnnotationChoice.Option {
 }
 
 extension ClosedShape {
+  static func addLine(_ box: CGRect, width: CGFloat, to path: CGMutablePath) { add(box, to: path) }
+
   private static func path(in box: CGRect) -> CGPath {
     let path = CGMutablePath()
     add(box, to: path)
@@ -35,7 +39,18 @@ extension ClosedShape {
   /// thinner, or it would not fit.
   private var lineWidth: CGFloat { min(style.thickness, min(box.width, box.height) / 2) }
   private var outline: CGPath {
-    Self.path(in: box.insetBy(dx: lineWidth / 2, dy: lineWidth / 2))
+    let path = CGMutablePath()
+    Self.addLine(
+      box.insetBy(dx: lineWidth / 2, dy: lineWidth / 2), width: lineWidth, to: path)
+    return path
+  }
+
+  var drawnArea: CGRect { box }
+
+  // A filled shape has no outline: it may hide something, so its edge must be where the box ends.
+  var bounds: CGRect {
+    guard !isFilled else { return box }
+    return MarkOutline(ofLine: style, width: lineWidth)?.bounds(around: box) ?? box
   }
 
   static func example(in box: CGRect, style: AnnotationStyle) -> (any Annotation)? {
@@ -54,10 +69,7 @@ extension ClosedShape {
       canvas.context.addPath(Self.path(in: box))
       canvas.context.fillPath()
     } else {
-      canvas.context.setStrokeColor(style.color.cgColor)
-      canvas.context.setLineWidth(lineWidth)
-      canvas.context.addPath(outline)
-      canvas.context.strokePath()
+      canvas.stroke(outline, width: lineWidth, style: style)
     }
   }
 }

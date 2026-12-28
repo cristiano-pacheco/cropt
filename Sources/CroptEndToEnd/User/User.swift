@@ -23,7 +23,8 @@ final class User {
   private var time = ProcessInfo.processInfo.systemUptime
   /// How often the user pressed a button. The events of one click share it, as on a real Mac.
   private var clickNumber = 0
-  private var modifiers: NSEvent.ModifierFlags = []
+  /// The keys held while the pointer moves, such as ⌘.
+  var modifiers: NSEvent.ModifierFlags = []
   /// The window in which the pointer went down, until it goes up.
   private var pressed: (window: NSWindow, button: MouseButton, count: Int)?
   private var hover = Hover()
@@ -151,6 +152,11 @@ final class User {
   /// The Thumbnails, from bottom to top.
   var thumbnails: [NSWindow] {
     windows.filter { $0.title == "Thumbnail" }.sorted { $0.frame.minY < $1.frame.minY }
+  }
+
+  /// What says that a Thumbnail just left.
+  func receipt(file: String = #fileID, line: Int = #line) async throws -> NSWindow {
+    try await window("Receipt", file: file, line: line)
   }
 
   var editorWindows: [NSWindow] { windows.filter { $0 is EditorWindow } }

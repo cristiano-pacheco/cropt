@@ -99,6 +99,47 @@ struct EditorShapeTests {
     #expect(alphas[10][20] == 0)
   }
 
+  @Test(
+    "Outline and shadow lie only around lines, never around a filled shape",
+    arguments: [("r", false), ("f", true), ("e", false), ("e", true)])
+  func outlineOnlyAroundLines(key: String, filled: Bool) async throws {
+    let box = CGRect(x: 30, y: 15, width: 40, height: 30)
+    let made = try await open()
+    made.editor.chooseTool(withKey: key)
+    made.editor.restyle {
+      $0.thickness = 6
+      $0[.fill] = filled ? .filled : .outlined
+    }
+    #expect(made.editor.style.leastOutline != nil)
+    made.editor.drag(from: box.origin, to: CGPoint(x: box.maxX, y: box.maxY))
+    let rows = try await export(made)
+    #expect((rows[46][50] == original(50, 46)) == filled, "Just below it")
+    #expect((made.editor.content.annotations.first?.bounds == box) == filled)
+  }
+
+  @Test("A line, a pencil stroke and an outlined shape look the same in the window and the Export")
+  func outlinesInTheWindow() async throws {
+    let made = try await open()
+    for key in ["l", "p", "r", "e", "n"] {
+      made.editor.chooseTool(withKey: key)
+      made.editor.restyle { $0.thickness = key == "n" ? 30 : 5 }
+      made.editor.drag(from: CGPoint(x: 25, y: 20), to: CGPoint(x: 70, y: 40))
+      let shown = try KnownImage.rows(of: made.editor.windowImage())
+      #expect(try await export(made) == shown)
+
+      // Nothing is cut at the edge of its bounds.
+      let bounds = try #require(made.editor.content.annotations.first).bounds
+      var changed = CGRect.null
+      for row in 0..<60 {
+        for column in 0..<100 where shown[row][column] != original(column, row) {
+          changed = changed.union(CGRect(x: column, y: row, width: 1, height: 1))
+        }
+      }
+      #expect(bounds.insetBy(dx: 0.5, dy: 0.5).contains(changed), "\(key)")
+      made.editor.undo()
+    }
+  }
+
   // MARK: Each shape
 
   @Test("An outlined rectangle is as thick as chosen, and what is in it stays visible")
@@ -108,7 +149,7 @@ struct EditorShapeTests {
 
     let rows = try await export(made)
 
-    #expect(rows[10][10] == black, "The corner")
+    #expect(rows[10][10] == original(10, 10), "The corner is round")
     #expect(rows[25][10...13].allSatisfy { $0 == black })
     #expect(rows[25][46...49].allSatisfy { $0 == black })
     #expect(rows[13][30] == black)

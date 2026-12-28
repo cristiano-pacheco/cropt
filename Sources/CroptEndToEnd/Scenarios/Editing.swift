@@ -6,6 +6,7 @@ extension Scenario {
   /// Drawing in the Editor, and how the result leaves it.
   static let editing = [
     Scenario("Draw an arrow and save it") { user in
+      try user.mac.settings.set(.closesAfterExport, to: false)
       let picture = try await user.captureArea()
       let editor = try await user.edit()
       try await editor.choose("Arrow")
@@ -17,6 +18,8 @@ extension Scenario {
         style: user.style(of: ArrowAnnotation.self, on: picture))
       try check(await user.savedPicture(), is: try await picture.with([arrow]), "the file")
       _ = try await user.control("Saved", in: editor.window)
+      try await user.click("Copy", in: editor)
+      _ = try await user.control("Copied", in: editor.window)
     },
 
     Scenario("Bend an arrow, give it two heads, and move an end") { user in
@@ -81,6 +84,29 @@ extension Scenario {
       let saved = try await user.savedPicture()
       let text = user.text("Olá 42", clickedAt: CGPoint(x: 100, y: 120), on: picture)
       try check(saved, is: try await picture.with([text]), "the file")
+    },
+
+    Scenario("Change the look and the size of a text while typing it") { user in
+      let picture = try await user.captureArea()
+      let editor = try await user.edit()
+      try await editor.choose("Text")
+      try await editor.click(at: CGPoint(x: 100, y: 120))
+      await user.type("let")
+      for (slot, choice) in [
+        ("Text style", "Code label"), ("Font size", "24 pt"), ("Colour", "Yellow"),
+      ] {
+        try await user.click(slot, in: editor)
+        try await user.click(choice, in: editor)
+      }
+      await user.type(" x")
+      await user.press(.escape)
+
+      try await user.click("Save", in: editor)
+      var text = user.text("let x", clickedAt: CGPoint(x: 100, y: 120), on: picture)
+      text.style[.textStyle] = .codeLabel
+      text.style.color = try color("Yellow")
+      text.style.thickness = 24 * user.mac.screen.scale
+      try check(await user.savedPicture(), is: try await picture.with([text]), "the file")
     },
 
     Scenario("Draw on an enlarged image") { user in
@@ -155,7 +181,7 @@ extension Scenario {
       try await editor.drag(
         from: CGPoint(x: secret.minX, y: secret.minY), to: CGPoint(x: secret.maxX, y: secret.maxY))
       try await editor.choose("Crop")
-      let crop = CGRect(x: 100, y: 50, width: 450, height: 310)
+      let crop = CGRect(x: 100, y: 50, width: 450, height: 300)
       try await editor.drag(
         from: CGPoint(x: crop.minX, y: crop.minY), to: CGPoint(x: crop.maxX, y: crop.maxY))
       await user.press(.enter)
@@ -175,6 +201,7 @@ extension Scenario {
     },
 
     Scenario("Drag the edited image into another app") { user in
+      try user.mac.settings.set(.closesAfterExport, to: false)
       let picture = try await user.captureArea()
       let editor = try await user.edit()
       try await editor.choose("Arrow")

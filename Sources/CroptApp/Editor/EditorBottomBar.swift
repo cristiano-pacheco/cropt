@@ -35,8 +35,8 @@ struct EditorBottomBar: View {
           if let display = display() { handlers.perform(.pin(on: display), editor) }
         }
         ExportButton(
-          title: "Copy", symbol: "doc.on.doc", help: "Copy the image (⌘C)",
-          isRunning: editor.runningAction == .copy
+          title: "Copy", doneTitle: "Copied", symbol: "doc.on.doc", help: "Copy the image (⌘C)",
+          isRunning: editor.runningAction == .copy, isDone: editor.confirmed == .copy
         ) { handlers.perform(.copy, editor) }
       }
       DragOut(editor: editor, handlers: handlers)
@@ -83,31 +83,26 @@ struct EditorBottomBar: View {
 /// A button that makes an image. When that takes a while, it shows a spinner.
 struct ExportButton: View {
   let title: String
-  /// Takes the place of `title` for a moment after it worked, with a tick.
-  var doneTitle: String?
+  /// Takes the place of `title` while `isDone`, with a tick.
+  let doneTitle: String
   var symbol: String?
   let help: String
   let isRunning: Bool
-  var isDone = false
+  /// Whether it just worked. See `Editor.confirmed`.
+  let isDone: Bool
   let action: () -> Void
   @State private var isSlow = false
-  @State private var showsDone = false
 
   var body: some View {
     PillButton(
-      title: showsDone ? doneTitle ?? title : title, help: help,
-      symbol: showsDone ? "checkmark" : symbol, symbolColor: showsDone ? .success : nil,
+      title: isDone ? doneTitle : title, help: help,
+      symbol: isDone ? "checkmark" : symbol, symbolColor: isDone ? .success : nil,
       isWorking: isSlow, action: action
     )
     .task(id: isRunning) {
       guard isRunning else { return isSlow = false }
       // A quick one would only flicker.
       if (try? await Task.sleep(for: .milliseconds(200))) != nil { isSlow = true }
-    }
-    .task(id: isDone) {
-      showsDone = isDone && doneTitle != nil
-      guard showsDone else { return }
-      if (try? await Task.sleep(for: .seconds(1.5))) != nil { showsDone = false }
     }
   }
 }

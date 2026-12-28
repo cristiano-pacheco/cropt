@@ -63,6 +63,15 @@ final class MenuBarIcon: NSObject, MenuBarPresenting, NSMenuDelegate {
     menu.items = items().map(makeMenuItem)
   }
 
+  /// A picture that fits beside a title, with its own proportions.
+  private static func picture(_ image: CGImage) -> NSImage {
+    let scale = min(1, 40 / CGFloat(image.width), 26 / CGFloat(image.height))
+    return NSImage(
+      cgImage: image,
+      size: CGSize(
+        width: max(1, CGFloat(image.width) * scale), height: max(1, CGFloat(image.height) * scale)))
+  }
+
   private func makeMenuItem(_ item: AppMenuItem) -> NSMenuItem {
     let menuItem = NSMenuItem(
       title: item.title, action: #selector(menuItemChosen), keyEquivalent: item.shortcut?.key ?? "")
@@ -70,6 +79,14 @@ final class MenuBarIcon: NSObject, MenuBarPresenting, NSMenuDelegate {
     menuItem.allowsAutomaticKeyEquivalentLocalization = false
     if let shortcut = item.shortcut {
       menuItem.keyEquivalentModifierMask = shortcut.modifiers.appKitFlags
+    }
+    menuItem.image = item.picture.map(Self.picture)
+    if !item.submenu.isEmpty {
+      let submenu = NSMenu()
+      submenu.appearance = NSAppearance(named: .aqua)
+      submenu.items = item.submenu.map(makeMenuItem)
+      menuItem.submenu = submenu
+      return menuItem
     }
     menuItem.target = self
     menuItem.representedObject = item.command
