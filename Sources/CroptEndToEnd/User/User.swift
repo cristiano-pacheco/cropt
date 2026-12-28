@@ -23,7 +23,8 @@ final class User {
   private var time = ProcessInfo.processInfo.systemUptime
   /// How often the user pressed a button. The events of one click share it, as on a real Mac.
   private var clickNumber = 0
-  private var modifiers: NSEvent.ModifierFlags = []
+  /// The keys held while the pointer moves, such as ⌘.
+  var modifiers: NSEvent.ModifierFlags = []
   /// The window in which the pointer went down, until it goes up.
   private var pressed: (window: NSWindow, button: MouseButton, count: Int)?
   private var hover = Hover()
