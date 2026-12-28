@@ -62,7 +62,8 @@ final class PillActionButton: ActionButton {
     trackingAreas.forEach(removeTrackingArea)
     addTrackingArea(
       NSTrackingArea(
-        rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseEnteredAndExited], owner: self))
+        // The visible rectangle reaches beyond the button, because its shadow does.
+        rect: bounds, options: [.activeAlways, .mouseEnteredAndExited], owner: self))
   }
 
   override func mouseEntered(with event: NSEvent) { isHovered = true }
