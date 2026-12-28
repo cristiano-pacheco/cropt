@@ -15,8 +15,8 @@ struct AfterCaptureSection: View {
           "Captures would be lost. Turn on at least one of these before you capture.")
       } else {
         SettingsNote(
-          "Copying replaces what you copied before. While the Editor is open, the thumbnail waits "
-            + "and returns when you close it. The thumbnail also appears when another action fails."
+          "Copying replaces what you copied before. While you work in the Editor, the thumbnail "
+            + "is hidden. The thumbnail also appears when another action fails."
         )
       }
     }
