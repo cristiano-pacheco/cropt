@@ -26,23 +26,23 @@ final class FrozenImageView: NSView {
   }
 }
 
-/// One line of the crosshair, or one inside the magnifier: half black and half white, so it is
-/// visible on anything. The pixel edge it marks is where the two halves meet.
+/// One line of the crosshair, or one inside the magnifier: half white and half shade, so it
+/// is visible on anything. The pixel edge it marks is where the two halves meet.
 enum GuideLine {
   /// In points.
   static let width: CGFloat = 2
 
   static func drawVertical(at x: CGFloat, height: CGFloat) {
-    NSColor.black.setFill()
+    DesignColor.selectionShadow.nsColor.setFill()
     CGRect(x: x - 1, y: 0, width: 1, height: height).fill()
-    NSColor.white.setFill()
+    DesignColor.surface.nsColor.setFill()
     CGRect(x: x, y: 0, width: 1, height: height).fill()
   }
 
   static func drawHorizontal(at y: CGFloat, width: CGFloat) {
-    NSColor.black.setFill()
+    DesignColor.selectionShadow.nsColor.setFill()
     CGRect(x: 0, y: y - 1, width: width, height: 1).fill()
-    NSColor.white.setFill()
+    DesignColor.surface.nsColor.setFill()
     CGRect(x: 0, y: y, width: width, height: 1).fill()
   }
 }
@@ -115,9 +115,22 @@ final class MagnifierView: NSView {
   override var isFlipped: Bool { true }
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
+  // The shadow is outside.
+  override var clipsToBounds: Bool {
+    get { false }
+    set {}
+  }
+
   override func draw(_ dirtyRect: NSRect) {
     guard let pixels, let context = NSGraphicsContext.current?.cgContext else { return }
-    let shape = NSBezierPath(roundedRect: bounds, xRadius: 8, yRadius: 8)
+    let shape = NSBezierPath(
+      roundedRect: bounds, xRadius: Metrics.thumbnailRadius, yRadius: Metrics.thumbnailRadius)
+    NSGraphicsContext.saveGraphicsState()
+    Elevation.popover.nsShadow.set()
+    DesignColor.surface.nsColor.setFill()
+    shape.fill()
+    NSGraphicsContext.restoreGraphicsState()
+
     context.saveGState()
     shape.addClip()
     context.saveGState()
@@ -130,15 +143,17 @@ final class MagnifierView: NSView {
     context.restoreGState()
     GuideLine.drawVertical(at: bounds.midX, height: bounds.height)
     GuideLine.drawHorizontal(at: bounds.midY, width: bounds.width)
-    context.restoreGState()
 
-    NSColor.black.setStroke()
-    let outside = NSBezierPath(
-      roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 7.5, yRadius: 7.5)
-    outside.stroke()
-    NSColor.white.setStroke()
-    let inside = NSBezierPath(
-      roundedRect: bounds.insetBy(dx: 1.5, dy: 1.5), xRadius: 6.5, yRadius: 6.5)
-    inside.stroke()
+    // Half of each line is cut off by the clip.
+    shape.lineWidth = 7
+    DesignColor.surfaceEdge.nsColor.setStroke()
+    shape.stroke()
+    shape.lineWidth = 6
+    DesignColor.surface.nsColor.setStroke()
+    shape.stroke()
+    shape.lineWidth = 1
+    DesignColor.surfaceEdge.nsColor.setStroke()
+    shape.stroke()
+    context.restoreGState()
   }
 }

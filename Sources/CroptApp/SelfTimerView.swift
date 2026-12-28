@@ -3,8 +3,6 @@ import AppKit
 /// Draws the seconds left beside how to cancel. A click anywhere on it cancels.
 @MainActor
 final class SelfTimerView: NSView {
-  private static let cornerRadius: CGFloat = 12
-
   private let cancel: () -> Void
   private let number = NSTextField(labelWithString: "")
 
@@ -13,27 +11,27 @@ final class SelfTimerView: NSView {
     self.cancel = cancel
     super.init(frame: .zero)
 
-    number.font = .monospacedDigitSystemFont(ofSize: 40, weight: .semibold)
-    number.textColor = .black
+    number.font = .monospacedDigitSystemFont(ofSize: 36, weight: .semibold)
+    number.textColor = DesignColor.accent.nsColor
     number.alignment = .center
     // Wide enough for two digits, so the text beside it never moves.
-    number.widthAnchor.constraint(equalToConstant: 60).isActive = true
+    number.widthAnchor.constraint(equalToConstant: 52).isActive = true
 
     let title = NSTextField(labelWithString: "Capturing soon")
-    title.font = .systemFont(ofSize: 14, weight: .semibold)
-    title.textColor = .black
+    title.font = Typeface.primaryPill
+    title.textColor = DesignColor.text.nsColor
     let hint = NSTextField(
       labelWithString: escapeCancels ? "Click here or press Esc to cancel" : "Click here to cancel")
-    hint.font = .systemFont(ofSize: 13)
-    hint.textColor = .black
+    hint.font = Typeface.secondary
+    hint.textColor = DesignColor.textSecondary.nsColor
 
     let text = NSStackView(views: [title, hint])
     text.orientation = .vertical
     text.alignment = .leading
     text.spacing = 2
     let row = NSStackView(views: [number, text])
-    row.spacing = 10
-    row.edgeInsets = NSEdgeInsets(top: 10, left: 12, bottom: 10, right: 18)
+    row.spacing = Metrics.Space.small
+    row.edgeInsets = NSEdgeInsets(top: 8, left: 12, bottom: 8, right: 20)
     row.translatesAutoresizingMaskIntoConstraints = false
     addSubview(row)
     NSLayoutConstraint.activate([
@@ -59,7 +57,7 @@ final class SelfTimerView: NSView {
   }
 
   override func draw(_ dirtyRect: NSRect) {
-    drawCard(cornerRadius: Self.cornerRadius, edge: 0.6)
+    drawCard(cornerRadius: Metrics.thumbnailRadius)
   }
 
   // The labels must not keep a click for themselves.

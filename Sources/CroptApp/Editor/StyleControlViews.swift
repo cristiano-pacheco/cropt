@@ -102,14 +102,14 @@ struct StyleSlots: View {
                 OptionExample(
                   editor: editor, choice: choice, option: option,
                   size: CGSize(width: 52, height: 24),
-                  thickness: 6, color: color))
+                  thickness: choice == .fill ? 2 : 6, color: color))
             },
             choose: { editor.restyle { $0[choice] = option } })
         })
     ) {
       OptionExample(
         editor: editor, choice: choice, option: current, size: CGSize(width: 20, height: 20),
-        thickness: 4.6, color: .text)
+        thickness: choice == .fill ? 1.8 : 4.6, color: .text)
     }
   }
 }

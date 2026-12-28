@@ -2,15 +2,17 @@ import AppKit
 
 extension NSView {
   /// Draws the white card behind the content of a floating window. Call it from `draw(_:)`.
-  ///
-  /// `edge` is how light the line around it is, from 0 to 1. The line keeps the card visible over a
-  /// white window.
-  func drawCard(cornerRadius: CGFloat, edge: CGFloat = 0.75) {
-    let card = NSBezierPath(
-      roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: cornerRadius, yRadius: cornerRadius)
+  /// The line around it keeps the card visible over a white window.
+  func drawCard(cornerRadius: CGFloat) {
     DesignColor.surface.nsColor.setFill()
-    card.fill()
-    NSColor(white: edge, alpha: 1).setStroke()
-    card.stroke()
+    NSBezierPath(roundedRect: bounds, xRadius: cornerRadius, yRadius: cornerRadius).fill()
+    let isStrong = DisplayOptions.current.increasesContrast
+    let width: CGFloat = isStrong ? 1 : 0.5
+    let radius = cornerRadius - width / 2
+    let edge = NSBezierPath(
+      roundedRect: bounds.insetBy(dx: width / 2, dy: width / 2), xRadius: radius, yRadius: radius)
+    edge.lineWidth = width
+    (isStrong ? DesignColor.strongEdge : .swatchEdge).nsColor.setStroke()
+    edge.stroke()
   }
 }
