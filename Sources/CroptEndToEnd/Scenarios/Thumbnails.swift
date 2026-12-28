@@ -102,6 +102,30 @@ extension Scenario {
       try await user.checkThatDragStartsAtOnce("Capture", of: thumbnail, showing: picture)
     },
 
+    Scenario("Copy and edit from a Pin, and undo closing it") { user in
+      let picture = try await user.captureArea()
+      try await user.click("Pin", in: user.thumbnail())
+      let pin = try await user.window("Pin")
+      try await user.click("Close", in: user.thumbnail())
+      try await user.hover(over: "Pinned capture", in: pin)
+      try await user.click("Copy", in: pin)
+      _ = try await user.control("Copied", in: pin)
+      user.keepPicture(of: pin, as: "pin")
+      try check(user.mac.clipboard.picture, is: picture, "the copied image")
+
+      try await user.click("Pin Options", in: pin, choosing: "Edit")
+      try await user.wait(for: "the Editor") { user.editorWindows.count == 1 }
+      await user.pressCommand("w")
+      try await user.click("Close", in: user.thumbnail())
+      try await user.letTimePass(.seconds(6))
+
+      try await user.hover(over: "Pinned capture", in: pin)
+      try await user.click("Pin Options", in: pin, choosing: "Close All Pins")
+      try await user.wait(for: "the Pin to close") { !pin.isVisible }
+      try await user.click("Undo", in: user.receipt())
+      _ = try await user.thumbnail()
+    },
+
     Scenario("Pin a Capture") { user in
       user.capturesToLose = 1
       _ = try await user.captureArea()

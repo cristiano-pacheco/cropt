@@ -16,7 +16,7 @@ public struct PinLayout: Equatable, Sendable {
   /// The shorter side of the smallest Pin, so the user can still grab it.
   private static let shortestSide: CGFloat = 24
   /// A Pin smaller than this has no room for its buttons and something to grab.
-  private static let smallestWithButtons = CGSize(width: 90, height: 50)
+  private static let smallestWithButtons = CGSize(width: 112, height: 50)
   /// A tall image is shown whole when that makes it only a little smaller. Below this scale its
   /// text would be hard to read.
   private static let smallestLegibleScale: CGFloat = 0.8
