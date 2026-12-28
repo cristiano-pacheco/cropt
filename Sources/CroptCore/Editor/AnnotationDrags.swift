@@ -91,6 +91,8 @@ struct SelectionDrag: EditorDrag {
       annotation.resize(
         with: handle.kind,
         to: CGPoint(x: handle.position.x + distance.dx, y: handle.position.y + distance.dy))
+      // About 4 points on screen.
+      if handle.kind == .middle { annotation.settle(within: press.tolerance * 0.6) }
     } else {
       // The middle stays in what the user sees, or it could not be taken hold of again. When a crop
       // left it outside, it can stay where it is.
@@ -156,14 +158,28 @@ extension Annotation {
       x: positions.reduce(0) { $0 + $1.x } / count, y: positions.reduce(0) { $0 + $1.y } / count)
   }
 
+  /// The handles with room between them. The middle one of a short line would lie on its ends.
+  public func handles(tolerance: CGFloat) -> [AnnotationHandle] {
+    let handles = handles
+    return handles.filter { handle in
+      handle.kind != .middle
+        || handles.allSatisfy {
+          $0.kind == .middle
+            || hypot(
+              $0.position.x - handle.position.x, $0.position.y - handle.position.y) > 2 * tolerance
+        }
+    }
+  }
+
   /// The handle at `point`, or `nil`. In the middle of a small Annotation there is none, although
   /// its handles are near, so that the user can still move it.
   func handle(at point: CGPoint, tolerance: CGFloat) -> AnnotationHandle? {
     func distance(to other: CGPoint) -> CGFloat { hypot(point.x - other.x, point.y - other.y) }
-    let handles = handles
+    let handles = handles(tolerance: tolerance)
     guard let nearest = handles.min(by: { distance(to: $0.position) < distance(to: $1.position) })
     else { return nil }
     let gap = distance(to: nearest.position)
-    return gap <= tolerance && gap < distance(to: middle) ? nearest : nil
+    guard gap <= tolerance else { return nil }
+    return nearest.kind == .middle || gap < distance(to: middle) ? nearest : nil
   }
 }

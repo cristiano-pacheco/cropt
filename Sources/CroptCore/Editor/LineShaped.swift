@@ -18,7 +18,9 @@ extension LineShaped {
 
   var selectionFrame: CGRect? { nil }
 
-  var handles: [AnnotationHandle] {
+  var handles: [AnnotationHandle] { endHandles }
+
+  var endHandles: [AnnotationHandle] {
     [AnnotationHandle(.start, at: start), AnnotationHandle(.end, at: end)]
   }
 
@@ -28,6 +30,10 @@ extension LineShaped {
   }
 
   mutating func resize(with handle: AnnotationHandle.Kind, to point: CGPoint) {
+    moveEnd(handle, to: point)
+  }
+
+  mutating func moveEnd(_ handle: AnnotationHandle.Kind, to point: CGPoint) {
     var point = point.onWholePixels
     // With both ends in one place there would be nothing to see or to take hold of.
     if point == (handle == .start ? end : start) { point.x += 1 }
