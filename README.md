@@ -17,7 +17,7 @@ It is native, open source and works offline. It takes still images only and does
 
 | What | Default shortcut |
 | --- | --- |
-| Area: drag a rectangle | ⌥⇧4 |
+| Area: drag a rectangle. Space moves it, ⇧ keeps it square | ⌥⇧4 |
 | Window: click a window to capture it without what covers it | ⌥⇧5 |
 | Scrolling content: choose an area and scroll down slowly while Cropt joins the image | ⌥⇧6 |
 
