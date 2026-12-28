@@ -23,6 +23,7 @@ struct EditorPencilTests {
     editor.restyle {
       $0.color = .black
       $0.thickness = 4
+      $0.leastOutline = nil
     }
     return editor
   }

@@ -31,7 +31,12 @@ struct CounterAnnotation: ScaledFromCorners {
     }
   }
 
-  var bounds: CGRect { box }
+  private var outlineUnit: CGFloat { style.thickness / 3 }
+
+  var bounds: CGRect {
+    MarkOutline(of: style, unit: outlineUnit)?.bounds(around: box) ?? box
+  }
+
   // The handles are enough, as for a rectangle.
   var selectionFrame: CGRect? { nil }
 
@@ -40,8 +45,9 @@ struct CounterAnnotation: ScaledFromCorners {
   }
 
   func draw(on canvas: AnnotationCanvas) {
-    canvas.context.setFillColor(style.color.cgColor)
-    canvas.context.fillEllipse(in: box)
+    let circle = CGMutablePath()
+    circle.addEllipse(in: box)
+    canvas.fill(circle, unit: outlineUnit, style: style)
 
     let counters = canvas.annotations.filter { $0 is CounterAnnotation }
     guard let index = counters.firstIndex(where: { $0.id == id }) else { return }
@@ -60,13 +66,6 @@ struct CounterAnnotation: ScaledFromCorners {
     let room = style.thickness * 0.76
     let width = usual.inkBounds.width
     return width > room ? line(size: size * room / width) : usual
-  }
-}
-
-extension AnnotationColor {
-  /// Black or white, whichever is easier to read on this colour.
-  fileprivate var contrasting: AnnotationColor {
-    brightness > 0.6 ? .black : Self(red: 1, green: 1, blue: 1)
   }
 }
 

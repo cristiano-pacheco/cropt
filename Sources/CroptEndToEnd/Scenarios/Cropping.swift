@@ -118,6 +118,24 @@ extension Scenario {
       try check(await user.savedPicture(), is: picture.cropped(to: crop), "the file")
     },
 
+    Scenario("A crop snaps to the edge of the image, but not with ⌘") { user in
+      let picture = try await user.captureArea()
+      let editor = try await user.edit()
+      try await editor.choose("Crop")
+      let (width, height) = (CGFloat(picture.width), CGFloat(picture.height))
+      let end = CGPoint(x: width - 4, y: height - 4)
+      user.modifiers = .command
+      try await editor.drag(from: CGPoint(x: 100, y: 80), to: end)
+      try await user.checkCrop(width: width - 104, height: height - 84, in: editor)
+      user.modifiers = []
+      try await user.click("Reset", in: editor)
+      try await editor.drag(from: CGPoint(x: 100, y: 80), to: end)
+      try await user.click("Apply", in: editor)
+      try await user.click("Save", in: editor)
+      let crop = CGRect(x: 100, y: 80, width: width - 100, height: height - 80)
+      try check(await user.savedPicture(), is: picture.cropped(to: crop), "the file")
+    },
+
     Scenario("What a crop hides cannot be deleted") { user in
       let picture = try await user.captureArea()
       let editor = try await user.edit()

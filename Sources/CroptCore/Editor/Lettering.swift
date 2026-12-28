@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import CoreText
 import Foundation
@@ -8,6 +9,11 @@ enum Lettering {
   static func font(size: CGFloat) -> CTFont {
     CTFontCreateUIFontForLanguage(.emphasizedSystem, size, nil)
       ?? CTFontCreateWithName("Helvetica-Bold" as CFString, size, nil)
+  }
+
+  /// The font for code. Every letter is equally wide.
+  static func codeFont(size: CGFloat) -> CTFont {
+    NSFont.monospacedSystemFont(ofSize: size, weight: .semibold) as CTFont
   }
 
   /// Sets `text`, which has no line breaks, in one line.
@@ -27,6 +33,33 @@ extension CTLine {
 
   /// What its letters cover when it starts at zero. Here, y grows upwards from the baseline.
   var inkBounds: CGRect { CTLineGetBoundsWithOptions(self, .useGlyphPathBounds) }
+}
+
+extension CTLine {
+  /// The outlines of its letters when it starts at `start`, with y growing downwards. An emoji is an
+  /// image and has none.
+  func outlines(at start: CGPoint) -> CGPath {
+    let path = CGMutablePath()
+    for run in CTLineGetGlyphRuns(self) as? [CTRun] ?? [] {
+      let attributes = CTRunGetAttributes(run) as NSDictionary
+      guard let font = attributes[kCTFontAttributeName] as? NSFont else { continue }
+      let count = CTRunGetGlyphCount(run)
+      var glyphs = [CGGlyph](repeating: 0, count: count)
+      var positions = [CGPoint](repeating: .zero, count: count)
+      unsafe CTRunGetGlyphs(run, CFRange(), &glyphs)
+      unsafe CTRunGetPositions(run, CFRange(), &positions)
+      for (glyph, position) in zip(glyphs, positions) {
+        guard let letter = CTFontCreatePathForGlyph(font as CTFont, glyph, nil) else {
+          continue
+        }
+        path.addPath(
+          letter,
+          transform: CGAffineTransform(
+            a: 1, b: 0, c: 0, d: -1, tx: start.x + position.x, ty: start.y - position.y))
+      }
+    }
+    return path
+  }
 }
 
 extension AnnotationCanvas {
