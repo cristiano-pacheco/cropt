@@ -40,8 +40,6 @@ final class QuickAccess {
   private var following: [Thumbnail.ID: Task<Void, Never>] = [:]
   /// The Thumbnails whose image is being made ready for a drag.
   private var preparing: Set<Thumbnail.ID> = []
-  /// The image that each Thumbnail saves, or saved last.
-  private var lastSave: [Thumbnail.ID: Export.ID] = [:]
   /// The Thumbnails that close once all that is running for them worked and no drag goes on.
   private var closeWhenSafe: [Thumbnail.ID: Closing] = [:]
   /// How often the user went to the Editor of each Thumbnail. A copy or save that started before
@@ -243,11 +241,7 @@ final class QuickAccess {
         if closes { await finish(id, with: image.id, as: .saved, closes: true) }
         continue
       }
-      if let save = runningSave(of: image, from: id) {
-        _ = await save.value
-      } else {
-        await save(id, closes: closes)
-      }
+      await save(id, closes: closes)
       guard hasSaved(image.id, of: id) else { return }
     }
   }
@@ -285,10 +279,8 @@ final class QuickAccess {
   private func save(_ id: Thumbnail.ID, closes: Bool) async {
     guard let thumbnail = thumbnail(id) else { return }
     let image = currentImage(of: thumbnail)
-    // Once for each version, or an impatient second click would write a second file.
-    guard runningSave(of: image, from: id) == nil else { return }
     let edits = timesEdited[id]
-    if await save(image, of: id) {
+    if await saveOnce(image, of: id) {
       await finish(id, with: image.id, as: .saved, closes: closes && timesEdited[id] == edits)
     }
   }
@@ -376,8 +368,7 @@ final class QuickAccess {
   }
 
   private func save(_ image: CurrentImage, of id: Thumbnail.ID) async -> Bool {
-    lastSave[id] = image.id
-    return await run(.save, on: id) { [self] in
+    await run(.save, on: id, image: image.id) { [self] in
       let export = await image.export()
       guard await saver.save(export), let export else { return false }
       keep(export, of: id)
@@ -388,8 +379,15 @@ final class QuickAccess {
     }
   }
 
+  /// Saves, or waits for the save of this version that runs already. Otherwise an impatient second
+  /// click would write a second file.
+  private func saveOnce(_ image: CurrentImage, of id: Thumbnail.ID) async -> Bool {
+    if let save = runningSave(of: image, from: id) { return await save.value }
+    return await save(image, of: id)
+  }
+
   private func runningSave(of image: CurrentImage, from id: Thumbnail.ID) -> Task<Bool, Never>? {
-    lastSave[id] == image.id ? running.newest(.save, from: .thumbnail(id)) : nil
+    running.newest(.save, from: .thumbnail(id), image: image.id)
   }
 
   private func pin(
@@ -405,9 +403,10 @@ final class QuickAccess {
   /// Runs `work`. After a failure the Thumbnail stays, also if the user closed it in the meantime.
   /// Call `closeIfSafe` afterwards.
   private func run(
-    _ kind: RunningWork.Kind, on id: Thumbnail.ID, _ work: @escaping @MainActor () async -> Bool
+    _ kind: RunningWork.Kind, on id: Thumbnail.ID, image: Export.ID? = nil,
+    _ work: @escaping @MainActor () async -> Bool
   ) async -> Bool {
-    let hasWorked = await running.run(kind, from: .thumbnail(id), work)
+    let hasWorked = await running.run(kind, from: .thumbnail(id), image: image, work)
     closeWaitingPins(of: id, hasWorked: hasWorked)
     if !hasWorked { closeWhenSafe[id] = nil }
     return hasWorked
@@ -426,8 +425,7 @@ final class QuickAccess {
       await closeIfSafe(pin.thumbnail)
       await deleteUnusedFiles()
     case .save:
-      guard runningSave(of: image, from: pin.thumbnail) == nil else { return }
-      if await save(image, of: pin.thumbnail) { confirm(.save, on: id) }
+      if await saveOnce(image, of: pin.thumbnail) { confirm(.save, on: id) }
       await closeIfSafe(pin.thumbnail)
     case .edit:
       pinsToClose.remove(id)
@@ -506,11 +504,12 @@ final class QuickAccess {
       update(id) { $0.confirmed = nil }
     }
     recentlyClosed.add(ids, because: reason)
+    // All windows at once, so none is there without its Thumbnail while the image of another is
+    // made. After that the user can have opened one again.
+    let closed = ids.compactMap(editors.editor).filter(closeWindow)
     show()
-    // First, so no window is there for long without its Thumbnail.
-    for id in ids {
-      if let editor = editors.editor(of: id) { await close(editor) }
-    }
+    let takingBack = closed.map { editor in Task { await takeBack(from: editor) } }
+    for task in takingBack { await task.value }
     await deleteUnusedFiles()
   }
 
@@ -542,7 +541,6 @@ final class QuickAccess {
       editors.forget(editor)
     }
     thumbnails.removeAll { $0.id == id }
-    lastSave[id] = nil
     dragged[id] = nil
     timesEdited[id] = nil
     newestPicture[id] = nil
@@ -723,11 +721,22 @@ final class QuickAccess {
   /// soon as it is ready. Until then the Editor stays without a window, so nothing can give away
   /// the unedited image.
   func close(_ editor: Editor) async {
-    let id = editor.thumbnail
-    guard editors.hasWindow(editor) else { return }
-    following.removeValue(forKey: id)?.cancel()
+    if closeWindow(of: editor) { await takeBack(from: editor) }
+  }
+
+  /// Returns whether there was a window.
+  private func closeWindow(of editor: Editor) -> Bool {
+    guard editors.hasWindow(editor) else { return false }
+    following.removeValue(forKey: editor.thumbnail)?.cancel()
     editor.finishTyping()
     editors.closeWindow(of: editor)
+    return true
+  }
+
+  /// Gives the edited image of an Editor without a window to its Thumbnail.
+  private func takeBack(from editor: Editor) async {
+    let id = editor.thumbnail
+    guard !editors.hasWindow(editor) else { return }
     await showPicture(of: editor)
 
     guard let image = editors.currentImage(of: id), let export = await image.export(),
@@ -786,7 +795,7 @@ final class QuickAccess {
     }
     // After the quick ones, because a disk can be slow and the first save asks for a folder.
     if actions.contains(.save) {
-      let isSaved = await saveOnce(image, of: id)
+      let isSaved = await saveUnlessSaved(image, of: id)
       if isSaved { thumbnail.savedImages.insert(image.id) }
       results.append(isSaved)
     }
@@ -803,9 +812,8 @@ final class QuickAccess {
   }
 
   /// Saves, unless the user did that from the Thumbnail in the meantime.
-  private func saveOnce(_ image: CurrentImage, of id: Thumbnail.ID) async -> Bool {
-    if let save = runningSave(of: image, from: id) { return await save.value }
+  private func saveUnlessSaved(_ image: CurrentImage, of id: Thumbnail.ID) async -> Bool {
     if thumbnail(id)?.savedImages.contains(image.id) == true { return true }
-    return await save(image, of: id)
+    return await saveOnce(image, of: id)
   }
 }

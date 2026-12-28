@@ -19,7 +19,10 @@ struct EditorToolbar: View {
       IconPill(
         title: tooltip(of: .crop), symbol: EditorTool.crop.symbol, isChosen: editor.isCropping
       ) {
-        editor.choose(editor.isCropping ? .select : .crop)
+        guard editor.isCropping else { return editor.choose(.crop) }
+        // As Apply does: the tool from before comes back.
+        focusImage()
+        editor.applyCrop()
       }
       if editor.isCropping {
         Spacer(minLength: 0)
