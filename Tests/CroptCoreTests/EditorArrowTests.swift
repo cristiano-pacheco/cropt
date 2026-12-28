@@ -89,6 +89,21 @@ struct EditorArrowTests {
     #expect(try halfWidth(at: 5, of: arrow) < 2)
   }
 
+  @Test("An arrow of 30 pixels keeps its shaft at every size")
+  func shortAtEverySize() async throws {
+    let editor = try await cropt.edit(width: 260, height: 160)
+    editor.chooseTool(withKey: "a")
+    let sizes = try #require(editor.styleControls.sizes).options.map(\.value)
+    #expect(sizes.count == 5)
+    for size in sizes {
+      let editor = try await open(to: CGPoint(x: 50, y: 80))
+      editor.restyle { $0.thickness = size }
+      let arrow = try arrow(in: editor)
+      let head = arrow.bounds.height / 2
+      #expect(try halfWidth(at: 10, of: arrow) < head / 2, "\(size) pixels")
+    }
+  }
+
   // MARK: Bending
 
   @Test("The middle handle bends an arrow, and makes it straight near the middle")
@@ -237,6 +252,29 @@ struct EditorArrowTests {
       let edge = pixels[91][100].green
       #expect((edge < 60) == ["Yellow", "White"].contains(name), "\(name)")
       #expect(edge < 60 || edge == 255, "\(name)")
+    }
+  }
+
+  @Test(
+    "Every colour has an outline and a shadow on light, dark and red",
+    arguments: [(255, 255, 255), (28, 29, 36), (255, 59, 48)] as [(CGFloat, CGFloat, CGFloat)])
+  func outlineAndShadow(red: CGFloat, green: CGFloat, blue: CGFloat) async throws {
+    let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+    let color = CGColor(srgbRed: red / 255, green: green / 255, blue: blue / 255, alpha: 1)
+    screen.images[1] = try KnownImage.make(width: 260, height: 160, filledWith: color, in: space)
+    for (name, color) in AnnotationColor.palette {
+      let editor = try await open(.straight)
+      editor.restyle {
+        $0.thickness = 20
+        $0.color = color
+        $0.leastOutline = 3
+      }
+      let pixels = try await cropt.exportedRows(of: editor).map { $0[100] }
+      let (inside, outline, background) = (pixels[80], pixels[91], pixels[20])
+      #expect(outline != inside, "\(name) has an outline")
+      let isLight = !["Yellow", "White"].contains(name)
+      #expect(isLight ? outline.green == 255 : outline.green < 60, "\(name) has an outline")
+      #expect(pixels[94...100].contains { $0 != background }, "\(name) has a shadow")
     }
   }
 
