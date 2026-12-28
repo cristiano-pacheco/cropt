@@ -14,8 +14,8 @@ struct ThumbnailHandlers {
   let prepareForDragging: (Thumbnail.ID) -> Void
   /// Gives the file to drag into another app, or `nil` when there is none.
   let fileForDragging: (Thumbnail.ID) -> URL?
-  /// Called when another app took that file.
-  let fileWasDropped: (Thumbnail.ID) -> Void
+  /// Called when that drag ends, with whether another app took the file.
+  let dragEnded: (Thumbnail.ID, Bool) -> Void
 }
 
 /// Draws one Thumbnail: the picture fills the card. Under the pointer, the actions lie over it.
@@ -34,7 +34,7 @@ final class ThumbnailView: NSView, PointerFollowing {
     picture = DraggableImage(
       NSImage(size: size), label: "Capture. Click to edit it, or drag it into another app.",
       fileForDragging: { handlers.fileForDragging(thumbnail.id) },
-      fileWasDropped: { handlers.fileWasDropped(thumbnail.id) })
+      dragEnded: { handlers.dragEnded(thumbnail.id, $0) })
     actions = ThumbnailActionsView(size: size)
     super.init(frame: CGRect(origin: .zero, size: size))
 

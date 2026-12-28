@@ -5,6 +5,10 @@ import Foundation
 @MainActor
 final class TestSaveFolder: SaveFolderAccessing {
   private let url: URL
+  private let application: TestApplication
+  /// Whether the panel stays open until `closePanel`. Otherwise the user chooses at once.
+  var keepsPanelOpen = false
+  private var panel: CheckedContinuation<Void, Never>?
   /// How many times Cropt asked for a folder.
   private(set) var timesAsked = 0
   /// What the disk says to the next writes, or `nil` when they work.
@@ -12,8 +16,9 @@ final class TestSaveFolder: SaveFolderAccessing {
   /// The files that `takeNewFile` gave already.
   private var known: Set<URL> = []
 
-  init(_ url: URL) throws {
+  init(_ url: URL, application: TestApplication) throws {
     self.url = url
+    self.application = application
     try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
   }
 
@@ -37,7 +42,20 @@ final class TestSaveFolder: SaveFolderAccessing {
 
   func chooseFolder(startingAt current: SaveFolder?) async throws(SaveFolderError) -> SaveFolder? {
     timesAsked += 1
+    if keepsPanelOpen {
+      application.hasOpenQuestion = true
+      await withCheckedContinuation { panel = $0 }
+      application.hasOpenQuestion = false
+    }
     return SaveFolder(path: url.path(percentEncoded: false), bookmark: Data())
+  }
+
+  var isPanelOpen: Bool { panel != nil }
+
+  /// Chooses the folder in the panel that is open.
+  func closePanel() {
+    panel?.resume()
+    panel = nil
   }
 
   func refresh(_ folder: SaveFolder) throws(SaveFolderError) -> SaveFolder {

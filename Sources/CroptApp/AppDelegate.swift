@@ -65,8 +65,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await self?.controller.prepareForDragging(id) }
       },
       fileForDragging: { [weak self] in self?.controller.fileForDragging($0) },
-      fileWasDropped: { [weak self] id in
-        Task { await self?.controller.fileWasDropped(id) }
+      dragEnded: { [weak self] id, wasTaken in
+        Task {
+          if wasTaken {
+            await self?.controller.fileWasDropped(id)
+          } else {
+            await self?.controller.dragWasCancelled(id)
+          }
+        }
       })
     editorWindows.handlers = EditorHandlers(
       perform: { [weak self] action, editor in
@@ -83,8 +89,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await self?.controller.prepareForDragging(from: editor) }
       },
       fileForDragging: { [weak self] in self?.controller.fileForDragging(from: $0) },
-      fileWasDropped: { [weak self] editor in
-        Task { await self?.controller.fileWasDropped(from: editor) }
+      dragEnded: { [weak self] editor, wasTaken in
+        Task {
+          if wasTaken {
+            await self?.controller.fileWasDropped(from: editor)
+          } else {
+            await self?.controller.dragWasCancelled(from: editor)
+          }
+        }
       })
     pinWindows.controller = controller
     menuBarIcon.groups = { [controller] in controller.menuGroups }

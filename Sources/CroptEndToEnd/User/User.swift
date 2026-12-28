@@ -304,9 +304,11 @@ final class User {
   private var lastPlace = CGPoint.zero
 
   private func movePointer(to point: CGPoint, over window: NSWindow) {
+    let last = QuietMac.pointer
     lastPlace = point
     QuietMac.pointer = point
-    hover.move(to: point, over: window, time: time)
+    hover.move(
+      to: point, over: window, from: last, in: windows.first { $0.touches(last) }, time: time)
   }
 
   /// Does what macOS does when the user clicks a window without the keyboard. Returns whether the

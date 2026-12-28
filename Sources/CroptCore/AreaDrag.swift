@@ -34,6 +34,8 @@ public struct AreaDrag: Equatable, Sendable {
     let last = pointer
     pointer = display.pixelCorner(closestTo: point)
     guard movesArea else {
+      // Also after a move that the edge of the display stopped, when the corner is not at the
+      // pointer: only so can the user still reach every size.
       end = pointer
       return
     }
