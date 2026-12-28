@@ -79,7 +79,7 @@ struct SettingsTabBar: View {
     .buttonStyle(
       StatefulButtonStyle(isChosen: isOpen, ringRadius: Metrics.rowRadius) { label, state in
         label
-          .foregroundStyle(isOpen ? DesignColor.accent : .text)
+          .foregroundStyle(isOpen ? DesignColor.accentHover : .text)
           .lineLimit(1)
           .fixedSize()
           .padding(.horizontal, 7)

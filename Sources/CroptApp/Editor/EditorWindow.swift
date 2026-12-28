@@ -47,6 +47,8 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
     // macOS would keep a picture of the window on disk to open it again after a crash.
     isRestorable = false
     contentMinSize = Self.smallestSize
+    // Tab also reaches controls that come later, such as the sizes of a crop.
+    autorecalculatesKeyViewLoop = true
     delegate = self
     layOutContent()
     buttons = WindowButtons(of: self)

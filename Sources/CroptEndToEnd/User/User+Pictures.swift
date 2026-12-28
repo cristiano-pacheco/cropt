@@ -24,11 +24,22 @@ extension User {
   /// on when they differ, and fails at its end with all of them.
   ///
   /// `part` is what to look at, on the screen, when most of the window is in another picture.
-  func checkPicture(of window: NSWindow, as name: String, part: CGRect? = nil) async throws {
+  /// `random` is a place on the screen that differs every time. It is black in the picture.
+  func checkPicture(
+    of window: NSWindow, as name: String, part: CGRect? = nil, random: CGRect? = nil
+  ) async throws {
     step("look at \(name)")
     // The rest of a hover, and pictures that are made away from the main thread.
     try await waitUntilBackgroundRests()
-    checkPicture(drawing(of: window, part: part), as: name)
+    var picture = drawing(of: window, part: part)
+    if let random, let drawn = picture {
+      let scale = mac.screen.scale
+      let place = CGRect(
+        x: (random.minX - window.frame.minX) * scale, y: (window.frame.maxY - random.maxY) * scale,
+        width: random.width * scale, height: random.height * scale)
+      picture = drawn.covering(place.integral)
+    }
+    checkPicture(picture, as: name)
   }
 
   func checkPicture(_ picture: Picture?, as name: String) {
@@ -87,7 +98,11 @@ extension User {
       let image = empty.retagging(with: .sRGB)
     else { return nil }
     image.size = size
+    // It blinks.
+    let insertionPoints = window.allViews.filter { $0 is NSTextInsertionIndicator && !$0.isHidden }
+    for view in insertionPoints { view.isHidden = true }
     view.cacheDisplay(in: view.bounds, to: image)
+    for view in insertionPoints { view.isHidden = false }
     let wallpaper = CGColor(srgbRed: 0.84, green: 0.88, blue: 0.94, alpha: 1)
     guard
       let picture = image.cgImage.flatMap(Picture.init)?.over(wallpaper, and: background)

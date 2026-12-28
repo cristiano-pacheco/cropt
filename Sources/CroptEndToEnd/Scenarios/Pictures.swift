@@ -8,6 +8,7 @@ import AppKit
 extension Scenario {
   static let pictures =
     editorPictures + markPictures + thumbnailPictures + overlayPictures + settingsPictures
+    + accessibilityPictures
 
   // MARK: Editor
 
@@ -123,7 +124,12 @@ extension Scenario {
       try await editor.click(at: user.pixels(640, 440))
       await user.type("A long note goes on in the next line at the edge of the image")
       for _ in 1...3 { await user.press(.escape) }
-      try await user.checkPicture(of: editor.window, as: "marks/all")
+      // Cropt changes the colours of a Redaction at random, so what is under it stays unknown.
+      let corners = [user.pixels(505, 311), user.pixels(725, 397)].map(editor.place)
+      let redaction = CGRect(
+        x: corners[0].x, y: corners[1].y, width: corners[1].x - corners[0].x,
+        height: corners[0].y - corners[1].y)
+      try await user.checkPicture(of: editor.window, as: "marks/all", random: redaction)
     },
 
     Scenario("Pictures of a Spotlight and of arrows", showing: .light) { user in
@@ -215,7 +221,8 @@ extension Scenario {
       try await user.chooseFromMenuBar("Capture Area")
       let panel = try await user.selectionPanel()
       let screen = panel.frame
-      let middle = CGRect(x: screen.midX - 300, y: screen.minY, width: 600, height: screen.height)
+      let middle = CGRect(
+        x: screen.midX - 160, y: user.place(CGPoint(x: 0, y: 910)).y, width: 320, height: 100)
       try await user.checkOverlay(panel, as: "overlay/hint", part: middle)
       user.press(at: user.place(CGPoint(x: 440, y: 230)), in: panel)
       user.move(to: user.place(CGPoint(x: 940, y: 520)))
@@ -279,6 +286,52 @@ extension Scenario {
         try await user.checkPicture(of: settings, as: "settings/\(name)")
       }
     }
+  ]
+}
+
+extension Scenario {
+  // MARK: Accessibility
+
+  fileprivate static let accessibilityPictures = [
+    Scenario("Pictures with Increase Contrast and Reduce Motion", showing: .light) { user in
+      let isOn: @convention(block) (AnyObject) -> Bool = { _ in true }
+      for name in ["IncreaseContrast", "ReduceMotion"] {
+        MethodReplacement.replace(
+          "accessibilityDisplayShould\(name)", of: NSWorkspace.self, with: isOn)
+      }
+      _ = try await user.captureArea(ExampleScreen.light.page)
+      let thumbnail = try await user.thumbnail()
+      try await user.hover(over: "Copy", in: thumbnail)
+      try await user.checkPicture(of: thumbnail, as: "contrast/thumbnail")
+      user.leaveAll()
+      let editor = try await user.edit()
+      try await user.click("Arrow style", in: editor)
+      try await user.checkPicture(of: editor.window, as: "contrast/editor")
+      await user.press(.escape)
+      try await user.click("Done", in: editor)
+      user.leaveAll()
+      try await user.click("Copy", in: user.thumbnail())
+      try await user.checkPicture(of: user.receipt(), as: "contrast/receipt")
+      try await user.chooseFromMenuBar("Settings…")
+      let settings = try await user.window("General")
+      try await user.click("Quick Access", in: settings)
+      try await user.checkPicture(of: settings, as: "contrast/settings")
+    },
+
+    Scenario("Pictures of the smallest Editor, and Tab leaves the image", showing: .light) { user in
+      user.capturesToLose = 1
+      let editor = try await user.editExample()
+      let window = editor.window
+      window.setContentSize(window.contentMinSize)
+      await user.settle()
+      try await user.checkPicture(of: window, as: "editor/smallest")
+      try await editor.choose("Crop")
+      // Tab reaches buttons only when the person at this Mac turned that on, and fields always.
+      await user.press(.tab)
+      try check(
+        window.firstResponder is NSTextView, "Tab goes from the image to a size of the crop")
+      try await user.checkPicture(of: window, as: "editor/crop-smallest")
+    },
   ]
 }
 
