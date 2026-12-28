@@ -16,6 +16,13 @@ extension LineShaped {
     self.init(start: point.onWholePixels, end: point.onWholePixels, style: style)
   }
 
+  /// Goes up, from left to right.
+  static func example(in box: CGRect, style: AnnotationStyle) -> (any Annotation)? {
+    Self(
+      start: CGPoint(x: box.minX, y: box.maxY), end: CGPoint(x: box.maxX, y: box.minY),
+      style: style)
+  }
+
   var selectionFrame: CGRect? { nil }
 
   var handles: [AnnotationHandle] {

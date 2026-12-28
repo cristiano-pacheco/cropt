@@ -31,6 +31,14 @@ public struct EditorRenderer: Sendable {
     image(of: content.annotations[...], of: content, in: content.crop, with: PixelCache())
   }
 
+  /// Draws `annotation` alone, on nothing. One pixel of the image is one unit of `context`.
+  func drawExample(_ annotation: any Annotation, in context: CGContext) {
+    annotation.draw(
+      on: AnnotationCanvas(
+        context: context, imageBounds: imageBounds, annotations: [annotation],
+        redactions: redactions, makePixelsBeneath: { _ in nil }))
+  }
+
   /// `annotations` are the lowest ones of `content`, or all of them.
   private func draw(
     _ annotations: ArraySlice<any Annotation>, of content: EditorContent, showing area: CGRect,

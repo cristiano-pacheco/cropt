@@ -401,7 +401,15 @@ public final class AppController {
   /// Does what the user asked for with the image in `editor`, and returns when it is done.
   public func perform(_ action: EditorAction, in editor: Editor) async {
     guard editors.isOpen(editor) else { return }
+    editor.runningAction = action
+    defer { if editor.runningAction == action { editor.runningAction = nil } }
     switch action {
+    case .pin(let display):
+      if let (export, size) = await editors.exportForPin(from: editor) {
+        if await pinBoard.pin(export, sizeOnScreen: size, on: display) { editor.pinCount += 1 }
+      } else {
+        _ = await messages.present(.pinFailed)
+      }
     case .copy:
       await editors.copy(from: editor)
       await quickAccess.deleteUnusedFiles()

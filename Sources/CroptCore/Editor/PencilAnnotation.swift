@@ -15,5 +15,5 @@ struct PencilAnnotation: Freehand {
 
 extension EditorTool {
   /// Draws by hand.
-  static let pencil = freehand(PencilAnnotation.self, title: "Pencil", symbol: "pencil", key: "p")
+  static let pencil = freehand(PencilAnnotation.self, title: "Pencil", symbol: "scribble.variable", key: "p")
 }

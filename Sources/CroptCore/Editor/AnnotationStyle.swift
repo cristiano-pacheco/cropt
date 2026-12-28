@@ -83,9 +83,13 @@ public struct AnnotationChoice: Hashable, Sendable {
   public let options: [Option]
   /// The option before the user chooses.
   let standard: Option
+  /// Whether it says how much, as a size does. The toolbar shows it where other kinds have their
+  /// size.
+  let isSize: Bool
 
   /// Offers `standard` first, and then `others`.
-  init(title: String, standard: Option, others: [Option]) {
+  init(title: String, standard: Option, others: [Option], isSize: Bool = false) {
+    self.isSize = isSize
     self.title = title
     self.standard = standard
     options = [standard] + others
@@ -108,8 +112,21 @@ public struct StyleControls: Sendable {
   public var sizes: Sizes?
   /// Anything else.
   public var choices: [AnnotationChoice] = []
-  /// A short tip the user should read before using this kind.
-  public var advice: String?
+  /// What the user should know before using this kind.
+  public var advice: Advice?
+
+  /// A short tip that leads to a better tool.
+  public struct Advice: Sendable {
+    /// What the user reads.
+    public let text: String
+    /// What a click on the text chooses.
+    public let tool: EditorTool
+  }
+
+  /// The choice that takes the place of `sizes`, or `nil`.
+  public var sizeChoice: AnnotationChoice? { choices.first(where: \.isSize) }
+  /// The choice of what it looks like, or `nil`.
+  public var formChoice: AnnotationChoice? { choices.first { !$0.isSize } }
 
   /// Whether one of `sizes` would change an Annotation that has `style`.
   public func offersSizes(for style: AnnotationStyle) -> Bool {
