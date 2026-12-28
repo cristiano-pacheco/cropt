@@ -45,7 +45,7 @@ final class QuickAccessStack: QuickAccessPresenting {
     for (thumbnail, frame) in zip(thumbnails, layout.frames(count: thumbnails.count, in: area)) {
       // A Thumbnail draws for one size, so another size needs a new one.
       if let panel = panels[thumbnail.id], panel.frame.size == frame.size {
-        panel.show(thumbnail.buttons)
+        panel.show(thumbnail)
         panel.move(to: frame)
       } else {
         panels[thumbnail.id]?.close()
@@ -72,14 +72,17 @@ private final class ThumbnailPanel: FloatingPanel {
     super.init(frame: frame)
     hasShadow = true
     level = .floating
+    // It stays when macOS sweeps the windows aside to show the desktop, and with Hide Others.
+    collectionBehavior.insert(.stationary)
+    canHide = false
     // Cropt is almost never the app in front, and the buttons are explained only by their tooltips.
     allowsToolTipsWhenApplicationIsInactive = true
     title = "Thumbnail"
     contentView = thumbnailView
   }
 
-  func show(_ buttons: [ThumbnailButton]) {
-    thumbnailView.show(buttons)
+  func show(_ thumbnail: Thumbnail) {
+    thumbnailView.show(thumbnail)
   }
 
   func move(to frame: CGRect) {

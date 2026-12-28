@@ -16,10 +16,10 @@ final class PinBoard {
     self.messages = messages
   }
 
-  /// Pins an image on `display`, and tells the user when it cannot. Returns whether it worked. It
-  /// needs no Thumbnail.
-  func pin(_ export: Export, sizeOnScreen: CGSize, on display: Display) async -> Bool {
-    guard let image = await export.imageForPin() else {
+  /// Pins an image on `display`, and tells the user when it cannot or when there is none. Returns
+  /// whether it worked. It needs no Thumbnail.
+  func pin(_ export: Export?, sizeOnScreen: CGSize, on display: Display) async -> Bool {
+    guard let export, let image = await export.imageForPin() else {
       _ = await messages.present(.pinFailed)
       return false
     }
