@@ -19,13 +19,10 @@ struct GeneralSettings: View {
           .textSelection(.enabled)
       }
       SettingsSection("Copying") {
-        SettingsMenu(title: "Copy as", value: controller.settings[.copyMode].title) {
-          Picker("Copy as", selection: controller.settings.binding(.copyMode)) {
-            ForEach(CopyMode.allCases, id: \.self) { Text($0.title) }
-          }
-          .pickerStyle(.inline)
-          .labelsHidden()
-        }
+        SettingsMenu(
+          title: "Copy as",
+          groups: [CopyMode.allCases.map { .init(value: $0, title: $0.title) }],
+          chosen: controller.settings.binding(.copyMode))
         SettingsNote(
           "Some apps take only images, and others, such as Finder, only files. A copied file can "
             + "be pasted until you copy something else or quit Cropt.")
