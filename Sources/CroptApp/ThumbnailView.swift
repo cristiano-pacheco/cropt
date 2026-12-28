@@ -27,6 +27,7 @@ final class ThumbnailView: NSView, PointerFollowing {
   private let badge = BadgeView()
   private let actions: ThumbnailActionsView
   private var shownPreview: CGImage?
+  private var updating: Task<Void, Never>?
 
   init(thumbnail: Thumbnail, size: CGSize, handlers: ThumbnailHandlers) {
     self.id = thumbnail.id
@@ -84,8 +85,19 @@ final class ThumbnailView: NSView, PointerFollowing {
     actions.show(thumbnail.buttons)
   }
 
-  /// While Cropt still draws an edited image, the card is empty.
+  /// While Cropt still draws an edited image, the card is empty. It says why when that takes long.
   private func showPicture(of thumbnail: Thumbnail) {
+    updating?.cancel()
+    updating = nil
+    if thumbnail.preview == nil {
+      updating = Task { [weak self] in
+        try? await Task.sleep(for: .milliseconds(200))
+        guard !Task.isCancelled, let self else { return }
+        let card = Self.updatingCard(size: bounds.size)
+        picture.image = card
+        actions.showBlurred(card)
+      }
+    }
     let frame = thumbnail.pictureFrame(on: bounds.size)
     let preview = thumbnail.preview
     let card = NSImage(size: bounds.size, flipped: true) { rect in
@@ -100,6 +112,29 @@ final class ThumbnailView: NSView, PointerFollowing {
     picture.image = card
     picture.dragged = preview.map { (NSImage(cgImage: $0, size: frame.size), frame) }
     actions.showBlurred(card)
+  }
+
+  private static func updatingCard(size: CGSize) -> NSImage {
+    NSImage(size: size, flipped: true) { rect in
+      DesignColor.emptyPicture.nsColor.setFill()
+      rect.fill()
+      let color = DesignColor.textSecondary.nsColor
+      let look = NSImage.SymbolConfiguration(pointSize: 20, weight: .regular)
+        .applying(.init(paletteColors: [color]))
+      let text = NSAttributedString(
+        string: "Updating…", attributes: [.font: Typeface.pill, .foregroundColor: color])
+      let pencil = NSImage(systemSymbolName: "pencil", accessibilityDescription: nil)?
+        .withSymbolConfiguration(look)
+      let icon = pencil?.size ?? .zero
+      let top = rect.midY - (icon.height + Metrics.Space.small + text.size().height) / 2
+      pencil?.draw(
+        in: CGRect(origin: CGPoint(x: rect.midX - icon.width / 2, y: top), size: icon),
+        from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+      text.draw(
+        at: CGPoint(
+          x: rect.midX - text.size().width / 2, y: top + icon.height + Metrics.Space.small))
+      return true
+    }
   }
 
   // MARK: Pointer
@@ -172,7 +207,7 @@ extension NSView {
     let isStrong = DisplayOptions.current.increasesContrast
     wantsLayer = true
     layer?.cornerRadius = Metrics.thumbnailRadius
-    layer?.cornerCurve = .continuous
+    layer?.cornerCurve = .circular
     layer?.masksToBounds = true
     layer?.borderWidth = isStrong ? 1 : 0.5
     layer?.borderColor = (isStrong ? DesignColor.strongEdge : .swatchEdge).nsColor.cgColor

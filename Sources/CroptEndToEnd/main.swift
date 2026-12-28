@@ -19,13 +19,14 @@ case .list:
 case .runOne(let scenario):
   ScenarioProcess.run(
     scenario, scale: CGFloat(options.scales.first ?? 2), folder: options.folder,
-    evidence: options.evidence)
+    evidence: options.evidence, approval: options.approval)
 case .beAnotherApp:
   AnotherApp.run()
 case .runAll:
   var runner = Runner(options.chosen, scales: options.scales, evidence: options.evidence)
   runner.keepsPictures = options.keepsPictures
   runner.rounds = options.rounds
+  runner.approval = options.approval
   let ready = runner
   // Not `await` here: the main thread would be busy with it, and then a scenario could not use it.
   Task { exit(await ready.run() ? 0 : 1) }

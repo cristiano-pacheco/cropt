@@ -5,8 +5,7 @@ import CroptCore
 @MainActor
 final class ScrollingControlsView: NSView {
   private static let padding: CGFloat = 12
-  private static let messageHeight: CGFloat = 56
-  private static let cornerRadius: CGFloat = 10
+  private static let messageHeight: CGFloat = 52
 
   private let choose: (ScrollingChoice) -> Void
   private let preview = NSImageView()
@@ -23,25 +22,33 @@ final class ScrollingControlsView: NSView {
     // The end of the image stays at the same place once the preview is full.
     preview.imageAlignment = .alignTop
     preview.imageScaling = .scaleNone
+    preview.wantsLayer = true
+    preview.layer?.backgroundColor = DesignColor.canvas.nsColor.cgColor
+    preview.layer?.cornerRadius = Metrics.rowRadius
+    preview.layer?.masksToBounds = true
+    preview.layer?.borderWidth = 0.5
+    preview.layer?.borderColor = DesignColor.surfaceEdge.nsColor.cgColor
     preview.setAccessibilityLabel("Preview of the end of the image")
 
     dimensions.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
-    dimensions.textColor = .black
+    dimensions.textColor = DesignColor.text.nsColor
     dimensions.alignment = .center
 
-    message.font = .systemFont(ofSize: 12)
-    message.textColor = .black
+    message.font = Typeface.secondary
+    message.alignment = .center
     messageCard.boxType = .custom
     messageCard.borderWidth = 0
-    messageCard.cornerRadius = 6
+    messageCard.cornerRadius = Metrics.rowRadius
     messageCard.contentViewMargins = CGSize(width: 8, height: 6)
     messageCard.contentView = message
 
     let finish = makeButton("Finish", choosing: .finish)
+    finish.isPrimary = true
     // There is nothing to keep before the first image. `show` turns it on.
     finish.isEnabled = false
     let buttonRow = NSStackView(views: [makeButton("Cancel", choosing: .cancel), finish])
     buttonRow.distribution = .fillEqually
+    buttonRow.spacing = Metrics.Space.small
 
     let column = NSStackView(views: [preview, dimensions, messageCard, buttonRow])
     column.orientation = .vertical
@@ -74,16 +81,18 @@ final class ScrollingControlsView: NSView {
     dimensions.stringValue = progress.dimensions
     message.stringValue = progress.message
     messageCard.fillColor =
-      progress.isWarning ? NSColor(red: 1, green: 0.87, blue: 0.5, alpha: 1) : .clear
+      (progress.isWarning ? DesignColor.warningTint : .none).nsColor
+    message.textColor =
+      (progress.isWarning ? DesignColor.text : .textSecondary).nsColor
     for button in buttons { button.isEnabled = progress.canChoose }
   }
 
   override func draw(_ dirtyRect: NSRect) {
-    drawCard(cornerRadius: Self.cornerRadius)
+    drawCard(cornerRadius: Metrics.thumbnailRadius)
   }
 
-  private func makeButton(_ title: String, choosing choice: ScrollingChoice) -> NSButton {
-    let button = ActionButton(title: title, target: nil, action: nil)
+  private func makeButton(_ title: String, choosing choice: ScrollingChoice) -> PillActionButton {
+    let button = PillActionButton(title: title, target: nil, action: nil)
     button.clicked = { [choose] in choose(choice) }
     buttons.append(button)
     return button

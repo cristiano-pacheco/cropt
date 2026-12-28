@@ -25,7 +25,9 @@ enum QuietMac {
   /// The same on every Mac, so windows get the same size and place.
   private(set) static var screenFrame = CGRect(x: 0, y: 0, width: 1440, height: 900)
   /// Without the menu bar and the Dock.
-  static let visibleFrame = CGRect(x: 0, y: 60, width: 1440, height: 810)
+  static var visibleFrame: CGRect {
+    CGRect(x: 0, y: 60, width: screenFrame.width, height: screenFrame.height - 90)
+  }
 
   /// The windows on screen, from back to front.
   private static var windows: [NSWindow] = []
@@ -66,7 +68,8 @@ enum QuietMac {
   }
 
   /// Gives the main screen `scale` pixels per point and a fixed size, and hides the others.
-  static func useScreen(scale: CGFloat) {
+  static func useScreen(scale: CGFloat, size: CGSize?) {
+    if let size { screenFrame.size = size }
     let one: @convention(block) (NSObject) -> CGFloat = { _ in scale }
     MethodReplacement.replace("backingScaleFactor", of: NSWindow.self, with: one)
     MethodReplacement.replace("backingScaleFactor", of: NSScreen.self, with: one)

@@ -1,5 +1,6 @@
-import CoreGraphics
+import AppKit
 
+@testable import CroptApp
 @testable import CroptCore
 
 extension Scenario {
@@ -20,6 +21,36 @@ extension Scenario {
       _ = try await user.control("Saved", in: editor.window)
       try await user.click("Copy", in: editor)
       _ = try await user.control("Copied", in: editor.window)
+    },
+
+    Scenario("A long text ends its lines where the insertion point does") { user in
+      user.capturesToLose = 1
+      _ = try await user.captureArea()
+      let editor = try await user.edit()
+      let model = try find((editor.window as? EditorWindow)?.editor, "the model of the Editor")
+      let texts = [
+        "The quick brown fox jumps over the lazy dog, twice a day and never on Sundays",
+        "Averyveryveryveryveryveryveryverylongwordthatfitsnowhere and then some more words",
+        "Wide   spaces, a-hyphen-in-a-compound-word, (brackets) / slashes, 1,234.56 and “quotes”",
+        "Não há ação sem atenção – 日本語の文章はどこでも改行できます 👩‍👩‍👧 emoji",
+      ]
+      for (index, text) in texts.enumerated() {
+        try await editor.choose("Text")
+        try await editor.click(at: CGPoint(x: 300 + index * 45, y: 40 + index * 70))
+        let view = try find(
+          editor.window.allViews.lazy.compactMap { $0 as? EditorTextView }.first, "the text view")
+        view.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+        await user.settle()
+        let field = try find(model.typingField, "the text")
+        let layout = try find(unsafe view.layoutManager, "the layout")
+        let container = try find(unsafe view.textContainer, "the container")
+        layout.ensureLayout(for: container)
+        let lines = { (height: CGFloat) in Int((height / field.lineHeight).rounded()) }
+        let wanted = lines(layout.usedRect(for: container).height)
+        try check(wanted > 1, "“\(text)” needs more than one line")
+        try check(lines(field.box.height), is: wanted, "the lines of “\(text)”")
+        for _ in 1...3 { await user.press(.escape) }
+      }
     },
 
     Scenario("Bend an arrow, give it two heads, and move an end") { user in

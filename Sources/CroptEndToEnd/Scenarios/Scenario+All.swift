@@ -6,6 +6,7 @@ extension Scenario {
     + quitting
     + settings
     + controls
+    + pictures
     + safety
     + realFocus
 }

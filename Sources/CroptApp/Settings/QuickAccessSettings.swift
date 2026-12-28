@@ -6,19 +6,19 @@ struct QuickAccessSettings: View {
   let settings: AppSettings
 
   var body: some View {
-    Form {
-      Section("Thumbnails") {
-        Picker("Corner of the screen", selection: settings.binding(.quickAccessCorner)) {
-          ForEach(ScreenCorner.allCases, id: \.self) { Text($0.title) }
-        }
-        Picker("Size", selection: settings.binding(.thumbnailSize)) {
-          ForEach(ThumbnailSize.allCases, id: \.self) { Text($0.title) }
-        }
-        .pickerStyle(.segmented)
+    SettingsPage {
+      SettingsSection("Thumbnails") {
+        SettingsMenu(
+          title: "Corner of the screen",
+          groups: [ScreenCorner.allCases.map { .init(value: $0, title: $0.title) }],
+          chosen: settings.binding(.quickAccessCorner))
+        SettingsChoice(
+          title: "Size", options: ThumbnailSize.allCases.map { ($0, $0.title) },
+          chosen: settings.binding(.thumbnailSize))
         SettingsNote(
           "Thumbnails already on screen move at once. They appear on the display you captured.")
       }
-      Section("Afterwards") {
+      SettingsSection("Afterwards") {
         Toggle(
           "Close after copying, saving or dropping", isOn: settings.binding(.closesAfterExport))
         SettingsNote(
