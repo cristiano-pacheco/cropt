@@ -14,13 +14,17 @@ struct Hover {
 
   private var inside: [Place] = []
 
+  /// `old` is the window under the pointer until now, and `last` where the pointer was. The window
+  /// may have appeared there after the pointer. Then its areas are told only when it leaves.
   mutating func move(
-    to point: CGPoint, over window: NSWindow, time: TimeInterval
+    to point: CGPoint, over window: NSWindow, from last: CGPoint, in old: NSWindow?,
+    time: TimeInterval
   ) {
-    let now = window.allViews.flatMap { view in
-      view.updatedTrackingAreas.filter { isActive($0, in: window) }
-        .filter { contains(point, $0, of: view, in: window) }
-        .map { Place(view: view, area: $0) }
+    let now = places(at: point, in: window)
+    if let old {
+      inside += places(at: last, in: old).filter { place in
+        !inside.contains { $0.area === place.area }
+      }
     }
     func event(_ type: NSEvent.EventType, _ place: Place) -> NSEvent? {
       guard let number = unsafe place.view?.window?.windowNumber else { return nil }
@@ -58,6 +62,14 @@ struct Hover {
       }
     }
     inside = now
+  }
+
+  private func places(at point: CGPoint, in window: NSWindow) -> [Place] {
+    window.allViews.flatMap { view in
+      view.updatedTrackingAreas.filter { isActive($0, in: window) }
+        .filter { contains(point, $0, of: view, in: window) }
+        .map { Place(view: view, area: $0) }
+    }
   }
 
   private func isActive(_ area: NSTrackingArea, in window: NSWindow) -> Bool {

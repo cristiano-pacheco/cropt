@@ -17,8 +17,20 @@ final class TestApplication: NSApplication {
 
   /// Called each time the application has nothing left to do.
   var whenIdle: (() -> Void)?
-  /// Whether a question is open. A real one is a modal window.
-  var hasOpenQuestion = false
+  /// Whether a question or the panel for a folder is open. A real one is a modal window, and has the
+  /// keyboard.
+  var hasOpenQuestion = false {
+    didSet {
+      guard QuietMac.isOn, hasOpenQuestion != oldValue else { return }
+      if hasOpenQuestion {
+        windowBeforeQuestion = QuietMac.keyWindow
+        QuietMac.makeKey(questionWindow)
+      } else {
+        QuietMac.makeKey(windowBeforeQuestion.flatMap { $0.isVisible ? $0 : nil })
+      }
+    }
+  }
+  private weak var windowBeforeQuestion: NSWindow?
   private(set) var hasQuit = false
   /// `Computing.mainThreadTime` when the last event arrived.
   private(set) var startOfEvent: TimeInterval = 0
