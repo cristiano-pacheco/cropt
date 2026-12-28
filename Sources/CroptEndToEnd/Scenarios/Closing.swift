@@ -27,6 +27,8 @@ extension Scenario {
 
     Scenario("A Receipt that appears under the pointer stays until the pointer leaves") { user in
       user.capturesToLose = 1
+      // Then Close and the Receipt are in the same place.
+      try user.mac.settings.set(.quickAccessCorner, to: .topRight)
       _ = try await user.captureArea()
       _ = try await user.captureArea()
       try await user.click("Close", in: user.thumbnails[0])
