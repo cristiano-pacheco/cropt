@@ -34,6 +34,11 @@ final class User {
   /// else. Cropt has to ask about exactly these.
   var capturesToLose = 0
 
+  /// Pictures that are not as approved. `finish` stops the scenario for them.
+  var pictureProblems: [String] = []
+  /// Which references to replace instead of comparing with them.
+  var approval: Approval?
+
   enum MouseButton { case left, right }
 
   /// How long to wait for something that should happen by itself.
@@ -302,6 +307,9 @@ final class User {
 
   /// Where the last event was, also when the application did not get it yet.
   private var lastPlace = CGPoint.zero
+
+  /// Moves the pointer to a place in `window` that is no control.
+  func movePointer(to point: CGPoint, in window: NSWindow) { movePointer(to: point, over: window) }
 
   private func movePointer(to point: CGPoint, over window: NSWindow) {
     lastPlace = point
