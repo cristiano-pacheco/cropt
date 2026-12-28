@@ -73,8 +73,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let inverts = Self.isOptionDown
         Task { await self?.controller.perform(action, in: editor, invertsClosing: inverts) }
       },
-      focusChanged: { [weak self] editor, hasFocus in
-        Task { await self?.controller.editor(editor, hasFocus: hasFocus) }
+      focusChanged: { [controller, editorWindows] editor in
+        Task {
+          // Asks now, because tasks can run in another order than they were made.
+          await controller.editor(editor, hasFocus: editorWindows.hasFocus(editor))
+        }
       },
       prepareForDragging: { [weak self] editor in
         Task { await self?.controller.prepareForDragging(from: editor) }
