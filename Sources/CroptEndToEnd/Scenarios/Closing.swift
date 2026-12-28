@@ -35,7 +35,7 @@ extension Scenario {
       let receipt = try await user.receipt()
       try check(receipt.frame.contains(QuietMac.pointer), "the pointer is on the Receipt")
       try await user.letTimePass(.seconds(30))
-      try check(receipt.isVisible, "the Receipt waits")
+      _ = try await user.receipt()
 
       try await user.hover(over: "Capture", in: user.thumbnail())
       try await user.letTimePass(.seconds(6))
