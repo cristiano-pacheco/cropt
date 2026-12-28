@@ -272,8 +272,16 @@ public final class Editor: Identifiable {
   public var styleControls: StyleControls {
     guard let kind = styledKind else { return .none }
     var controls = kind.controls
-    controls.sizes?.options = styles.scale.sizes(of: kind)
+    controls.sizes?.options = styles.sizes(of: kind)
     return controls
+  }
+
+  /// The name of the size that is chosen now, such as "Medium" or "18 pt". A size from a drag of a
+  /// handle may have none.
+  public var sizeTitle: String? {
+    guard let sizes = styleControls.sizes else { return nil }
+    if sizes.isText { return styles.scale.pointTitle(style.thickness) }
+    return sizes.options.first { $0.value == style.thickness }?.title
   }
 
   /// The style of the selected Annotation, or else of the next one.

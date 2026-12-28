@@ -168,7 +168,10 @@ struct EditorSelectionTests {
   func thicknessAndFill() async throws {
     let editor = try await open()
     editor.chooseTool(withKey: "r")
-    editor.restyle { $0.thickness = 2 }
+    editor.restyle {
+      $0.thickness = 2
+      $0.leastOutline = nil
+    }
     editor.drag(from: CGPoint(x: 10, y: 10), to: CGPoint(x: 40, y: 40))
     let original = KnownImage.Pixel(red: 15, green: 25, blue: 90)
     #expect(try await export(editor)[25][15] == original)
@@ -269,6 +272,7 @@ struct EditorSelectionTests {
   func drawingStopsAtTheCrop() async throws {
     let editor = try await open()
     editor.chooseTool(withKey: "r")
+    editor.restyle { $0.leastOutline = nil }
     editor.drag(from: CGPoint(x: 100, y: 60), to: CGPoint(x: 500, y: 500))
     #expect(try await changedArea(editor) == CGRect(x: 100, y: 60, width: 20, height: 20))
   }

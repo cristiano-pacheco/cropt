@@ -46,6 +46,6 @@ extension User {
     let style = style(of: TextAnnotation.self, on: picture)
     let height = TextAnnotation.lineHeight(of: Lettering.font(size: style.thickness))
     return TextAnnotation(
-      text: text, origin: CGPoint(x: point.x, y: (point.y - height / 2).rounded()), style: style)
+      text: text, start: CGPoint(x: point.x, y: (point.y - height / 2).rounded()), style: style)
   }
 }
