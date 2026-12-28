@@ -164,12 +164,15 @@ struct SavingTests {
   func saveTwiceAtOnce() async throws {
     await cropt.capture()
     let id = try #require(cropt.quickAccess.thumbnails.first?.id)
+    var second: Task<Void, Never>?
     folders.whileWriting = { [weak folders] in
       folders?.whileWriting = nil
-      await cropt.controller.perform(.save, on: id)
+      second = Task { await cropt.controller.perform(.save, on: id) }
+      for _ in 0..<10 { await Task.yield() }
     }
 
     await cropt.controller.perform(.save, on: id)
+    await second?.value
 
     #expect(folders.files.count == 1)
   }
