@@ -127,6 +127,7 @@ Soft white pills on a very light surface, one blue. Always `NSAppearance(.aqua)`
 | `disabled` | #A9ABB2 | Disabled icons | exempt |
 | `success` | #1B7F3B | Tick | 5.1 on white |
 | `danger` | #C62828 | Destructive text | 5.6 on white |
+| `warningTint` | #FFE9B3 | Behind a message that asks for something else | 14 with text |
 
 Text needs at least 4.5, icons and handles 3. With Increase Contrast on, every pill gets a 1 pt #6E7078 edge and separators use that colour.
 
