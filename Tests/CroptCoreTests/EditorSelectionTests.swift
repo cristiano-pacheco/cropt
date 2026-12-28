@@ -11,8 +11,9 @@ struct EditorSelectionTests {
   private nonisolated static let drawingKeys =
     shapeKeys + writingKeys + markingKeys + hidingKeys
 
-  /// Arrow, line, rectangle and ellipse.
-  private nonisolated static let shapeKeys = ["a", "l", "r", "e"]
+  /// Arrow, line, filled rectangle and ellipse. The other rectangle has the code of the ellipse, but
+  /// is never filled, so a click in its middle goes through.
+  private nonisolated static let shapeKeys = ["a", "l", "f", "e"]
 
   /// Text and Counter.
   private nonisolated static let writingKeys: [String] = []
@@ -44,6 +45,7 @@ struct EditorSelectionTests {
     editor.restyle {
       $0[.fill] = .filled
       $0.thickness = 6
+      $0.leastOutline = nil
     }
     editor.drag(from: start, to: end)
     editor.chooseTool(withKey: key)  // Clears the selection.
@@ -166,7 +168,7 @@ struct EditorSelectionTests {
   @Test("Thickness and fill change the selected Annotation and the next one")
   func thicknessAndFill() async throws {
     let editor = try await open()
-    editor.chooseTool(withKey: "r")
+    editor.chooseTool(withKey: "e")
     editor.restyle { $0.thickness = 2 }
     editor.drag(from: CGPoint(x: 10, y: 10), to: CGPoint(x: 40, y: 40))
     let original = KnownImage.Pixel(red: 15, green: 25, blue: 90)
@@ -186,7 +188,7 @@ struct EditorSelectionTests {
 
   @Test("The toolbar follows the selected Annotation, or else the tool")
   func controls() async throws {
-    let editor = try await open(drawing: "r")
+    let editor = try await open(drawing: "e")
     #expect(!editor.styleControls.hasColor, "Nothing is selected")
 
     editor.drag(from: middle, to: middle)
@@ -196,14 +198,14 @@ struct EditorSelectionTests {
 
     editor.chooseTool(withKey: "a")
     #expect(editor.styleControls.hasColor)
-    #expect(editor.styleControls.choices.isEmpty)
+    #expect(editor.styleControls.choices == [.arrow])
     editor.choose(.crop)
     #expect(!editor.styleControls.hasColor)
   }
 
   @Test("Choosing the style it already has is not a change")
   func sameStyle() async throws {
-    let editor = try await open(drawing: "r")
+    let editor = try await open(drawing: "f")
     editor.drag(from: middle, to: middle)
     let color = editor.style.color
     editor.restyle { $0.color = color }
@@ -215,7 +217,7 @@ struct EditorSelectionTests {
 
   @Test("A box can be turned inside out from any handle, and never disappears")
   func crossOver() async throws {
-    let editor = try await open(drawing: "r")
+    let editor = try await open(drawing: "f")
     editor.drag(from: middle, to: middle)
     editor.drag(from: CGPoint(x: 20, y: 30), to: CGPoint(x: 80, y: 30))
     #expect(try await changedArea(editor) == CGRect(x: 60, y: 20, width: 20, height: 20))
@@ -236,8 +238,7 @@ struct EditorSelectionTests {
   @Test("A small Annotation moves from its middle, although its handles are near")
   func smallAnnotation() async throws {
     let editor = try await open()
-    editor.chooseTool(withKey: "r")
-    editor.restyle { $0[.fill] = .filled }
+    editor.chooseTool(withKey: "f")
     editor.drag(from: CGPoint(x: 40, y: 40), to: CGPoint(x: 46, y: 46))
     editor.choose(.select)
 
@@ -251,8 +252,7 @@ struct EditorSelectionTests {
   @Test("What was just drawn can be corrected from its handles without changing the tool")
   func correctAfterDrawing() async throws {
     let editor = try await open()
-    editor.chooseTool(withKey: "r")
-    editor.restyle { $0[.fill] = .filled }
+    editor.chooseTool(withKey: "f")
     editor.drag(from: start, to: end)
 
     #expect(editor.annotationPart(at: end, tolerance: 2) == .handle(.box(.bottomRight)))
@@ -301,7 +301,7 @@ struct EditorSelectionTests {
   @Test("A filled shape has no thickness to choose")
   func filledHasNoThickness() async throws {
     let editor = try await open()
-    editor.chooseTool(withKey: "r")
+    editor.chooseTool(withKey: "e")
     #expect(editor.styleControls.offersSizes(for: editor.style))
     editor.restyle { $0[.fill] = .filled }
     #expect(!editor.styleControls.offersSizes(for: editor.style))
@@ -314,8 +314,7 @@ struct EditorSelectionTests {
   @Test("A click takes the topmost Annotation, and a click on the image takes none")
   func topmost() async throws {
     let editor = try await open()
-    editor.chooseTool(withKey: "r")
-    editor.restyle { $0[.fill] = .filled }
+    editor.chooseTool(withKey: "f")
     editor.drag(from: CGPoint(x: 10, y: 10), to: CGPoint(x: 40, y: 40))
     editor.drag(from: CGPoint(x: 25, y: 15), to: CGPoint(x: 60, y: 45))
     editor.choose(.select)
@@ -366,7 +365,7 @@ struct EditorSelectionTests {
 
   @Test("Deleting without a selection changes nothing")
   func deleteNothing() async throws {
-    let editor = try await open(drawing: "r")
+    let editor = try await open(drawing: "f")
     editor.deleteSelection()
     #expect(editor.content.annotations.count == 1)
   }

@@ -154,7 +154,7 @@ private struct SwatchButton: View {
 extension View {
   /// Shows `menu` under this view, or above it in the lower half of the window.
   func popoverMenu(_ menu: PopoverMenu, isOpen: Binding<Bool>) -> some View {
-    background { PopoverAnchor(menu: menu, isOpen: isOpen) }
+    background { PopoverAnchor(menu: menu, isOpen: isOpen).accessibilityHidden(true) }
   }
 }
 

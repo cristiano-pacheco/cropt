@@ -11,10 +11,10 @@ struct HighlighterAnnotation: Freehand {
   var style: AnnotationStyle
 
   static var controls: StyleControls {
-    StyleControls(
-      hasColor: true, sizes: StyleControls.Sizes(title: "Thickness", values: [12, 20, 28, 40, 60]))
+    StyleControls(hasColor: true, sizes: StyleControls.Sizes(title: "Thickness"))
   }
-  static var ownStyle: AnnotationStyle? { AnnotationStyle(color: .yellow, thickness: 28) }
+  static var usualSize: CGFloat { 3 }
+  static var ownColor: AnnotationColor? { .yellow }
 
   /// How much of the colour light places get. With more, dark grey text would be hard to read.
   private static let strengthOnLight = 0.33

@@ -1,99 +1,78 @@
 import CroptCore
 import SwiftUI
 
-/// The two rows above the image. The first has the tools and what to do with the result. The second
-/// has what can be changed about the tool or the selected Annotation, and the zoom.
+/// The bar above the image: the tools, how they draw, and the two buttons that finish the work.
 ///
-/// The second row is always there, so the image does not jump when the user chooses another tool.
+/// It lies in the title bar. Its empty parts move the window.
 struct EditorToolbar: View {
-  private static let toolRowHeight: CGFloat = 46
-  private static let optionRowHeight: CGFloat = 38
-  static let height = toolRowHeight + optionRowHeight
+  /// The room for the buttons that close, minimise and enlarge the window.
+  private static let windowButtons: CGFloat = 98
 
   let editor: Editor
   let view: EditorViewState
   let handlers: EditorHandlers
-  let undo: () -> Void
-  let redo: () -> Void
-  let zoom: (ZoomChange) -> Void
 
   var body: some View {
-    VStack(spacing: 0) {
-      HStack(spacing: 14) {
-        tools
-        Spacer(minLength: 0)
-        HStack(spacing: 4) {
-          IconButton("Undo (⌘Z)", symbol: "arrow.uturn.backward") { undo() }
-            .disabled(!editor.canUndo)
-          IconButton("Redo (⇧⌘Z)", symbol: "arrow.uturn.forward") { redo() }
-            .disabled(!view.canRedo(in: editor))
-        }
-        exportControls
+    HStack(spacing: Metrics.Space.medium) {
+      IconPill(title: tooltip(of: .crop), symbol: EditorTool.crop.symbol, isChosen: isCropping) {
+        editor.choose(isCropping ? .select : .crop)
       }
-      .frame(height: Self.toolRowHeight)
-      Rectangle().fill(Color(white: 0.9)).frame(height: 1)
-      HStack(spacing: 14) {
-        if editor.tool == .crop {
-          CropOptions(editor: editor)
-        } else {
-          StyleOptions(editor: editor)
+      if isCropping {
+        CropOptions(editor: editor)
+      } else {
+        ToolCapsule(
+          items: EditorTool.marking.map {
+            .init(id: $0.id, title: tooltip(of: $0), symbol: $0.symbol)
+          },
+          chosen: editor.tool.id
+        ) { id in
+          if let tool = EditorTool.marking.first(where: { $0.id == id }) { editor.choose(tool) }
         }
-        Spacer(minLength: 0)
-        zoomControls
+        StyleSlots(editor: editor)
       }
-      .frame(height: Self.optionRowHeight - 1)
+      Spacer(minLength: 0)
+      HStack(spacing: Metrics.Space.small) {
+        ExportButton(
+          title: "Save", doneTitle: "Saved", help: "Save the image (⌘S)",
+          isRunning: editor.runningAction == .save, isDone: editor.isSaved
+        ) { handlers.perform(.save, editor) }
+        PillButton(title: "Done", help: "Close, and keep the changes (⌘↩)", isPrimary: true) {
+          handlers.perform(.close, editor)
+        }
+      }
     }
-    .padding(.horizontal, 12)
+    .padding(.leading, view.isFullScreen ? Metrics.barMargin : Self.windowButtons)
+    .padding(.trailing, Metrics.barMargin)
     .frame(maxWidth: .infinity)
-    .foregroundStyle(.black)
-    .background(.white)
-    .overlay(alignment: .bottom) { Rectangle().fill(Color(white: 0.8)).frame(height: 1) }
+    .frame(height: Metrics.barHeight)
+    .background { WindowHandle() }
+    .background(DesignColor.bar)
+    .overlay(alignment: .bottom) { BarEdge() }
+    .followingDisplayOptions()
   }
 
-  /// Every tool, with a line between the groups.
-  private var tools: some View {
-    HStack(spacing: 2) {
-      ForEach(EditorTool.groups, id: \.first?.id) { group in
-        if group != EditorTool.groups.first { ToolbarSeparator() }
-        ForEach(group) { tool in
-          IconButton(
-            "\(tool.title) (\(tool.key.uppercased()))", symbol: tool.symbol,
-            isChosen: editor.tool == tool
-          ) { editor.choose(tool) }
-        }
+  private var isCropping: Bool { editor.tool == .crop }
+
+  private func tooltip(of tool: EditorTool) -> String {
+    "\(tool.title) (\(tool.key.uppercased()))"
+  }
+}
+
+/// Moves the window, as a title bar does.
+private struct WindowHandle: NSViewRepresentable {
+  func makeNSView(context: Context) -> NSView { HandleView() }
+  func updateNSView(_ view: NSView, context: Context) {}
+
+  private final class HandleView: NSView {
+    override func mouseDown(with event: NSEvent) {
+      guard let window = unsafe window else { return }
+      guard event.clickCount == 2 else { return window.performDrag(with: event) }
+      // What the user chose for the title bars of all apps.
+      switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
+      case "None": break
+      case "Minimize": window.performMiniaturize(nil)
+      default: window.performZoom(nil)
       }
     }
-  }
-
-  private var zoomControls: some View {
-    HStack(spacing: 4) {
-      IconButton("Zoom out (⌘−)", symbol: "minus.magnifyingglass") { zoom(.smaller) }
-      Menu {
-        Button("Fit in Window") { zoom(.fit) }
-        Button("50%") { zoom(.exactly(0.5)) }
-        Button("100%") { zoom(.exactly(1)) }
-        Button("200%") { zoom(.exactly(2)) }
-      } label: {
-        Text(view.zoom, format: .percent.precision(.fractionLength(view.zoom < 0.1 ? 1 : 0)))
-          .monospacedDigit()
-      }
-      .frame(width: 72)
-      .help("Zoom")
-      IconButton("Zoom in (⌘+)", symbol: "plus.magnifyingglass") { zoom(.larger) }
-    }
-  }
-
-  private var exportControls: some View {
-    HStack(spacing: 8) {
-      DragOut(editor: editor, handlers: handlers)
-        .frame(width: 32, height: 26)
-        .background(RoundedRectangle(cornerRadius: 6).stroke(Color(white: 0.6)))
-        .onHover { if $0 { handlers.prepareForDragging(editor) } }
-      Button("Copy") { handlers.perform(.copy, editor) }
-        .help("Copy the image (⌘C)")
-      Button(editor.isSaved ? "Saved" : "Save") { handlers.perform(.save, editor) }
-        .help("Save the image (⌘S)")
-    }
-    .fixedSize()
   }
 }
