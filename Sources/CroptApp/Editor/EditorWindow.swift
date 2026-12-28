@@ -43,12 +43,19 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
     followEditor()
   }
 
+  /// Gives the keyboard to the image, unless the user is writing on it. A size that is being typed
+  /// into a field of the toolbar counts then.
+  private func focusImage() {
+    if !editor.isTyping { makeFirstResponder(canvas) }
+  }
+
   private func layOutContent() {
     let toolbar = NSHostingView(
       rootView: EditorToolbar(
         editor: editor, view: canvas.viewState, handlers: handlers,
         undo: { [weak canvas] in canvas?.undo() }, redo: { [weak canvas] in canvas?.redo() },
-        zoom: { [weak canvas] in canvas?.zoom($0) }))
+        zoom: { [weak canvas] in canvas?.zoom($0) },
+        focusImage: { [weak self] in self?.focusImage() }))
     toolbar.sizingOptions = [.minSize]
     let content = NSView()
     for view in [toolbar, scrollView] {
@@ -100,6 +107,7 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
   // MARK: Closing
 
   func windowShouldClose(_ sender: NSWindow) -> Bool {
+    focusImage()
     // The controller closes the window, after asking about changes when there are any.
     handlers.perform(.close, editor)
     return false
@@ -114,7 +122,10 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
   @objc func undo(_ sender: Any?) { canvas.undo() }
   @objc func redo(_ sender: Any?) { canvas.redo() }
   @objc func copy(_ sender: Any?) { handlers.perform(.copy, editor) }
-  @objc func saveDocument(_ sender: Any?) { handlers.perform(.save, editor) }
+  @objc func saveDocument(_ sender: Any?) {
+    focusImage()
+    handlers.perform(.save, editor)
+  }
   @objc func zoomIn(_ sender: Any?) { canvas.zoom(.larger) }
   @objc func zoomOut(_ sender: Any?) { canvas.zoom(.smaller) }
   @objc func zoomToActualSize(_ sender: Any?) { canvas.zoom(.exactly(1)) }
