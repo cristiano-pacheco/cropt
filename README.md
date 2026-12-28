@@ -131,6 +131,12 @@ Without a [signing certificate](docs/signing.md), macOS asks for Screen Recordin
 
 Found a bug or have an idea? [Open an issue](https://github.com/cristiano-pacheco/cropt/issues). To change the code, read [CONTRIBUTING.md](CONTRIBUTING.md), which has the commands and the rules.
 
+## Support Cropt
+
+Cropt is free. If it is useful to you, you can buy me a coffee.
+
+<a href="https://buymeacoffee.com/cpacheco"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="50"></a>
+
 ## Licence
 
 [Apache License 2.0](LICENSE). Created by Cristiano Pacheco. If you redistribute Cropt, keep the credit in [NOTICE](NOTICE).
