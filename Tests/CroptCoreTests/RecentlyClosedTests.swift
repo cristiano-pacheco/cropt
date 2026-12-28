@@ -4,7 +4,7 @@ import Foundation
 import Testing
 
 @MainActor
-@Suite("Closing, Receipts and Recently Closed")
+@Suite("Closing, Receipts and Recently Closed", .timeLimit(.minutes(1)))
 struct RecentlyClosedTests {
   private let folders = InMemorySaveFolders()
   private let disk = InMemoryTemporaryFiles()
@@ -139,6 +139,178 @@ struct RecentlyClosedTests {
     await controller.perform(.save, in: editor)
 
     #expect(cropt.editorWindows.open.count == 1)
+  }
+
+  enum EditDuringSave: CaseIterable { case whileOpening, afterOpening }
+
+  @Test(
+    "Going to the Editor during a slow save keeps both, and no edit is lost",
+    arguments: EditDuringSave.allCases)
+  func editorDuringSave(moment: EditDuringSave) async throws {
+    await cropt.capture()
+    let id = try newest
+    let (gate, endOfWrite) = AsyncStream.makeStream(of: Void.self)
+    var isWriting = false
+    folders.whileWriting = {
+      isWriting = true
+      for await _ in gate { break }
+    }
+    let save = Task { await controller.perform(.save, on: id) }
+    while !isWriting { await Task.yield() }
+    let edit = Task { await controller.perform(.edit, on: id) }
+    while !cropt.quickAccess.thumbnails.isEmpty { await Task.yield() }
+    if moment == .afterOpening { await edit.value }
+    endOfWrite.yield()
+    await save.value
+    await edit.value
+
+    let editor = try #require(cropt.editorWindows.open.last)
+    #expect(cropt.quickAccess.receipts.isEmpty)
+    #expect(!controller.needsTimeToQuit, "The save worked")
+    editor.chooseTool(withKey: "r")
+    editor.drag(from: CGPoint(x: 1, y: 1), to: CGPoint(x: 8, y: 8))
+    #expect(controller.needsTimeToQuit, "Quitting asks about the edits")
+    await controller.perform(.copy, in: editor)
+    #expect(cropt.clipboard.png != nil)
+    #expect(cropt.editorWindows.open.isEmpty, "The next copy closes both")
+  }
+
+  @Test("Going back to an open Editor during a slow save keeps its window")
+  func returnDuringSave() async throws {
+    await cropt.capture()
+    let editor = try await cropt.editNewestThumbnail()
+    await controller.editor(editor, hasFocus: false)
+    folders.whileWriting = { await controller.editor(editor, hasFocus: true) }
+
+    await controller.perform(.save, on: try newest)
+
+    #expect(cropt.editorWindows.open.count == 1)
+    #expect(editor.confirmed == .save)
+  }
+
+  @Test(
+    "A copy or save that ends during a drag closes only after the drag", arguments: [false, true])
+  func endsDuringDrag(isTaken: Bool) async throws {
+    await cropt.capture()
+    let id = try newest
+    var dragged: URL?
+    cropt.clipboard.whileWriting = { dragged = controller.fileForDragging(id) }
+    await controller.perform(.copy, on: id)
+
+    let file = try #require(dragged)
+    #expect(disk.files[file] != nil, "The other app can still take the file")
+    #expect(cropt.quickAccess.thumbnails.count == 1)
+
+    if isTaken {
+      await controller.fileWasDropped(id)
+    } else {
+      await controller.dragWasCancelled(id)
+    }
+    #expect(cropt.quickAccess.receipts.map(\.title) == [isTaken ? "Dropped" : "Copied"])
+    #expect((disk.files[file] != nil) == isTaken)
+  }
+
+  @Test(
+    "Save All and Close All keep a Thumbnail while its image is dragged",
+    arguments: [ThumbnailAction.saveAll, .closeAll])
+  func allDuringDrag(action: ThumbnailAction) async throws {
+    for _ in 1...2 { await cropt.capture() }
+    let (first, second) = (cropt.quickAccess.thumbnails[0].id, try newest)
+    // Saved already, so Save All only has to close it.
+    await controller.perform(.save, on: second, invertsClosing: true)
+    let file = try #require(controller.fileForDragging(second))
+
+    await controller.perform(action, on: first)
+
+    #expect(cropt.quickAccess.thumbnails.map(\.id) == [second])
+    #expect(disk.files[file] != nil)
+    await controller.dragWasCancelled(second)
+    #expect(cropt.quickAccess.thumbnails.isEmpty)
+    #expect(disk.files.isEmpty)
+  }
+
+  @Test("Save All leaves an Editor open that the user went to in the meantime")
+  func editDuringSaveAll() async throws {
+    for _ in 1...2 { await cropt.capture() }
+    let (first, second) = (cropt.quickAccess.thumbnails[0].id, try newest)
+    var hasEdited = false
+    folders.whileWriting = {
+      guard !hasEdited else { return }
+      hasEdited = true
+      await controller.perform(.edit, on: second)
+      guard let editor = cropt.editorWindows.open.last else { return }
+      editor.chooseCropRatio(.wide)
+      await controller.editor(editor, hasFocus: false)
+    }
+
+    await controller.perform(.saveAll, on: first)
+
+    #expect(folders.files.count == 2)
+    #expect(cropt.editorWindows.open.count == 1)
+    #expect(cropt.quickAccess.thumbnails.map(\.id) == [second])
+  }
+
+  @Test("Save All waits for a save that runs already, and goes on")
+  func saveAllDuringSave() async throws {
+    for _ in 1...2 { await cropt.capture() }
+    let first = cropt.quickAccess.thumbnails[0].id
+    var all: Task<Void, Never>?
+    folders.whileWriting = {
+      guard all == nil else { return }
+      all = Task { await controller.perform(.saveAll, on: first) }
+      for _ in 0..<50 { await Task.yield() }
+    }
+
+    await controller.perform(.save, on: first)
+    await all?.value
+
+    #expect(folders.files.count == 2)
+    #expect(cropt.quickAccess.thumbnails.isEmpty)
+  }
+
+  @Test("A drop after another edit closes nothing, and no button says that it worked")
+  func dropAfterEdit() async throws {
+    await cropt.capture()
+    let editor = try await cropt.editNewestThumbnail()
+    _ = try #require(controller.fileForDragging(from: editor))
+    editor.chooseTool(withKey: "r")
+    editor.drag(from: CGPoint(x: 1, y: 1), to: CGPoint(x: 8, y: 8))
+
+    await controller.fileWasDropped(from: editor)
+
+    #expect(cropt.editorWindows.open.count == 1)
+    #expect(editor.confirmed == nil)
+  }
+
+  @Test(
+    "A copy during a slow After-Capture save closes the Thumbnail once the save worked",
+    arguments: [true, false])
+  func copyDuringAfterCaptureSave(saveWorks: Bool) async throws {
+    controller.settings[.afterCaptureActions] = [.showThumbnail, .save]
+    folders.whileWriting = {
+      guard let id = cropt.quickAccess.thumbnails.first?.id else { return }
+      await controller.perform(.copy, on: id)
+      #expect(cropt.quickAccess.thumbnails.first?.confirmed == .copy)
+      folders.isFull = !saveWorks
+    }
+
+    await cropt.capture()
+
+    #expect(cropt.quickAccess.receipts.map(\.title) == (saveWorks ? ["Copied"] : []))
+    #expect(cropt.quickAccess.thumbnails.count == (saveWorks ? 0 : 1))
+  }
+
+  @Test("A Receipt under the pointer leaves with its Capture when the hour is over")
+  func receiptOfGoneCapture() async throws {
+    await cropt.capture()
+    let id = try newest
+    await controller.perform(.close, on: id)
+    controller.holdReceipt(id, isHeld: true)
+
+    await cropt.clock.advance(by: 3601)
+
+    #expect(cropt.quickAccess.receipts.isEmpty)
+    #expect(closedMenu == nil)
   }
 
   @Test("After-Capture copies and saves do not close the Thumbnail")

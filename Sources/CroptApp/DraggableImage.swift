@@ -4,8 +4,8 @@ import AppKit
 @MainActor
 final class DraggableImage: NSImageView, NSDraggingSource {
   private let fileForDragging: () -> URL?
-  /// Called when another app took the file.
-  private let fileWasDropped: () -> Void
+  /// Called when the drag ends, with whether another app took the file.
+  private let dragEnded: (Bool) -> Void
   /// Called when the user clicks the image, if that does something.
   var clicked: (() -> Void)?
   /// What follows the pointer during a drag, and where it is in this view. Without it, the image.
@@ -17,11 +17,11 @@ final class DraggableImage: NSImageView, NSDraggingSource {
 
   init(
     _ image: NSImage, label: String, isVisible: Bool = true, fileForDragging: @escaping () -> URL?,
-    fileWasDropped: @escaping () -> Void = {}
+    dragEnded: @escaping (Bool) -> Void
   ) {
     self.isVisible = isVisible
     self.fileForDragging = fileForDragging
-    self.fileWasDropped = fileWasDropped
+    self.dragEnded = dragEnded
     super.init(frame: .zero)
     self.image = image
     imageScaling = .scaleProportionallyDown
@@ -63,7 +63,7 @@ final class DraggableImage: NSImageView, NSDraggingSource {
 
   /// The file with the whole image, shown as the preview while it is dragged.
   private func makeDraggingItem() -> NSDraggingItem? {
-    guard let file = fileForDragging(), let image else { return nil }
+    guard let image, let file = fileForDragging() else { return nil }
     let item = NSDraggingItem(pasteboardWriter: file as NSURL)
     if let dragged {
       item.setDraggingFrame(dragged.frame, contents: dragged.image)
@@ -84,7 +84,7 @@ final class DraggableImage: NSImageView, NSDraggingSource {
   func draggingSession(
     _ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation
   ) {
-    if operation != [] { fileWasDropped() }
+    dragEnded(operation != [])
   }
 
   func draggingSession(
