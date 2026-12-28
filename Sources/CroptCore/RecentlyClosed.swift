@@ -6,8 +6,9 @@ import Foundation
 @MainActor
 final class RecentlyClosed {
   private struct Item {
-    let receipt: Receipt
-    var isReceiptOnScreen = true
+    let id: Thumbnail.ID
+    /// The Receipt, while it is on screen. Captures closed together have one, with the newest.
+    var receipt: Receipt?
     /// How long the Receipt stays, when `receiptTimer` started.
     var timeLeft: TimeInterval
     var timerStart: Date
@@ -15,7 +16,7 @@ final class RecentlyClosed {
     var lifetime: Task<Void, Never>?
   }
 
-  private static let most = 5
+  static let most = 5
   private static let lifetime = Duration.seconds(3600)
   private static let receiptTime: TimeInterval = 6
 
@@ -33,27 +34,31 @@ final class RecentlyClosed {
   }
 
   /// Newest first.
-  var ids: [Thumbnail.ID] { items.reversed().map(\.receipt.id) }
+  var ids: [Thumbnail.ID] { items.reversed().map(\.id) }
 
   func contains(_ id: Thumbnail.ID) -> Bool { index(of: id) != nil }
 
   /// The Receipt on screen in the place of this Thumbnail, or `nil` when it has left.
   func receipt(of id: Thumbnail.ID) -> Receipt? {
-    index(of: id).flatMap { items[$0].isReceiptOnScreen ? items[$0].receipt : nil }
+    index(of: id).flatMap { items[$0].receipt }
   }
 
-  func add(_ id: Thumbnail.ID, because reason: Receipt.Reason) {
-    guard !contains(id) else { return }
-    items.append(
-      Item(
-        receipt: Receipt(id: id, reason: reason), timeLeft: Self.receiptTime, timerStart: clock.now)
-    )
-    startReceiptTimer(of: id)
-    let lifetime = Task { [weak self, clock] in
-      try? await clock.wait(for: Self.lifetime)
-      if !Task.isCancelled { self?.discard(id) }
+  /// Adds Captures that the user closed together, oldest first. They get one Receipt.
+  func add(_ ids: [Thumbnail.ID], because reason: Receipt.Reason) {
+    guard let newest = ids.last else { return }
+    for id in ids {
+      var item = Item(id: id, timeLeft: Self.receiptTime, timerStart: clock.now)
+      item.lifetime = Task { [weak self, clock] in
+        try? await clock.wait(for: Self.lifetime)
+        if !Task.isCancelled { self?.discard(id) }
+      }
+      if id == newest {
+        item.receipt = Receipt(
+          newest: id, captures: ids.suffix(Self.most), count: ids.count, reason: reason)
+      }
+      items.append(item)
     }
-    if let index = index(of: id) { items[index].lifetime = lifetime }
+    startReceiptTimer(of: newest)
     discardOldest()
   }
 
@@ -71,7 +76,7 @@ final class RecentlyClosed {
 
   /// Stops the time of a Receipt while the pointer is over it.
   func hold(_ id: Thumbnail.ID, isHeld: Bool) {
-    guard let index = index(of: id), items[index].isReceiptOnScreen else { return }
+    guard let index = index(of: id), items[index].receipt != nil else { return }
     if isHeld, let timer = items[index].receiptTimer {
       timer.cancel()
       items[index].receiptTimer = nil
@@ -93,7 +98,7 @@ final class RecentlyClosed {
 
   private func endReceipt(of id: Thumbnail.ID) {
     guard let index = index(of: id) else { return }
-    items[index].isReceiptOnScreen = false
+    items[index].receipt = nil
     items[index].receiptTimer = nil
     discardOldest()
     receiptLeft()
@@ -101,7 +106,7 @@ final class RecentlyClosed {
 
   /// One whose Receipt is on screen stays, because the user can still click it.
   private func discardOldest() {
-    for item in items.dropLast(Self.most) where !item.isReceiptOnScreen { discard(item.receipt.id) }
+    for item in items.dropLast(Self.most) where item.receipt == nil { discard(item.id) }
   }
 
   private func discard(_ id: Thumbnail.ID) {
@@ -113,6 +118,6 @@ final class RecentlyClosed {
   }
 
   private func index(of id: Thumbnail.ID) -> Int? {
-    items.firstIndex { $0.receipt.id == id }
+    items.firstIndex { $0.id == id }
   }
 }

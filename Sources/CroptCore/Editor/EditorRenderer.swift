@@ -39,19 +39,20 @@ public struct EditorRenderer: Sendable {
         redactions: redactions, makePixelsBeneath: { _ in nil }))
   }
 
-  /// A small picture of the same image, for the Thumbnail. It never needs the flat image, so it is
-  /// quick even for a large one, and it is made away from the main thread.
+  /// A small picture of `area` of the image, for the Thumbnail. It never needs the flat image, so
+  /// it is quick even for a large one, and it is made away from the main thread.
   @concurrent
-  func preview(of content: EditorContent, fitting limit: CGSize) async -> CGImage? {
-    let scale = min(1, limit.width / content.crop.width, limit.height / content.crop.height)
-    let width = max(1, Int((content.crop.width * scale).rounded()))
-    let height = max(1, Int((content.crop.height * scale).rounded()))
+  func preview(
+    of content: EditorContent, showing area: CGRect, fitting limit: CGSize
+  ) async -> CGImage? {
+    let scale = min(1, limit.width / area.width, limit.height / area.height)
+    let width = max(1, Int((area.width * scale).rounded()))
+    let height = max(1, Int((area.height * scale).rounded()))
     guard let context = levels.makeSmallCanvas(width: width, height: height) else { return nil }
     context.translateBy(x: 0, y: CGFloat(height))
-    context.scaleBy(
-      x: CGFloat(width) / content.crop.width, y: -CGFloat(height) / content.crop.height)
-    context.translateBy(x: -content.crop.minX, y: -content.crop.minY)
-    draw(content, showing: content.crop, in: context)
+    context.scaleBy(x: CGFloat(width) / area.width, y: -CGFloat(height) / area.height)
+    context.translateBy(x: -area.minX, y: -area.minY)
+    draw(content, showing: area, in: context)
     return context.makeImage()
   }
 

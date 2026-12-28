@@ -59,6 +59,40 @@ extension Scenario {
       try check(user.mac.temporaryFiles.count, is: 0, "the number of temporary files")
     },
 
+    Scenario("Click the picture of a Thumbnail, or drag it by a button") { user in
+      user.capturesToLose = 1
+      _ = try await user.captureArea()
+      let thumbnail = try await user.thumbnail()
+      user.keepPicture(of: thumbnail, as: "rest")
+      try await user.hover(over: "Copy", in: thumbnail)
+      try await user.waitUntilBackgroundRests()
+      user.keepPicture(of: thumbnail, as: "hover")
+      user.mac.drops.areAccepted = false
+      try await user.dragOut("Copy", of: thumbnail)
+      try check(user.mac.clipboard.picture == nil, "a drag from Copy does not copy")
+      try check(user.editorWindows.isEmpty, "a drag does not edit")
+
+      let beside = CGPoint(x: thumbnail.frame.midX, y: thumbnail.frame.maxY - 20)
+      await user.click(at: beside, in: thumbnail)
+      try await user.wait(for: "the Editor") { user.editorWindows.count == 1 }
+    },
+
+    Scenario("The menu of a Thumbnail saves and closes all") { user in
+      for _ in 1...3 { _ = try await user.captureArea() }
+      try await user.click("More", in: user.thumbnails[1], choosing: "Close All")
+      try await user.wait(for: "the Thumbnails to leave") { user.thumbnails.isEmpty }
+      _ = try await user.control("Closed 3", in: user.receipt())
+      try await user.click("Undo", in: user.receipt())
+      try await user.wait(for: "three Thumbnails") { user.thumbnails.count == 3 }
+
+      let first = user.thumbnails[0]
+      user.mac.menus.choice = "Save All"
+      await user.click(
+        at: CGPoint(x: first.frame.midX, y: first.frame.maxY - 20), in: first, button: .right)
+      try await user.wait(for: "three files") { try user.mac.folder.files.count == 3 }
+      try await user.wait(for: "the Thumbnails to leave") { user.thumbnails.isEmpty }
+    },
+
     Scenario("A drag from a Thumbnail starts at once") { user in
       // Making a JPG of the whole screen takes a while. It has to be ready before the drag.
       try user.mac.settings.set(.imageFormat, to: .jpg)

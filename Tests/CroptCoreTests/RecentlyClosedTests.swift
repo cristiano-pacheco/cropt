@@ -210,6 +210,64 @@ struct RecentlyClosedTests {
     #expect((disk.files[file] != nil) == isTaken)
   }
 
+  @Test(
+    "Save All and Close All keep a Thumbnail while its image is dragged",
+    arguments: [ThumbnailAction.saveAll, .closeAll])
+  func allDuringDrag(action: ThumbnailAction) async throws {
+    for _ in 1...2 { await cropt.capture() }
+    let (first, second) = (cropt.quickAccess.thumbnails[0].id, try newest)
+    // Saved already, so Save All only has to close it.
+    await controller.perform(.save, on: second, invertsClosing: true)
+    let file = try #require(controller.fileForDragging(second))
+
+    await controller.perform(action, on: first)
+
+    #expect(cropt.quickAccess.thumbnails.map(\.id) == [second])
+    #expect(disk.files[file] != nil)
+    await controller.dragWasCancelled(second)
+    #expect(cropt.quickAccess.thumbnails.isEmpty)
+    #expect(disk.files.isEmpty)
+  }
+
+  @Test("Save All leaves an Editor open that the user went to in the meantime")
+  func editDuringSaveAll() async throws {
+    for _ in 1...2 { await cropt.capture() }
+    let (first, second) = (cropt.quickAccess.thumbnails[0].id, try newest)
+    var hasEdited = false
+    folders.whileWriting = {
+      guard !hasEdited else { return }
+      hasEdited = true
+      await controller.perform(.edit, on: second)
+      guard let editor = cropt.editorWindows.open.last else { return }
+      editor.chooseCropRatio(.wide)
+      await controller.editor(editor, hasFocus: false)
+    }
+
+    await controller.perform(.saveAll, on: first)
+
+    #expect(folders.files.count == 2)
+    #expect(cropt.editorWindows.open.count == 1)
+    #expect(cropt.quickAccess.thumbnails.map(\.id) == [second])
+  }
+
+  @Test("Save All waits for a save that runs already, and goes on")
+  func saveAllDuringSave() async throws {
+    for _ in 1...2 { await cropt.capture() }
+    let first = cropt.quickAccess.thumbnails[0].id
+    var all: Task<Void, Never>?
+    folders.whileWriting = {
+      guard all == nil else { return }
+      all = Task { await controller.perform(.saveAll, on: first) }
+      for _ in 0..<50 { await Task.yield() }
+    }
+
+    await controller.perform(.save, on: first)
+    await all?.value
+
+    #expect(folders.files.count == 2)
+    #expect(cropt.quickAccess.thumbnails.isEmpty)
+  }
+
   @Test("A drop after another edit closes nothing, and no button says that it worked")
   func dropAfterEdit() async throws {
     await cropt.capture()
