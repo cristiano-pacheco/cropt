@@ -1,0 +1,57 @@
+import CoreGraphics
+
+/// How large a mark is, compared with others of its kind on the same image.
+public enum MarkStep: String, CaseIterable, Codable, Sendable {
+  case extraSmall, small, medium, large, extraLarge
+
+  /// The name the user reads.
+  public var title: String {
+    switch self {
+    case .extraSmall: "Extra small"
+    case .small: "Small"
+    case .medium: "Medium"
+    case .large: "Large"
+    case .extraLarge: "Extra large"
+    }
+  }
+
+  fileprivate var factor: CGFloat {
+    switch self {
+    case .extraSmall: 0.5
+    case .small: 0.75
+    case .medium: 1
+    case .large: 1.5
+    case .extraLarge: 2.25
+    }
+  }
+}
+
+/// Turns a `MarkStep` into pixels, so marks look right on a small and on a large image.
+struct MarkScale {
+  /// What all sizes are multiples of, in pixels of the original image.
+  let unit: CGFloat
+  let pixelsPerPoint: CGFloat
+
+  init(imageSize: CGSize, pixelsPerPoint: CGFloat) {
+    let (width, height) = (imageSize.width, imageSize.height)
+    // A very long side does not count in full: a tall Scrolling Capture is seen in parts.
+    let side = (min(width, 2 * height) * min(height, 2 * width)).squareRoot() / pixelsPerPoint
+    unit = max(1, (min(max(side / 150, 2.5), 7) * pixelsPerPoint).rounded())
+    self.pixelsPerPoint = pixelsPerPoint
+  }
+
+  /// The size of `kind` at `step`, in whole pixels.
+  func pixels(_ step: MarkStep, of kind: any Annotation.Type) -> CGFloat {
+    max(1, (kind.usualSize * unit * step.factor).rounded())
+  }
+
+  /// The sizes to offer for `kind`, from small to large. On a small image two steps can be the same
+  /// number of pixels, and then only the larger step is there.
+  func sizes(of kind: any Annotation.Type) -> [StyleControls.Sizes.Option] {
+    MarkStep.allCases.reduce(into: []) { sizes, step in
+      let pixels = pixels(step, of: kind)
+      if sizes.last?.value == pixels { sizes.removeLast() }
+      sizes.append(StyleControls.Sizes.Option(title: step.title, value: pixels))
+    }
+  }
+}

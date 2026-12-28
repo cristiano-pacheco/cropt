@@ -56,15 +56,15 @@ public final class Editor: Identifiable {
   /// The style of new Annotations.
   private var styles: NewAnnotationStyles
 
-  /// Opens `capture`, whose pixels are in `image`, with `tool`, and draws with `style` until the
-  /// user changes them.
+  /// Opens `capture`, whose pixels are in `image`, with `tool`, and draws with `styles` until
+  /// the user changes them.
   init(
     id: ID, image: ImageLevels, capture: Export, thumbnail: Thumbnail.ID?, tool: EditorTool,
-    style: AnnotationStyle
+    styles: NewAnnotationStyles
   ) {
     self.id = id
     self.tool = tool
-    styles = NewAnnotationStyles(shared: style)
+    self.styles = styles
     self.renderer = EditorRenderer(image, pixelsPerPoint: capture.info.pixelsPerPoint)
     info = capture.info
     self.thumbnail = thumbnail
@@ -139,7 +139,12 @@ public final class Editor: Identifiable {
   // MARK: Style
 
   /// What the user can change about the selected Annotation, or else about the next one.
-  public var styleControls: StyleControls { styledKind?.controls ?? .none }
+  public var styleControls: StyleControls {
+    guard let kind = styledKind else { return .none }
+    var controls = kind.controls
+    controls.sizes?.options = styles.scale.sizes(of: kind)
+    return controls
+  }
 
   /// The style of the selected Annotation, or else of the next one.
   public var style: AnnotationStyle { selectedAnnotation?.style ?? styles[tool.kind] }

@@ -14,7 +14,13 @@ extension EditorCanvas {
       }
       // While typing, the pointer places the insertion point.
       guard !editor.isTyping else { return }
-      for handle in annotation.handles { drawHandle(at: handle.position) }
+      for handle in annotation.handles(tolerance: toleranceInPixels) {
+        switch handle.kind {
+        case .box: drawHandle(at: handle.position)
+        case .point: drawRing(at: handle.position)
+        case .middle: drawDisc(at: handle.position)
+        }
+      }
     }
   }
 
@@ -26,6 +32,33 @@ extension EditorCanvas {
       color.setStroke()
       border.stroke()
     }
+  }
+
+  /// The end of a line, which shows through. `position` is on the image.
+  private func drawRing(at position: CGPoint) {
+    let ring = circle(at: position, diameter: 12)
+    NSColor.white.setStroke()
+    ring.lineWidth = 4
+    ring.stroke()
+    DesignColor.accent.nsColor.setStroke()
+    ring.lineWidth = 2
+    ring.stroke()
+  }
+
+  /// The middle of a line, which bends it. `position` is on the image.
+  private func drawDisc(at position: CGPoint) {
+    let disc = circle(at: position, diameter: 9)
+    NSColor.white.setFill()
+    disc.fill()
+    DesignColor.accent.nsColor.setStroke()
+    disc.lineWidth = 2
+    disc.stroke()
+  }
+
+  private func circle(at position: CGPoint, diameter: CGFloat) -> NSBezierPath {
+    NSBezierPath(
+      ovalIn: CGRect(origin: viewPoint(of: position), size: .zero)
+        .insetBy(dx: -diameter / 2, dy: -diameter / 2))
   }
 
   /// `position` is on the image.
