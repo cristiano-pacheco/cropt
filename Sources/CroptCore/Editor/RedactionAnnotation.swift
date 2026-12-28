@@ -5,12 +5,14 @@ import CoreGraphics
 /// What it draws is made only from `RedactionColors`. docs/redaction.md explains what that protects
 /// against and what it does not.
 struct RedactionAnnotation: BoxShaped {
-  let id = AnnotationID()
+  var id = AnnotationID()
   var box: CGRect
   var style: AnnotationStyle
 
   static let controls = StyleControls(
-    choices: [.method, .strength], advice: "For passwords, use a filled rectangle.")
+    choices: [.strength, .method],
+    advice: StyleControls.Advice(
+      text: "For passwords, use Filled Rectangle", tool: .filledRectangle))
 
   func contains(_ point: CGPoint, tolerance: CGFloat) -> Bool {
     box.insetBy(dx: -tolerance, dy: -tolerance).contains(point)
@@ -42,7 +44,7 @@ extension AnnotationChoice {
     title: "Method", standard: .pixelate, others: [.blur])
   /// How coarse a Redaction is. The first option is the least there is.
   public static let strength = AnnotationChoice(
-    title: "Strength", standard: .strong, others: [.stronger, .strongest])
+    title: "Strength", standard: .strong, others: [.stronger, .strongest], isSize: true)
 }
 
 extension AnnotationChoice.Option {
@@ -62,5 +64,5 @@ extension AnnotationChoice.Option {
 extension EditorTool {
   /// Hides an area.
   static let redaction = drawing(
-    RedactionAnnotation.self, title: "Redaction", symbol: "eye.slash", key: "b")
+    RedactionAnnotation.self, title: "Redaction", symbol: "checkerboard.rectangle", key: "b")
 }

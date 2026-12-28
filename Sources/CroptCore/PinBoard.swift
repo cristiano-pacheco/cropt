@@ -1,6 +1,6 @@
 import CoreGraphics
 
-/// Creates, changes and closes Pins.
+/// Creates, changes and closes Pins. `QuickAccess` does what also concerns their Captures.
 @MainActor
 final class PinBoard {
   private let presenter: any PinPresenting
@@ -16,10 +16,12 @@ final class PinBoard {
     self.messages = messages
   }
 
-  /// Pins an image on `display`, and tells the user when it cannot. Returns whether it worked. It
-  /// needs no Thumbnail.
-  func pin(_ export: Export, sizeOnScreen: CGSize, on display: Display) async -> Bool {
-    guard let image = await export.imageForPin() else {
+  /// Pins an image on `display`, and tells the user when it cannot or when there is none. Returns
+  /// whether it worked. It needs no Thumbnail.
+  func pin(
+    _ export: Export?, of thumbnail: Thumbnail.ID, sizeOnScreen: CGSize, on display: Display
+  ) async -> Bool {
+    guard let export, let image = await export.imageForPin() else {
       _ = await messages.present(.pinFailed)
       return false
     }
@@ -27,7 +29,7 @@ final class PinBoard {
     nextNumber += 1
     pins.append(
       Pin(
-        id: id, shown: (export.id, export.info.id), image: image, sizeOnScreen: sizeOnScreen,
+        id: id, thumbnail: thumbnail, export: export, image: image, sizeOnScreen: sizeOnScreen,
         display: display))
     presenter.show(pins)
     return true
@@ -35,17 +37,29 @@ final class PinBoard {
 
   /// The Captures in a Pin that quitting would lose.
   var unkeptCaptures: Set<CaptureInfo.ID> {
-    Set(pins.map(\.shown).filter { !kept.contains($0.image) }.map(\.capture))
+    Set(pins.map(\.export).filter { !kept.contains($0.id) }.map(\.info.id))
   }
 
-  func perform(_ action: PinAction, on id: Pin.ID) {
+  /// The Pin, unless it is closed.
+  func pin(_ id: Pin.ID) -> Pin? { pins.first { $0.id == id } }
+
+  /// Every Pin, oldest first.
+  var ids: [Pin.ID] { pins.map(\.id) }
+
+  func hasPin(of thumbnail: Thumbnail.ID) -> Bool { pins.contains { $0.thumbnail == thumbnail } }
+
+  func setOpacity(of id: Pin.ID, to opacity: PinOpacity) { update(id) { $0.opacity = opacity } }
+
+  func confirm(_ action: PinAction?, on id: Pin.ID) { update(id) { $0.confirmed = action } }
+
+  func close(_ ids: Set<Pin.ID>) {
+    pins.removeAll { ids.contains($0.id) }
+    presenter.show(pins)
+  }
+
+  private func update(_ id: Pin.ID, _ change: (inout Pin) -> Void) {
     guard let index = pins.firstIndex(where: { $0.id == id }) else { return }
-    switch action {
-    case .setOpacity(let opacity):
-      pins[index].opacity = opacity
-    case .close:
-      pins.remove(at: index)
-    }
+    change(&pins[index])
     presenter.show(pins)
   }
 }

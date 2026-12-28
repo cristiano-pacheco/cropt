@@ -6,20 +6,20 @@ import CoreGraphics
 /// dark text stays dark. The second time only lightens what is darker than a faint tint, so a dark
 /// window gets the colour too and light text stays light.
 struct HighlighterAnnotation: Freehand {
-  let id = AnnotationID()
+  var id = AnnotationID()
   var points: [CGPoint]
   var style: AnnotationStyle
 
   static var controls: StyleControls {
-    StyleControls(
-      hasColor: true, sizes: StyleControls.Sizes(title: "Thickness", values: [12, 20, 28, 40, 60]))
+    StyleControls(hasColor: true, sizes: StyleControls.Sizes(title: "Thickness"))
   }
-  static var ownStyle: AnnotationStyle? { AnnotationStyle(color: .yellow, thickness: 28) }
+  static var usualSize: CGFloat { 3 }
+  static var ownColor: AnnotationColor? { .yellow }
 
   /// How much of the colour light places get. With more, dark grey text would be hard to read.
   private static let strengthOnLight = 0.33
-  /// The same for dark places. With more, light grey text would be.
-  private static let strengthOnDark = 0.2
+  /// The same for dark places. With less, the colour could hardly be seen there.
+  private static let strengthOnDark = 0.3
 
   func draw(on canvas: AnnotationCanvas) {
     let context = canvas.context

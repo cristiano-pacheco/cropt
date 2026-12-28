@@ -43,4 +43,7 @@ minimum="$(plutil -extract LSMinimumSystemVersion raw "$app/Contents/Info.plist"
 minimum="$(vtool -show-build "$app/Contents/MacOS/"* | awk '$1 == "minos" { print $2 }')"
 [[ "$minimum" == "26.0" ]] || fail "the executable was built for macOS $minimum, not 26.0"
 
+icon="$(plutil -extract CFBundleIconFile raw "$app/Contents/Info.plist")" || icon=""
+[[ -n "$icon" && -s "$app/Contents/Resources/$icon.icns" ]] || fail "the app has no icon"
+
 echo "ok: App Sandbox on, Hardened Runtime on, no network entitlement, arm64 only, macOS 26 or newer"

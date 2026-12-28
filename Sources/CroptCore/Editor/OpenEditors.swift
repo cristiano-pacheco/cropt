@@ -7,14 +7,17 @@ public enum EditorAction: Equatable, Sendable {
   case copy
   /// Write the edited image to a new file in the user's folder.
   case save
-  /// Close the window.
+  /// Keep the edited image on `Display`, in front of all windows.
+  case pin(on: Display)
+  /// Close the window. The Thumbnail keeps what the user did.
   case close
 }
 
 /// What Cropt needs to show Editors, each in its own window.
 @MainActor
 public protocol EditorPresenting: AnyObject {
-  /// Opens a window for `editor` on `display`, in front of every app and with the keyboard.
+  /// Opens a window for `editor` on `display`, in front of every app and with the keyboard. The
+  /// Editor may have had a window before.
   func show(_ editor: Editor, on display: Display)
   /// Brings the window of `editor` in front of every app, on the display where it is.
   func bringToFront(_ editor: Editor)
@@ -25,210 +28,131 @@ public protocol EditorPresenting: AnyObject {
   func close(_ editor: Editor)
 }
 
-/// The open Editors, and how their images leave Cropt.
+/// The open Editors. Each belongs to one Thumbnail, which `QuickAccess` shows whenever the Editor
+/// does not have the keyboard.
 @MainActor
 final class OpenEditors {
-  private let windows: any EditorPresenting
-  private let copier: ExportCopier
-  private let saver: ExportSaver
-  private let running: RunningWork
-  private let messages: any MessagePresenting
-  private let settings: AppSettings
-  private let kept: KeptImages
-
-  private var editors: [Editor] = []
-  private var nextNumber = 1
-  /// What each Editor saved last, or is saving now.
-  private var lastSave: [Editor.ID: EditorContent] = [:]
-  /// The Editors that wait for a copy, a save or for the user's answer before they close.
-  private var closing: Set<Editor.ID> = []
-  /// Made while the pointer comes near the drag handle, so that the drag starts at once.
-  private var prepared: [Editor.ID: EditorExport] = [:]
-  private var preparing: Set<Editor.ID> = []
-  /// What the user is dragging out of each Editor. It counts as exported once it is dropped.
-  private var dragged: [Editor.ID: EditorExport] = [:]
-
-  init(
-    windows: any EditorPresenting, copier: ExportCopier, saver: ExportSaver,
-    running: RunningWork, messages: any MessagePresenting, settings: AppSettings,
-    kept: KeptImages
-  ) {
-    self.windows = windows
-    self.copier = copier
-    self.saver = saver
-    self.running = running
-    self.messages = messages
-    self.settings = settings
-    self.kept = kept
+  private struct Item {
+    let editor: Editor
+    /// Whether the user can see it. An Editor stays a moment longer than its window, until its
+    /// image is in the Thumbnail.
+    var hasWindow = true
+    var hasFocus = true
+    /// Made in advance, or for the last copy or save. It may be of an earlier version.
+    var made: Export?
   }
 
-  /// Opens an Editor for `capture` on `display`, and tells the user when it cannot. Returns whether
-  /// it worked.
-  ///
-  /// `thumbnail` is where the Capture came from, or `nil` when it has no Thumbnail.
-  func open(
-    _ capture: Export, from thumbnail: Thumbnail.ID?, on display: Display
-  ) async -> Bool {
-    guard let image = await capture.imageInBackground(), let levels = await ImageLevels(of: image)
+  private let windows: any EditorPresenting
+  private let messages: any MessagePresenting
+  private let settings: AppSettings
+  private var items: [Item] = []
+  private var nextNumber = 1
+
+  init(windows: any EditorPresenting, messages: any MessagePresenting, settings: AppSettings) {
+    self.windows = windows
+    self.messages = messages
+    self.settings = settings
+  }
+
+  // MARK: Windows
+
+  /// Opens the Editor of `thumbnail` on `display`, or brings back the one that is open. Tells the
+  /// user when it cannot, and returns whether it worked.
+  func open(_ thumbnail: Thumbnail, on display: Display) async -> Bool {
+    if let index = index(of: thumbnail.id) {
+      let item = items[index]
+      items[index].hasWindow = true
+      items[index].hasFocus = true
+      if item.hasWindow {
+        windows.bringToFront(item.editor)
+      } else {
+        windows.show(item.editor, on: display)
+      }
+      return true
+    }
+    guard let image = await thumbnail.original.imageInBackground(),
+      let levels = await ImageLevels(of: image)
     else {
       _ = await messages.present(.editorFailed)
       return false
     }
     let editor = Editor(
-      id: Editor.ID(number: nextNumber), image: levels, capture: capture, thumbnail: thumbnail,
-      tool: settings.editorStartingTool, style: settings.editorStartingStyle)
+      id: Editor.ID(number: nextNumber), image: levels, of: thumbnail, settings: settings)
     nextNumber += 1
-    editors.append(editor)
+    items.append(Item(editor: editor, made: thumbnail.export))
     windows.show(editor, on: display)
     return true
   }
 
-  /// Copies what `editor` shows now, even if the user goes on editing.
-  func copy(from editor: Editor) async {
-    let snapshot = editor.makeSnapshot()
-    await run(.copy, in: editor) { [copier] in
-      let export = await snapshot.exportInBackground()
-      guard await copier.copy(export?.export, from: .editor(editor.id)), let export else {
-        return false
-      }
-      editor.didExport(export)
-      return true
-    }
-  }
-
-  /// Saves what `editor` shows now, even if the user goes on editing.
-  func save(from editor: Editor) async {
-    // Once for each version, or an impatient second click would write a second file.
-    let isSaving = running.newest(.saveFromEditor, from: .editor(editor.id)) != nil
-    if isSaving, lastSave[editor.id]?.looksSame(as: editor.content) == true { return }
-    let snapshot = editor.makeSnapshot()
-    lastSave[editor.id] = snapshot.content
-    await run(.saveFromEditor, in: editor) { [saver, messages] in
-      guard let export = await snapshot.exportInBackground() else {
-        _ = await messages.present(.saveFailed)
-        return false
-      }
-      guard await saver.save(export.export) else { return false }
-      editor.didExport(export, asFile: true)
-      return true
-    }
-  }
-
-  private func run(
-    _ kind: RunningWork.Kind, in editor: Editor, _ work: @escaping @MainActor () async -> Bool
-  ) async {
-    _ = await running.run(kind, from: .editor(editor.id)) {
-      let hasWorked = await work()
-      if !hasWorked { editor.exportFailed() }
-      return hasWorked
-    }
-  }
-
-  /// Makes what `exportForDragging` needs, away from the main thread, with the file for `options`.
-  func prepareForDragging(from editor: Editor, with options: ExportOptions) async {
-    let current = currentExport(of: editor)
-    guard isOpen(editor), current?.export.isPrepared(for: options) != true,
-      preparing.insert(editor.id).inserted
-    else { return }
-    defer { preparing.remove(editor.id) }
-    let made =
-      if let current { current } else { await editor.makeSnapshot().exportInBackground() }
-    guard var export = made, let ready = await export.export.prepared(for: options) else { return }
-    export.export = ready
-    if isOpen(editor) { prepared[editor.id] = export }
-  }
-
-  /// Gives what the user starts to drag out. macOS cannot wait for it, so what was not prepared is
-  /// made here and now.
-  func exportForDragging(from editor: Editor) -> Export? {
-    var export = currentExport(of: editor) ?? editor.makeSnapshot().export()
-    // It may have been made long ago, but it is the newest that leaves Cropt.
-    export?.number = editor.takeExportNumber()
-    dragged[editor.id] = export
-    return export?.export
-  }
-
-  func fileWasDropped(from editor: Editor) {
-    if let export = dragged.removeValue(forKey: editor.id) { editor.didExport(export) }
-  }
-
-  /// Closes `editor`, unless the user wants to keep what never left Cropt. Returns whether it
-  /// closed.
-  func close(_ editor: Editor) async -> Bool {
-    guard isOpen(editor), closing.insert(editor.id).inserted else { return false }
-    defer { closing.remove(editor.id) }
-    await running.finish(from: .editor(editor.id))
-    guard await mayClose(editor) else { return false }
-
+  /// Closes the window. The Editor stays until `forget`.
+  func closeWindow(of editor: Editor) {
+    guard let index = index(of: editor.thumbnail), items[index].hasWindow else { return }
+    items[index].hasWindow = false
+    items[index].hasFocus = false
     windows.close(editor)
-    editors.removeAll { $0.id == editor.id }
-    dragged[editor.id] = nil
-    prepared[editor.id] = nil
-    lastSave[editor.id] = nil
-    return true
   }
 
-  /// Asks about every Editor with changes that never left Cropt. Returns `false` when the user
-  /// wants to stay.
-  func mayQuit() async -> Bool {
-    for editor in editors where editor.hasUnexportedChanges {
-      windows.bringToFront(editor)  // So the user sees which image the question is about.
-      guard await mayClose(editor) else { return false }
-    }
-    return true
+  func forget(_ editor: Editor) {
+    items.removeAll { $0.editor.id == editor.id }
   }
 
-  var hasUnexportedChanges: Bool { editors.contains(where: \.hasUnexportedChanges) }
-
-  /// The Captures in an Editor that quitting would lose, without those `mayQuit` asks about.
-  var unkeptCaptures: Set<CaptureInfo.ID> {
-    Set(editors.filter { !isKept($0) && !$0.hasUnexportedChanges }.map(\.info.id))
+  func setFocus(of editor: Editor, to hasFocus: Bool) {
+    guard let index = index(of: editor.thumbnail), items[index].hasWindow else { return }
+    items[index].hasFocus = hasFocus
   }
 
-  /// Whether what `editor` shows is still somewhere after Cropt quits.
-  private func isKept(_ editor: Editor) -> Bool {
-    editor.imageID.map(kept.contains) ?? false
-  }
-
-  /// Whether the Capture of this Thumbnail is in an Editor.
-  func isEditing(_ thumbnail: Thumbnail.ID) -> Bool {
-    editors.contains { $0.thumbnail == thumbnail }
-  }
-
-  /// One line of the menu for each Editor. An Editor behind other windows has no other way back,
+  /// One line of the menu for each Editor. An Editor behind other windows is easy to find there,
   /// because Cropt is neither in the Dock nor in the app switcher.
   var menuItems: [AppMenuItem] {
-    editors.map {
-      AppMenuItem(title: "Show \($0.title)", shortcut: nil, command: .showEditor($0.id))
+    items.filter(\.hasWindow).map {
+      AppMenuItem(
+        title: "Show \($0.editor.title)", symbol: "pencil.and.outline",
+        command: .showEditor($0.editor.id))
     }
-  }
-
-  func bringToFront(_ id: Editor.ID) {
-    if let editor = editors.first(where: { $0.id == id }) { windows.bringToFront(editor) }
   }
 
   func bringAllToFront() {
     windows.bringAllToFront()
   }
 
-  func isOpen(_ editor: Editor) -> Bool { isOpen(editor.id) }
+  // MARK: Finding one
 
-  func isOpen(_ id: Editor.ID) -> Bool {
-    editors.contains { $0.id == id }
+  /// The Editor that has the image of this Thumbnail, also shortly after its window closed.
+  func editor(of thumbnail: Thumbnail.ID) -> Editor? {
+    index(of: thumbnail).map { items[$0].editor }
   }
 
-  /// Asks the user when closing `editor` would lose something.
-  private func mayClose(_ editor: Editor) async -> Bool {
-    if editor.hasUnexportedChanges { return await messages.present(.unexportedChanges) }
-    if editor.isLastChanceToExport, !isKept(editor) {
-      return await messages.present(.onlyCopyInEditor)
-    }
-    return true
+  /// The Thumbnail of the Editor in this line of the menu.
+  func thumbnail(of id: Editor.ID) -> Thumbnail.ID? {
+    items.first { $0.editor.id == id }?.editor.thumbnail
   }
 
-  /// The Export of exactly what `editor` shows now, when there is one already.
-  private func currentExport(of editor: Editor) -> EditorExport? {
-    [prepared[editor.id], editor.lastExport].compactMap(\.self)
-      .first { $0.content.looksSame(as: editor.content) }
+  func hasWindow(_ editor: Editor) -> Bool {
+    items.contains { $0.editor.id == editor.id && $0.hasWindow }
+  }
+
+  /// Whether the user works in the Editor of this Thumbnail.
+  func hasFocus(_ thumbnail: Thumbnail.ID) -> Bool {
+    index(of: thumbnail).map { items[$0].hasFocus } ?? false
+  }
+
+  private func index(of thumbnail: Thumbnail.ID) -> Int? {
+    items.firstIndex { $0.editor.thumbnail == thumbnail }
+  }
+
+  // MARK: Images
+
+  /// What the Editor of this Thumbnail shows now, even if the user goes on editing, or `nil` when
+  /// no Editor has it.
+  func currentImage(of thumbnail: Thumbnail.ID) -> CurrentImage? {
+    guard let index = index(of: thumbnail) else { return nil }
+    let snapshot = items[index].editor.makeSnapshot()
+    if let made = items[index].made, made.id == snapshot.imageID { return .ready(made) }
+    return .snapshot(snapshot)
+  }
+
+  /// Keeps an Export, so that the next way out does not have to make it again.
+  func keep(_ export: Export, of thumbnail: Thumbnail.ID) {
+    if let index = index(of: thumbnail) { items[index].made = export }
   }
 }

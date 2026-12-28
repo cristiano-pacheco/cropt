@@ -7,17 +7,16 @@ import CoreText
 /// So the sequence never has a gap. When one is deleted, the later ones move up, and undo, which
 /// brings the whole list back, also brings every number back.
 struct CounterAnnotation: ScaledFromCorners {
-  let id = AnnotationID()
+  var id = AnnotationID()
   var center: CGPoint
   /// `thickness` is the width of the circle.
   var style: AnnotationStyle
 
   static let sizeLimits: ClosedRange<CGFloat> = 12...512
-  static var ownSize: CGFloat? { 48 }
+  static var usualSize: CGFloat { 4.4 }
+  static var sharesColor: Bool { false }
   static var controls: StyleControls {
-    StyleControls(
-      hasColor: true,
-      sizes: StyleControls.Sizes(title: "Size", values: [24, 32, 48, 64, 96, 128]))
+    StyleControls(hasColor: true, sizes: StyleControls.Sizes(title: "Size"))
   }
 
   var box: CGRect {
@@ -32,17 +31,22 @@ struct CounterAnnotation: ScaledFromCorners {
     }
   }
 
-  var bounds: CGRect { box }
-  // The handles are enough, as for a rectangle.
-  var selectionFrame: CGRect? { nil }
+  private var outlineUnit: CGFloat { style.thickness / 3 }
+
+  var bounds: CGRect {
+    MarkOutline(of: style, unit: outlineUnit)?.bounds(around: box) ?? box
+  }
+
+  var selectionFrame: CGRect? { box }
 
   func contains(_ point: CGPoint, tolerance: CGFloat) -> Bool {
     hypot(point.x - center.x, point.y - center.y) <= style.thickness / 2 + tolerance
   }
 
   func draw(on canvas: AnnotationCanvas) {
-    canvas.context.setFillColor(style.color.cgColor)
-    canvas.context.fillEllipse(in: box)
+    let circle = CGMutablePath()
+    circle.addEllipse(in: box)
+    canvas.fill(circle, unit: outlineUnit, style: style)
 
     let counters = canvas.annotations.filter { $0 is CounterAnnotation }
     guard let index = counters.firstIndex(where: { $0.id == id }) else { return }
@@ -61,15 +65,6 @@ struct CounterAnnotation: ScaledFromCorners {
     let room = style.thickness * 0.76
     let width = usual.inkBounds.width
     return width > room ? line(size: size * room / width) : usual
-  }
-}
-
-extension AnnotationColor {
-  /// Black or white, whichever is easier to read on this colour.
-  fileprivate var contrasting: AnnotationColor {
-    // How bright the eye finds each part.
-    let brightness = 0.299 * red + 0.587 * green + 0.114 * blue
-    return brightness > 0.6 ? .black : Self(red: 1, green: 1, blue: 1)
   }
 }
 
@@ -98,6 +93,7 @@ private struct CounterDrag: EditorDrag {
 extension EditorTool {
   /// Places Counters.
   static let counter = EditorTool(
-    title: "Counter", symbol: "1.circle", key: "n", kind: CounterAnnotation.self
-  ) { SelectionDrag(handleAt: $0) ?? CounterDrag($0) }
+    title: "Counter", symbol: "1.circle", key: "n", movesSelected: true,
+    kind: CounterAnnotation.self
+  ) { SelectionDrag(selectedAt: $0) ?? CounterDrag($0) }
 }

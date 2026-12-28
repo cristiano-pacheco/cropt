@@ -31,8 +31,8 @@ struct SelfTimerTests {
   }
 
   private func choose(_ title: String, in cropt: InMemoryCropt) async throws {
-    let item = try #require(cropt.controller.menuItems.first { $0.title == title })
-    await cropt.controller.perform(item.command)
+    let item = try #require(cropt.controller.menuGroups.joined().first { $0.title == title })
+    await cropt.controller.perform(try #require(item.command))
   }
 
   @Test("The menu starts an Area Capture that counts down from 5 and shows the screen at the end")

@@ -1,6 +1,6 @@
 # Cropt
 
-A macOS screenshot app: take a capture, act on it from a floating thumbnail, and edit it before sharing.
+A macOS app that takes screenshots and annotates them, so they are easier to share and to understand.
 
 ## Language
 
@@ -44,6 +44,14 @@ _Avoid_: Overlay, tray, history
 The small floating preview of one **Capture** in **Quick Access**, carrying the actions the user can take on it.
 _Avoid_: Popup, notification
 
+**Receipt**:
+The slip that takes the place of a **Thumbnail** for a few seconds after it left, and brings it back.
+_Avoid_: Toast, notification
+
+**Recently Closed**:
+The last **Captures** the user closed, which can be brought back with their edits.
+_Avoid_: History, trash
+
 **Pin**:
 An image kept floating above all other windows.
 _Avoid_: Sticker, floating screenshot
@@ -59,7 +67,7 @@ The window where one **Capture** is cropped and annotated.
 _Avoid_: Annotate tool, canvas. The one exception is the **Annotate** tab of the settings, which holds how an **Editor** starts.
 
 **Annotation**:
-An object placed over a **Capture** in the **Editor**, which can be changed until the **Editor** closes.
+An object placed over a **Capture** in the **Editor**, which can be changed as long as Cropt has the **Capture**.
 _Avoid_: Layer, markup, drawing
 
 **Redaction**:

@@ -6,16 +6,20 @@ public struct AnnotationStyle: Equatable, Sendable {
   public var color = AnnotationColor.red
   /// How thick its lines are, in pixels of the original image.
   public var thickness: CGFloat = 6
+  /// How wide the outline is at least, in pixels of the original image. It comes with a soft shadow.
+  /// `nil` draws neither.
+  public var leastOutline: CGFloat? = 0.5
   /// What was chosen for each `AnnotationChoice`, when it is not the first option.
   private var chosen: [AnnotationChoice: AnnotationChoice.Option] = [:]
 
   /// The style before the user changes anything.
   public init() {}
 
-  /// Makes a style for a kind that needs its own.
-  init(color: AnnotationColor, thickness: CGFloat) {
+  /// Makes a style without any choice made.
+  init(color: AnnotationColor, thickness: CGFloat, leastOutline: CGFloat?) {
     self.color = color
     self.thickness = thickness
+    self.leastOutline = leastOutline
   }
 
   /// What the user chose for `choice`.
@@ -31,34 +35,43 @@ public struct AnnotationColor: Hashable, Codable, Sendable {
   public let red, green, blue: Double
 
   /// Makes a colour from parts between 0 and 1.
-  init(red: Double, green: Double, blue: Double) {
+  public init(red: Double, green: Double, blue: Double) {
     self.red = red
     self.green = green
     self.blue = blue
+  }
+
+  /// Makes a colour from the usual six digits, such as `0xF0342F`.
+  private init(hex: Int) {
+    self.init(
+      red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255,
+      blue: Double(hex & 0xFF) / 255)
   }
 
   /// The colour to draw with. It hides everything beneath it.
   public var cgColor: CGColor { CGColor(srgbRed: red, green: green, blue: blue, alpha: 1) }
 
   /// The colour Annotations start with.
-  public static let red = Self(red: 0.90, green: 0.16, blue: 0.16)
+  public static let red = Self(hex: 0xF0342F)
   /// The usual colour of a highlighter.
-  static let yellow = Self(red: 1, green: 0.84, blue: 0)
+  static let yellow = Self(hex: 0xFFCC00)
   /// The usual colour to hide something with.
   public static let black = Self(red: 0, green: 0, blue: 0)
+  /// The colour of the box behind a text.
+  public static let white = Self(hex: 0xFFFFFF)
 
   /// The colours the toolbar offers, with the names the user reads.
   public static let palette: [(name: String, color: Self)] = [
     ("Red", .red),
-    ("Orange", Self(red: 0.98, green: 0.52, blue: 0.07)),
+    ("Orange", Self(hex: 0xFF8A00)),
     ("Yellow", .yellow),
-    ("Green", Self(red: 0.13, green: 0.65, blue: 0.29)),
-    ("Blue", Self(red: 0.09, green: 0.45, blue: 0.92)),
-    ("Purple", Self(red: 0.55, green: 0.27, blue: 0.85)),
-    ("Pink", Self(red: 0.93, green: 0.29, blue: 0.60)),
+    ("Green", Self(hex: 0x1FA851)),
+    ("Blue", Self(hex: 0x1273FF)),
+    ("Purple", Self(hex: 0x8A4DFF)),
+    ("Pink", Self(hex: 0xF0468F)),
     ("Black", .black),
-    ("Gray", Self(red: 0.5, green: 0.5, blue: 0.5)),
-    ("White", Self(red: 1, green: 1, blue: 1)),
+    ("Gray", Self(hex: 0x8E8E93)),
+    ("White", .white),
   ]
 }
 
@@ -83,9 +96,13 @@ public struct AnnotationChoice: Hashable, Sendable {
   public let options: [Option]
   /// The option before the user chooses.
   let standard: Option
+  /// Whether it says how much, as a size does. The toolbar shows it where other kinds have their
+  /// size.
+  let isSize: Bool
 
   /// Offers `standard` first, and then `others`.
-  init(title: String, standard: Option, others: [Option]) {
+  init(title: String, standard: Option, others: [Option], isSize: Bool = false) {
+    self.isSize = isSize
     self.title = title
     self.standard = standard
     options = [standard] + others
@@ -98,8 +115,24 @@ public struct StyleControls: Sendable {
   public struct Sizes: Sendable {
     /// The name the user reads, such as "Thickness".
     public let title: String
-    /// In pixels of the original image, from small to large.
-    public let values: [CGFloat]
+    /// From small to large. They follow the size of the image, so only an Editor knows them.
+    public var options: [Option] = []
+
+    /// One size.
+    public struct Option: Hashable, Sendable {
+      /// The name the user reads.
+      public let title: String
+      /// In pixels of the original image.
+      public let value: CGFloat
+    }
+
+    /// Whether they are sizes of a font, which people know in points.
+    public let isText: Bool
+
+    init(title: String, isText: Bool = false) {
+      self.title = title
+      self.isText = isText
+    }
   }
 
   /// Whether the colour can be changed.
@@ -108,8 +141,21 @@ public struct StyleControls: Sendable {
   public var sizes: Sizes?
   /// Anything else.
   public var choices: [AnnotationChoice] = []
-  /// A short tip the user should read before using this kind.
-  public var advice: String?
+  /// What the user should know before using this kind.
+  public var advice: Advice?
+
+  /// A short tip that leads to a better tool.
+  public struct Advice: Sendable {
+    /// What the user reads.
+    public let text: String
+    /// What a click on the text chooses.
+    public let tool: EditorTool
+  }
+
+  /// The choice that takes the place of `sizes`, or `nil`.
+  public var sizeChoice: AnnotationChoice? { choices.first(where: \.isSize) }
+  /// The choice of what it looks like, or `nil`.
+  public var formChoice: AnnotationChoice? { choices.first { !$0.isSize } }
 
   /// Whether one of `sizes` would change an Annotation that has `style`.
   public func offersSizes(for style: AnnotationStyle) -> Bool {
@@ -121,7 +167,7 @@ public struct StyleControls: Sendable {
 
   /// Colour and thickness, as most kinds have.
   public static let colorAndThickness = StyleControls(
-    hasColor: true, sizes: Sizes(title: "Thickness", values: [2, 4, 6, 10, 16, 24]))
+    hasColor: true, sizes: Sizes(title: "Thickness"))
 
   /// The same, and something more.
   func with(_ choice: AnnotationChoice) -> StyleControls {
@@ -131,35 +177,66 @@ public struct StyleControls: Sendable {
   }
 }
 
-/// The styles of the next Annotations: one that most kinds share, and one for each kind that has
-/// its own.
+/// The styles of the next Annotations. Each kind keeps its own size and choices, and most kinds
+/// share the colour.
 struct NewAnnotationStyles {
-  /// The colour the Editor started with.
+  let scale: MarkScale
+  private let step: MarkStep
   private let startingColor: AnnotationColor
-  private var shared: AnnotationStyle
-  private var own: [ObjectIdentifier: AnnotationStyle] = [:]
+  private let hasOutline: Bool
+  private var sharedColor: AnnotationColor
+  /// What the user chose in earlier Editors.
+  private let remembered: [ObjectIdentifier: RememberedStyle]
+  private var changed: [ObjectIdentifier: AnnotationStyle] = [:]
 
-  init(shared: AnnotationStyle) {
-    startingColor = shared.color
-    self.shared = shared
+  init(
+    color: AnnotationColor, step: MarkStep, hasOutline: Bool,
+    remembered: [ObjectIdentifier: RememberedStyle] = [:], scale: MarkScale
+  ) {
+    self.remembered = remembered
+    startingColor = color
+    sharedColor = color
+    self.step = step
+    self.hasOutline = hasOutline
+    self.scale = scale
   }
 
-  /// What a kind starts with when it does not share the style of the others, or `nil`.
-  private func ownStyle(of kind: (any Annotation.Type)?) -> AnnotationStyle? {
-    kind?.ownStyle ?? kind?.ownSize.map { AnnotationStyle(color: startingColor, thickness: $0) }
+  /// The sizes to offer for `kind`.
+  func sizes(of kind: any Annotation.Type) -> [StyleControls.Sizes.Option] {
+    kind.controls.sizes?.isText == true
+      ? scale.fontSizes(startingWith: start(of: kind).thickness) : scale.sizes(of: kind)
   }
 
+  /// The style of the next Annotation of `kind`. Without a kind, only the colour means something.
   subscript(kind: (any Annotation.Type)?) -> AnnotationStyle {
     get {
-      guard let kind, let standard = ownStyle(of: kind) else { return shared }
-      return own[ObjectIdentifier(kind)] ?? standard
+      guard let kind else {
+        return AnnotationStyle(color: sharedColor, thickness: 1, leastOutline: nil)
+      }
+      var style = changed[ObjectIdentifier(kind)] ?? start(of: kind)
+      if kind.sharesColor { style.color = sharedColor }
+      return style
     }
     set {
-      if let kind, ownStyle(of: kind) != nil {
-        own[ObjectIdentifier(kind)] = newValue
-      } else {
-        shared = newValue
+      guard let kind else { return }
+      changed[ObjectIdentifier(kind)] = newValue
+      if kind.sharesColor { sharedColor = newValue.color }
+    }
+  }
+
+  /// The style of `kind` before the user changes it in this Editor.
+  private func start(of kind: any Annotation.Type) -> AnnotationStyle {
+    let last = remembered[ObjectIdentifier(kind)] ?? RememberedStyle()
+    var style = AnnotationStyle(
+      color: last.color ?? kind.ownColor ?? startingColor,
+      thickness: last.points.map { max(1, ($0 * scale.pixelsPerPoint).rounded()) }
+        ?? scale.pixels(last.step ?? step, of: kind),
+      leastOutline: hasOutline ? scale.pixelsPerPoint / 2 : nil)
+    for choice in kind.controls.choices {
+      if let option = choice.options.first(where: { $0.title == last.choices[choice.title] }) {
+        style[choice] = option
       }
     }
+    return style
   }
 }

@@ -1,40 +1,59 @@
 import CoreGraphics
 import Foundation
 
+/// What the user did to a Capture in the Editor. It opens the next Editor with the same
+/// Annotations, still as objects.
+struct EditedCapture: Sendable {
+  let content: EditorContent
+  /// The original and every version that was exported, or was about to be.
+  let images: [(content: EditorContent, id: Export.ID)]
+  let redactionKey: RedactionKey
+}
+
 /// What an Editor showed when the user asked for an Export.
 struct EditorSnapshot: Sendable {
   let content: EditorContent
   let renderer: EditorRenderer
   let info: CaptureInfo
   let imageID: Export.ID
-  /// Grows with each snapshot of the same Editor, so the newest is known whichever is ready first.
-  let number: Int
 
   /// Draws and encodes the image. Returns `nil` when macOS cannot do it.
-  func export() -> EditorExport? {
-    guard let image = renderer.flatImage(of: content),
-      let preview = image.redrawn(fitting: Thumbnail.previewLimit, in: CGColorSpace.sRGB),
-      let export = Export(encoding: image, info: info, id: imageID)
-    else { return nil }
-    return EditorExport(
-      content: content, number: number, export: export, preview: preview,
-      size: CGSize(width: image.width, height: image.height))
+  func export() -> Export? {
+    renderer.flatImage(of: content).flatMap { Export(encoding: $0, info: info, id: imageID) }
   }
 
   /// The same, away from the main thread because large images take a while.
   @concurrent
-  func exportInBackground() async -> EditorExport? {
+  func exportInBackground() async -> Export? {
     export()
   }
 }
 
-/// An Export made in an Editor, with what the Thumbnail needs to show it.
-struct EditorExport: Sendable {
-  let content: EditorContent
-  /// See `EditorSnapshot.number`.
-  var number: Int
-  var export: Export
-  let preview: CGImage
-  /// In pixels.
-  let size: CGSize
+/// The current image of a Capture. An edited one may still have to be drawn.
+enum CurrentImage: Sendable {
+  case ready(Export)
+  case snapshot(EditorSnapshot)
+
+  var id: Export.ID {
+    switch self {
+    case .ready(let export): export.id
+    case .snapshot(let snapshot): snapshot.imageID
+    }
+  }
+
+  /// The image to export, or `nil` when macOS cannot make it.
+  func export() async -> Export? {
+    switch self {
+    case .ready(let export): export
+    case .snapshot(let snapshot): await snapshot.exportInBackground()
+    }
+  }
+
+  /// The same, here and now, for a drag that has already started.
+  func exportNow() -> Export? {
+    switch self {
+    case .ready(let export): export
+    case .snapshot(let snapshot): snapshot.export()
+    }
+  }
 }

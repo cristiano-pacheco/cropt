@@ -42,6 +42,7 @@ struct EditorShapeTests {
     editor.restyle {
       $0.color = .black
       $0.thickness = thickness
+      $0.leastOutline = nil
       $0[.fill] = filled ? .filled : .outlined
     }
     editor.drag(from: start, to: end)
@@ -64,8 +65,7 @@ struct EditorShapeTests {
   func filledRectangle() async throws {
     let made = try await open()
     draw(
-      "r", in: made.editor, from: CGPoint(x: 40.3, y: 30.2), to: CGPoint(x: 10.4, y: 10.6),
-      filled: true)
+      "f", in: made.editor, from: CGPoint(x: 40.3, y: 30.2), to: CGPoint(x: 10.4, y: 10.6))
     try await expectOnly(
       CGRect(x: 10, y: 11, width: 30, height: 19), isHiddenIn: export(made))
   }
@@ -74,7 +74,7 @@ struct EditorShapeTests {
   func filledRectangleAfterChanges() async throws {
     let made = try await open()
     draw(
-      "r", in: made.editor, from: CGPoint(x: 10, y: 10), to: CGPoint(x: 30, y: 30), filled: true)
+      "f", in: made.editor, from: CGPoint(x: 10, y: 10), to: CGPoint(x: 30, y: 30))
     made.editor.choose(.select)
     made.editor.drag(from: CGPoint(x: 20, y: 20), to: CGPoint(x: 30.4, y: 24.7))
     made.editor.drag(from: CGPoint(x: 40, y: 35), to: CGPoint(x: 60.6, y: 40.3))
@@ -88,7 +88,7 @@ struct EditorShapeTests {
     let clear = CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0)
     let made = try await open(KnownImage.make(width: 30, height: 30, filledWith: clear, in: space))
     draw(
-      "r", in: made.editor, from: CGPoint(x: 5, y: 5), to: CGPoint(x: 20, y: 20), filled: true)
+      "f", in: made.editor, from: CGPoint(x: 5, y: 5), to: CGPoint(x: 20, y: 20))
     await made.cropt.controller.perform(.copy, in: made.editor)
 
     let alphas = try KnownImage.alphas(
@@ -97,6 +97,47 @@ struct EditorShapeTests {
     #expect(alphas[5...19].allSatisfy { $0[5...19].allSatisfy { $0 == 255 } })
     #expect(alphas[4][10] == 0)
     #expect(alphas[10][20] == 0)
+  }
+
+  @Test(
+    "Outline and shadow lie only around lines, never around a filled shape",
+    arguments: [("r", false), ("f", true), ("e", false), ("e", true)])
+  func outlineOnlyAroundLines(key: String, filled: Bool) async throws {
+    let box = CGRect(x: 30, y: 15, width: 40, height: 30)
+    let made = try await open()
+    made.editor.chooseTool(withKey: key)
+    made.editor.restyle {
+      $0.thickness = 6
+      $0[.fill] = filled ? .filled : .outlined
+    }
+    #expect(made.editor.style.leastOutline != nil)
+    made.editor.drag(from: box.origin, to: CGPoint(x: box.maxX, y: box.maxY))
+    let rows = try await export(made)
+    #expect((rows[46][50] == original(50, 46)) == filled, "Just below it")
+    #expect((made.editor.content.annotations.first?.bounds == box) == filled)
+  }
+
+  @Test("A line, a pencil stroke and an outlined shape look the same in the window and the Export")
+  func outlinesInTheWindow() async throws {
+    let made = try await open()
+    for key in ["l", "p", "r", "e", "n"] {
+      made.editor.chooseTool(withKey: key)
+      made.editor.restyle { $0.thickness = key == "n" ? 30 : 5 }
+      made.editor.drag(from: CGPoint(x: 25, y: 20), to: CGPoint(x: 70, y: 40))
+      let shown = try KnownImage.rows(of: made.editor.windowImage())
+      #expect(try await export(made) == shown)
+
+      // Nothing is cut at the edge of its bounds.
+      let bounds = try #require(made.editor.content.annotations.first).bounds
+      var changed = CGRect.null
+      for row in 0..<60 {
+        for column in 0..<100 where shown[row][column] != original(column, row) {
+          changed = changed.union(CGRect(x: column, y: row, width: 1, height: 1))
+        }
+      }
+      #expect(bounds.insetBy(dx: 0.5, dy: 0.5).contains(changed), "\(key)")
+      made.editor.undo()
+    }
   }
 
   // MARK: Each shape
@@ -108,7 +149,7 @@ struct EditorShapeTests {
 
     let rows = try await export(made)
 
-    #expect(rows[10][10] == black, "The corner")
+    #expect(rows[10][10] == original(10, 10), "The corner is round")
     #expect(rows[25][10...13].allSatisfy { $0 == black })
     #expect(rows[25][46...49].allSatisfy { $0 == black })
     #expect(rows[13][30] == black)
@@ -172,8 +213,8 @@ struct EditorShapeTests {
 
     #expect(rows[30][19] == original(19, 30), "Nothing goes past the point")
     #expect(rows[30][20] != original(20, 30), "The point is where the drag ended")
-    #expect(height(at: 70) == 4)
-    #expect(height(at: 32) > 8)
+    #expect(height(at: 40) >= 2)
+    #expect(height(at: 30) > 6)
     #expect(height(at: 24) < height(at: 30), "The head gets narrower towards the point")
   }
 
@@ -198,7 +239,7 @@ struct EditorShapeTests {
   func crop() async throws {
     let made = try await open()
     draw(
-      "r", in: made.editor, from: CGPoint(x: 30, y: 20), to: CGPoint(x: 50, y: 40), filled: true)
+      "f", in: made.editor, from: CGPoint(x: 30, y: 20), to: CGPoint(x: 50, y: 40))
     made.editor.choose(.crop)
     made.editor.drag(from: CGPoint(x: 25, y: 15), to: CGPoint(x: 90, y: 55))
     made.editor.choose(.select)

@@ -48,14 +48,15 @@ struct WindowCaptureTests {
     let cropt = try makeCropt()
     cropt.controller.settings[.includesShadow] = false
 
-    let item = try #require(cropt.controller.menuItems.first { $0.title == "Capture Window" })
-    await cropt.controller.perform(item.command)
+    let item = try #require(
+      cropt.controller.menuGroups.joined().first { $0.title == "Capture Window" })
+    await cropt.controller.perform(try #require(item.command))
 
     let thumbnail = try #require(cropt.quickAccess.thumbnails.first)
     #expect(cropt.quickAccess.thumbnails.count == 1)
     #expect(cropt.quickAccess.display?.id == 2)
     #expect(thumbnail.sizeOnScreen == CGSize(width: 2, height: 1.5))
-    #expect(try KnownImage.alphas(of: thumbnail.preview) == Self.plain)
+    #expect(try KnownImage.alphas(of: #require(thumbnail.preview)) == Self.plain)
   }
 
   @Test("A Window Capture works the same with Frozen Screen turned on")
@@ -67,7 +68,7 @@ struct WindowCaptureTests {
     await cropt.controller.perform(.captureWindow)
 
     let thumbnail = try #require(cropt.quickAccess.thumbnails.first)
-    #expect(try KnownImage.alphas(of: thumbnail.preview) == Self.plain)
+    #expect(try KnownImage.alphas(of: #require(thumbnail.preview)) == Self.plain)
   }
 
   @Test("Option+Shift+5 starts a Window Capture")

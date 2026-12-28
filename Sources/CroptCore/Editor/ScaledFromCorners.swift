@@ -9,9 +9,13 @@ protocol ScaledFromCorners: Annotation {
   var origin: CGPoint { get set }
   /// The sizes the handles can give it.
   static var sizeLimits: ClosedRange<CGFloat> { get }
+  /// Changes what else depends on the size, after a handle changed `style.thickness`.
+  mutating func sizeChanged(from old: CGFloat)
 }
 
 extension ScaledFromCorners {
+  mutating func sizeChanged(from old: CGFloat) {}
+
   var handles: [AnnotationHandle] {
     [BoxHandle.topLeft, .topRight, .bottomRight, .bottomLeft].map {
       AnnotationHandle(.box($0), at: $0.position(on: box))
@@ -32,8 +36,10 @@ extension ScaledFromCorners {
     let scale = max(
       (point.x - fixed.x) * corner.horizontal / box.width,
       (point.y - fixed.y) * corner.vertical / box.height)
-    let size = (style.thickness * scale).rounded()
+    let old = style.thickness
+    let size = (old * scale).rounded()
     style.thickness = min(max(size, Self.sizeLimits.lowerBound), Self.sizeLimits.upperBound)
+    sizeChanged(from: old)
     origin = CGPoint(
       x: corner.horizontal > 0 ? fixed.x : fixed.x - box.width,
       y: corner.vertical > 0 ? fixed.y : fixed.y - box.height)
