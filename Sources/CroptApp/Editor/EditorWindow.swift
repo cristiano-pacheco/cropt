@@ -11,6 +11,19 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
 
   let editor: Editor
   private let handlers: EditorHandlers
+  /// Counts a size that is still being typed. Every way out of the window goes through here.
+  private lazy var handlersAfterTyping = EditorHandlers(
+    perform: { [weak self, handlers] action, editor in
+      self?.leaveSizeField()
+      handlers.perform(action, editor)
+    },
+    focusChanged: handlers.focusChanged,
+    prepareForDragging: handlers.prepareForDragging,
+    fileForDragging: { [weak self, handlers] editor in
+      self?.leaveSizeField()
+      return handlers.fileForDragging(editor)
+    },
+    dragEnded: handlers.dragEnded)
   private let canvas: EditorCanvas
   private let scrollView: EditorScrollView
   private var buttons: WindowButtons?
@@ -60,14 +73,19 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
     if !editor.isTyping { makeFirstResponder(canvas) }
   }
 
+  /// Leaves a field of the toolbar, which applies its value. Everything else keeps the keyboard.
+  private func leaveSizeField() {
+    if (firstResponder as? NSTextView)?.isFieldEditor == true { makeFirstResponder(canvas) }
+  }
+
   private func layOutContent() {
     let toolbar = host(
       EditorToolbar(
-        editor: editor, view: canvas.viewState, handlers: handlers,
+        editor: editor, view: canvas.viewState, handlers: handlersAfterTyping,
         focusImage: { [weak self] in self?.focusImage() }))
     let bottomBar = host(
       EditorBottomBar(
-        editor: editor, view: canvas.viewState, handlers: handlers,
+        editor: editor, view: canvas.viewState, handlers: handlersAfterTyping,
         undo: { [weak canvas] in canvas?.undo() }, redo: { [weak canvas] in canvas?.redo() },
         zoom: { [weak canvas] in canvas?.zoom($0) },
         display: { [weak self] in self?.screen.flatMap(Display.init) }))
@@ -139,9 +157,8 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
   // MARK: Closing
 
   func windowShouldClose(_ sender: NSWindow) -> Bool {
-    focusImage()
     // The controller closes the window. The Thumbnail keeps the changes.
-    handlers.perform(.close, editor)
+    handlersAfterTyping.perform(.close, editor)
     return false
   }
 
@@ -168,6 +185,12 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
     [.fullScreen, .autoHideMenuBar, .autoHideDock, .autoHideToolbar]
   }
 
+  /// The user can now copy from the Thumbnail, or let go of a key that nobody here hears of.
+  func windowDidResignKey(_ notification: Notification) {
+    leaveSizeField()
+    canvas.isSpaceDown = false
+  }
+
   func windowWillClose(_ notification: Notification) {
     updates?.cancel()
   }
@@ -177,15 +200,9 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
   @objc func undo(_ sender: Any?) { canvas.undo() }
   @objc func redo(_ sender: Any?) { canvas.redo() }
   @objc func duplicate(_ sender: Any?) { editor.duplicateSelection() }
-  @objc func copy(_ sender: Any?) { handlers.perform(.copy, editor) }
-  @objc func saveDocument(_ sender: Any?) {
-    focusImage()
-    handlers.perform(.save, editor)
-  }
-  @objc func finish(_ sender: Any?) {
-    focusImage()
-    handlers.perform(.close, editor)
-  }
+  @objc func copy(_ sender: Any?) { handlersAfterTyping.perform(.copy, editor) }
+  @objc func saveDocument(_ sender: Any?) { handlersAfterTyping.perform(.save, editor) }
+  @objc func finish(_ sender: Any?) { handlersAfterTyping.perform(.close, editor) }
   @objc func zoomIn(_ sender: Any?) { canvas.zoom(.larger) }
   @objc func zoomOut(_ sender: Any?) { canvas.zoom(.smaller) }
   @objc func zoomToActualSize(_ sender: Any?) { canvas.zoom(.exactly(1)) }

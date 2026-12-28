@@ -98,7 +98,10 @@ extension Scenario {
         try await user.click(slot, in: editor)
         try await user.click(choice, in: editor)
       }
-      await user.type(" x")
+      await user.type(" ")
+      // Typing on closes a popover, and no letter is lost.
+      try await user.click("Colour", in: editor)
+      await user.type("x")
       await user.press(.escape)
 
       try await user.click("Save", in: editor)

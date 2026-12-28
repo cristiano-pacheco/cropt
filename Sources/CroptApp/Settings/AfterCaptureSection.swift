@@ -19,8 +19,8 @@ struct AfterCaptureSection: View {
         }
       } else {
         SettingsNote(
-          "Copying replaces what you copied before. While the Editor is open, the thumbnail waits "
-            + "and returns when you close it. The thumbnail also appears when another action fails."
+          "Copying replaces what you copied before. While you work in the Editor, the thumbnail waits "
+            + "and returns when you leave it. The thumbnail also appears when another action fails."
         )
       }
     }

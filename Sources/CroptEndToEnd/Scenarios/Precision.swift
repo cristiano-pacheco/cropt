@@ -30,6 +30,24 @@ extension Scenario {
       try check(await user.savedPicture(), is: try await picture.with(arrows), "the file")
     },
 
+    Scenario("⇧ pressed while the pointer rests in a drag makes the arrow straight") { user in
+      let picture = try await user.captureArea()
+      let editor = try await user.edit()
+      let start = CGPoint(x: 100, y: 100)
+      try editor.press(at: start)
+      editor.move(to: CGPoint(x: 300, y: 110))
+      await user.changeModifiers(to: .shift)
+      user.release()
+      await user.settle()
+      user.modifiers = []
+
+      try await user.click("Save", in: editor)
+      let arrow = ArrowAnnotation(
+        start: start, end: CGPoint(x: 300, y: 100),
+        style: user.style(of: ArrowAnnotation.self, on: picture))
+      try check(await user.savedPicture(), is: try await picture.with([arrow]), "the file")
+    },
+
     Scenario("The menu of a mark changes the order, copies and deletes") { user in
       let picture = try await user.captureArea()
       let editor = try await user.edit()
