@@ -85,6 +85,7 @@ final class OpenEditors {
 
   /// Copies what `editor` shows now, even if the user goes on editing.
   func copy(from editor: Editor) async {
+    editor.applyCrop()
     let snapshot = editor.makeSnapshot()
     await run(.copy, in: editor) { [copier] in
       let export = await snapshot.exportInBackground()
@@ -98,6 +99,7 @@ final class OpenEditors {
 
   /// Saves what `editor` shows now, even if the user goes on editing.
   func save(from editor: Editor) async {
+    editor.applyCrop()
     // Once for each version, or an impatient second click would write a second file.
     let isSaving = running.newest(.saveFromEditor, from: .editor(editor.id)) != nil
     if isSaving, lastSave[editor.id]?.looksSame(as: editor.content) == true { return }
@@ -141,6 +143,7 @@ final class OpenEditors {
   /// Gives what the user starts to drag out. macOS cannot wait for it, so what was not prepared is
   /// made here and now.
   func exportForDragging(from editor: Editor) -> Export? {
+    editor.applyCrop()
     var export = currentExport(of: editor) ?? editor.makeSnapshot().export()
     // It may have been made long ago, but it is the newest that leaves Cropt.
     export?.number = editor.takeExportNumber()
@@ -157,6 +160,7 @@ final class OpenEditors {
   func close(_ editor: Editor) async -> Bool {
     guard isOpen(editor), closing.insert(editor.id).inserted else { return false }
     defer { closing.remove(editor.id) }
+    editor.applyCrop()
     await running.finish(from: .editor(editor.id))
     guard await mayClose(editor) else { return false }
 

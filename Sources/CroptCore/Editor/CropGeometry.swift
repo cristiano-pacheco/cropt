@@ -43,8 +43,41 @@ struct CropGeometry {
     guard let ratio else { return crop }
     let wanted = (crop.width * crop.height * ratio).squareRoot()
     let size = size(ofWidth: min(wanted, image.width, image.height * ratio))
-    return placed(
-      size, at: CGPoint(x: crop.midX - size.width / 2, y: crop.midY - size.height / 2))
+    return centered(size, on: crop)
+  }
+
+  /// The largest crop, with the ratio when there is one.
+  var largestSize: CGSize {
+    guard let ratio else { return image }
+    return size(ofWidth: min(image.width, image.height * ratio))
+  }
+
+  /// Gives `crop` exactly this width, around the same centre. With a ratio the height follows.
+  func resizing(_ crop: CGRect, toWidth width: CGFloat) -> CGRect {
+    let size = ratio == nil ? CGSize(width: width, height: crop.height) : size(ofWidth: width)
+    return centered(size, on: crop)
+  }
+
+  /// Gives `crop` exactly this height, around the same centre. With a ratio the width follows.
+  func resizing(_ crop: CGRect, toHeight height: CGFloat) -> CGRect {
+    guard let ratio else {
+      return centered(CGSize(width: crop.width, height: height), on: crop)
+    }
+    return centered(size(ofWidth: height * ratio), on: crop)
+  }
+
+  /// Moves the right and bottom edges of `crop`, but not past the others.
+  func resizing(_ crop: CGRect, by distance: CGVector) -> CGRect {
+    // With a ratio one side decides, so the other one asks for nothing.
+    let x =
+      ratio != nil && distance.dx == 0 ? crop.minX : max(crop.minX + 1, crop.maxX + distance.dx)
+    let y =
+      ratio != nil && distance.dy == 0 ? crop.minY : max(crop.minY + 1, crop.maxY + distance.dy)
+    return resizing(crop, with: .bottomRight, to: CGPoint(x: x, y: y))
+  }
+
+  private func centered(_ size: CGSize, on crop: CGRect) -> CGRect {
+    placed(size, at: CGPoint(x: crop.midX - size.width / 2, y: crop.midY - size.height / 2))
   }
 
   /// One direction of a resize that keeps the ratio.
