@@ -121,7 +121,7 @@ struct QuittingTests {
     #expect(cropt.user.messages.map(\.title) == ["Quit and lose 1 capture?"])
   }
 
-  @Test("After agreeing to discard changes in an Editor, the user is not asked about it again")
+  @Test("Changes in an Editor are part of the one question")
   func changesInTheEditor() async throws {
     await cropt.capture()
     let editor = try await cropt.editNewestThumbnail()
@@ -130,7 +130,7 @@ struct QuittingTests {
 
     #expect(await controller.mayQuit())
 
-    #expect(cropt.user.messages.map(\.actionTitle) == ["Discard Changes"])
+    #expect(cropt.user.messages.map(\.actionTitle) == ["Quit and Discard"])
   }
 
   @Test(
@@ -209,7 +209,7 @@ struct QuittingTests {
     #expect(await controller.mayQuit())
 
     #expect(folders.files.count == 1)
-    #expect(cropt.user.messages.map(\.actionTitle) == ["Discard Changes"])
+    #expect(cropt.user.messages.map(\.actionTitle) == ["Quit and Discard"])
     await saving?.value
   }
 
@@ -330,37 +330,20 @@ struct QuittingTests {
     #expect(!controller.needsTimeToQuit)
   }
 
-  @Test("With a Pin left, closing the Editor after a failed copy still asks")
-  func pinnedAndInTheEditor() async throws {
-    controller.settings[.afterCaptureActions] = [.pin, .openEditor]
-    await cropt.capture()
-    let editor = try #require(cropt.editorWindows.open.first)
-    cropt.clipboard.refusesWrites = true
-    await controller.perform(.copy, in: editor)
-
-    await controller.perform(.close, in: editor)
-
-    #expect(cropt.editorWindows.open.count == 1)
-    #expect(cropt.user.messages.last?.actionTitle == "Discard Capture")
-  }
-
-  @Test("After discarding changes in the Editor, the original in a Pin or a copied file counts")
+  @Test("A Capture with edits counts once, also when a Pin or a copied file has the original")
   func originalOutsideTheEditor() async throws {
-    for action in [ThumbnailAction.pin, .copy] {
+    for action in [ThumbnailAction.pin, .copy, .save] {
       let cropt = InMemoryCropt(screen: screen)
       cropt.controller.settings[.copyMode] = .file
-      cropt.user.acceptsMessages = true
       await cropt.capture()
       let id = try #require(cropt.quickAccess.thumbnails.first?.id)
       await cropt.controller.perform(action, on: id)
       let editor = try await cropt.editNewestThumbnail()
       editor.chooseCropRatio(.wide)
 
-      #expect(await cropt.controller.mayQuit())
+      #expect(await !cropt.controller.mayQuit())
 
-      #expect(
-        cropt.user.messages.map(\.actionTitle) == ["Discard Changes", "Quit and Discard"],
-        "after \(action)")
+      #expect(cropt.user.messages.map(\.title) == ["Quit and lose 1 capture?"], "after \(action)")
     }
   }
 

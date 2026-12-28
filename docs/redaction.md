@@ -15,8 +15,8 @@ So the visible tiles are decoration. They are finer than what Cropt knows about 
 - **Least strength.** The user can choose larger cells, never smaller ones. Large letters need larger cells too, so a cell is at least twice as large as the shorter side of the box, up to 256 points.
 - **Tiny areas** use the same cells. A box of 3 x 3 pixels still shows an average of thousands.
 - **Edges of the image.** Where only a part of a cell is left, the averaged area moves back into the image. In an image smaller than a cell, grey takes the place of what is missing. Without this, a cell with one pixel left would show that pixel.
-- **Randomness** comes from the system's generator, as a new 256-bit key for each Editor. The key stays in memory. The changes are calculated from it with HMAC-SHA256, so the window and every Export match.
-- **Moving, resizing or repeating** a Redaction in one Editor keeps the grid and the key. Cells of the same size keep their colours, so these versions give no new measurements to average. There are only three sizes.
+- **Randomness** comes from the system's generator, as a new 256-bit key for each Capture. It stays the same when the Editor closes and opens again. The key stays in memory. The changes are calculated from it with HMAC-SHA256, so the window and every Export match.
+- **Moving, resizing or repeating** a Redaction keeps the grid and the key. Cells of the same size keep their colours, so these versions give no new measurements to average. There are only three sizes.
 - **Edges of the box.** A Redaction covers whole pixels and is opaque, also on transparent images. If macOS cannot make the picture, the area is plain grey.
 
 ## What it protects against
@@ -45,11 +45,11 @@ These are the attacks that were tried. They are not a proof that no other attack
 ## What it does not protect against
 
 - **The overall colour.** It is still visible, roughly. Whether a light is red or green, or a switch is on or off, can often be guessed: in the same experiment, a black block of three characters was told from an empty field in 190 of 200 attempts.
-- **Many Exports with different randomness.** Averaging removes the randomness little by little, as the table shows, and faster for large text in a small capture. The randomness is new in each Editor, and also when something below the Redaction changes, such as an arrow that moves. Strength changes the size of the cells, so it gives another measurement too.
+- **Many Exports with different randomness.** Averaging removes the randomness little by little, as the table shows, and faster for large text in a small capture. The randomness is new for each Capture, and also when something below the Redaction changes, such as an arrow that moves. Strength changes the size of the cells, so it gives another measurement too.
 - **Text more than about 100 points tall,** because the cells stop growing at 256 points.
 - **What the user leaves visible:** a letter that sticks out, the length of the box, the same text elsewhere in the image.
 - **A crop beside it.** A cell's average includes the pixels of the cell that are outside the box, also those that a crop removes. They change the average a little. A crop without a Redaction beside it shows nothing of them.
 - **What left Cropt earlier.** An After-Capture Action may have copied, saved or pinned the Capture before it was edited, and an earlier Export has no Redaction. Neither changes afterwards.
-- **Closing without an Export.** When the user discards the changes, the Thumbnail returns with its last Export or with the original Capture, and can give that away.
+- **Removing it again.** Closing the Editor keeps a Redaction, and the Thumbnail never gives out the original. Undoing or deleting the Redaction brings back what it hid.
 
 A filled rectangle avoids the first three and the crop. The others apply to it too.
