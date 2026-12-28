@@ -15,7 +15,9 @@ enum ScenarioProcess {
   /// What the user did last, for when the main thread never comes back.
   nonisolated private static let lastStep = Mutex("start Cropt")
 
-  static func run(_ scenario: Scenario, scale: CGFloat, folder: URL, evidence: URL) -> Never {
+  static func run(
+    _ scenario: Scenario, scale: CGFloat, folder: URL, evidence: URL, approval: Approval?
+  ) -> Never {
     // Creates the application, and it has to be this class.
     guard let application = TestApplication.shared as? TestApplication else {
       fatalError("The application was created too early")
@@ -28,7 +30,7 @@ enum ScenarioProcess {
     switch scenario.focus {
     case .quiet:
       QuietMac.turnOn()
-      QuietMac.useScreen(scale: scale)
+      QuietMac.useScreen(scale: scale, size: scenario.example.map { _ in ExampleScreen.size })
     case .real:
       QuietMac.useRealScreen()
       scale = NSScreen.screens.first?.backingScaleFactor ?? 1
@@ -39,10 +41,12 @@ enum ScenarioProcess {
     let mac: TestMac
     do {
       mac = try TestMac(application: application, folder: folder, scale: scale)
+      if let example = scenario.example { try mac.screen.show(example) }
     } catch {
       end(.failed, "could not prepare the test: \(error)")
     }
     let user = User(mac: mac, application: application)
+    user.approval = approval
     stopWhenStuck()
     Task {
       do {

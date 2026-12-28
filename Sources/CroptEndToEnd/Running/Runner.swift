@@ -22,6 +22,8 @@ struct Runner {
   var rounds = 1
   /// Whether the pictures of a scenario stay when it does not fail.
   var keepsPictures = false
+  /// Which references the scenarios replace.
+  var approval: Approval?
   let evidence: URL
   let jobs: [Job]
 
@@ -111,9 +113,10 @@ struct Runner {
       defer { try? FileManager.default.removeItem(at: folder) }
       let run = try await ScenarioCommand(
         job: job, temporaryFolder: folder,
-        evidence: evidence
+        evidence: evidence, approval: approval
       ).run()
       output = run.output
+      if approval != nil { try adoptPictures(from: evidence) }
       if run.result != .failed, !keepsPictures { try FileManager.default.removeItem(at: evidence) }
       result = run.result
     } catch {
@@ -123,6 +126,22 @@ struct Runner {
     return Outcome(
       job: job, result: result, output: output,
       seconds: TimeInterval(time.seconds) + TimeInterval(time.attoseconds) / 1e18)
+  }
+
+  /// Makes the pictures that a scenario approved the new references.
+  private func adoptPictures(from evidence: URL) throws {
+    let folder = evidence.appending(component: References.approvedFolder)
+    // It is not there when every picture was as before.
+    guard let names = try? FileManager.default.subpathsOfDirectory(atPath: folder.path()) else {
+      return
+    }
+    for name in names.sorted() where name.hasSuffix(".png") {
+      let target = References.folder.appending(path: name)
+      try FileManager.default.createDirectory(
+        at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try Data(contentsOf: folder.appending(path: name)).write(to: target)
+      print("approved  \(target.relativePath)")
+    }
   }
 
   private func evidence(of job: Job, round: Int) -> URL {

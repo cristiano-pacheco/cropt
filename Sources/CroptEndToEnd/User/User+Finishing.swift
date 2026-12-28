@@ -9,6 +9,7 @@ extension User {
       throw Failure("a question is still open: “\(question.title)”")
     }
     try checkProblems()
+    try checkPictures()
     if !hasQuit {
       // The files that other apps took stay for 10 minutes.
       try await letTimePass(.seconds(600))
@@ -61,23 +62,14 @@ extension User {
 
   /// Keeps a picture of `window` as `name`, to look at with `scripts/e2e.sh --keep`.
   func keepPicture(of window: NSWindow, as name: String) {
-    // With the title bar, which has controls too.
-    guard let view = unsafe window.contentView?.superview,
-      let image = view.bitmapImageRepForCachingDisplay(in: view.bounds)
-    else { return }
-    view.cacheDisplay(in: view.bounds, to: image)
-    if let picture = image.cgImage.flatMap(Picture.init) { Evidence.save([name: picture]) }
+    if let picture = drawing(of: window) { Evidence.save([name: picture]) }
   }
 
   /// Keeps a picture of every window, to look at after a failure.
   func keepWindows() {
     var pictures: [String: Picture] = [:]
     for (index, window) in windows.enumerated() {
-      guard let view = window.contentView, view.bounds.width > 0,
-        let image = view.bitmapImageRepForCachingDisplay(in: view.bounds)
-      else { continue }
-      view.cacheDisplay(in: view.bounds, to: image)
-      pictures["window-\(index + 1)"] = image.cgImage.flatMap(Picture.init)
+      pictures["window-\(index + 1)"] = drawing(of: window)
     }
     Evidence.save(pictures)
   }
