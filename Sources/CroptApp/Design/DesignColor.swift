@@ -88,5 +88,14 @@ struct DesignColor: ShapeStyle, Equatable {
   static let toolHover = Self(0x000000, opacity: 0.08)
   static let toolPressed = Self(0x000000, opacity: 0.14)
 
+  // MARK: Over the screen
+
+  /// What the user does not select.
+  static let screenShade = Self(0x000000, opacity: 0.35)
+  /// Beside the white edge of an area, so it shows on a white screen.
+  static let selectionShadow = Self(0x000000, opacity: 0.4)
+  /// Over the window that a click would capture.
+  static let windowTint = Self(0x0B63E5, opacity: 0.2)
+
   static func shadow(_ opacity: Double) -> Self { Self(0x000000, opacity: opacity) }
 }

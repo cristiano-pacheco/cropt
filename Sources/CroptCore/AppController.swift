@@ -327,8 +327,14 @@ public final class AppController {
     return AreaChoice(area: area, frozenImage: frozenImage)
   }
 
+  /// How many selections explain themselves.
+  private static let selectionHints = 3
+
   private func selectionAids(frozenImages: [Display.ID: CGImage]?) -> SelectionAids {
-    SelectionAids(settings: settings, screen: screen, frozenImages: frozenImages)
+    let showsHint = settings[.selectionHintsShown] < Self.selectionHints
+    if showsHint { settings[.selectionHintsShown] += 1 }
+    return SelectionAids(
+      settings: settings, screen: screen, frozenImages: frozenImages, showsHint: showsHint)
   }
 
   // MARK: Settings

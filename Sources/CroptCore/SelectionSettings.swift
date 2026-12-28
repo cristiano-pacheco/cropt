@@ -16,3 +16,8 @@ extension SettingKey where Value == Bool {
   /// Whether an Area Capture starts with Frozen Screen: the displays as they were at that moment.
   public static var freezesScreen: Self { Self("freezesScreen", default: false) }
 }
+
+extension SettingKey where Value == Int {
+  /// How many selections said how to select. After a few of them the user knows.
+  static var selectionHintsShown: Self { Self("selectionHintsShown", default: 0) }
+}
