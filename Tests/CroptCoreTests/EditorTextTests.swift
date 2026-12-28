@@ -223,7 +223,6 @@ struct EditorTextTests {
   func blank(text: String) async throws {
     let desk = try await WritingDesk()
     write(text, on: desk)
-    #expect(!desk.editor.hasUnexportedChanges)
     desk.editor.finishTyping()
     #expect(desk.editor.content.annotations.isEmpty)
     #expect(desk.editor.selectedAnnotation == nil)
@@ -378,11 +377,11 @@ struct EditorTextTests {
   func exportWhileTyping() async throws {
     let desk = try await WritingDesk()
     write("Hello", on: desk)
-    #expect(desk.editor.hasUnexportedChanges)
+    #expect(desk.cropt.controller.needsTimeToQuit)
     _ = try await desk.export()
     #expect(desk.editor.isTyping)
     desk.editor.finishTyping()
-    #expect(!desk.editor.hasUnexportedChanges)
+    #expect(!desk.cropt.controller.needsTimeToQuit)
   }
 
   @Test("What was typed is only in the pixels: not in the file, nor in its name")

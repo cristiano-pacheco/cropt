@@ -35,14 +35,14 @@ Scrolling captures only join content from top to bottom, and you do the scrollin
 - Saving takes one click and never replaces an existing file. The first time, Cropt asks you to confirm the folder, starting at the Desktop.
 - A pin keeps an image above other windows. You can move it, resize it and change its opacity. A tall scrolling capture opens at a size you can read, and you scroll over the pin to see the rest.
 
-Cropt keeps no history. If you close a thumbnail before you copy, save or drag the image out, the capture is gone. Before it quits, Cropt asks about captures you have not saved, copied as an image or dragged out. Quitting closes pins, ends a scrolling capture and deletes files you copied, so these do not keep a capture.
+Cropt keeps no history. If you close a thumbnail before you copy, save or drag the image out, the capture is gone. Before it quits, Cropt asks about captures and edits you have not saved, copied as an image or dragged out. Quitting closes pins, ends a scrolling capture and deletes files you copied, so these do not keep a capture.
 
 ### Edit
 
 - Crop freely, to a fixed ratio or to an exact size in pixels.
 - Add arrows, lines, rectangles, ellipses, text, numbered counters, pencil and highlighter strokes, and spotlights that darken everything else.
 - Hide an area by pixelating or blurring it. Read [Hide sensitive data](#hide-sensitive-data) first.
-- If an editor ends up behind other windows, choose it in the menu of the Cropt icon, or open Cropt again.
+- Click outside the editor and its thumbnail comes back with your changes. Click Edit on it to go on where you were. Closing the editor keeps your changes too, and you can still move or change every mark later.
 - Move, change, delete, undo and redo until you close the editor. After that, you cannot edit the annotations.
 
 ### Export

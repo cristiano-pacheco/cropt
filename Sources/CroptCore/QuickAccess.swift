@@ -15,25 +15,35 @@ final class QuickAccess {
   private let running: RunningWork
   private let kept: KeptImages
 
-  /// Oldest first. Those whose Capture is in an Editor are here too, but not on screen.
+  private let clock: any Timekeeping
+
+  /// Oldest first. Those that are not on screen are here too.
   private var thumbnails: [Thumbnail] = []
   /// Where the stack is: the display of the newest Capture.
   private var display: Display?
   /// How the stack was last shown.
   private var layout: QuickAccessLayout?
   private var nextNumber = 1
-  /// The Thumbnails whose Capture is in an Editor. They are not on screen until it closes, because
-  /// they would give away the unedited image.
-  private var beingEdited: Set<Thumbnail.ID> = []
+  /// The Thumbnails whose Editor is about to open.
+  private var opening: Set<Thumbnail.ID> = []
+  /// The Thumbnails that wait a moment for the picture of what their Editor shows.
+  private var drawing: Set<Thumbnail.ID> = []
+  /// Keep the pictures up to date while the Editor is open without the keyboard.
+  private var following: [Thumbnail.ID: Task<Void, Never>] = [:]
   /// The Thumbnails whose image is being made ready for a drag.
   private var preparing: Set<Thumbnail.ID> = []
+  /// The image that each Thumbnail saves, or saved last.
+  private var lastSave: [Thumbnail.ID: Export.ID] = [:]
   /// The Thumbnails the user closed while something was running. They close once all of it worked.
   private var closeWhenSafe: Set<Thumbnail.ID> = []
+
+  /// How long a Thumbnail waits for its picture before it appears with an empty card.
+  private static let longestWaitForPicture = Duration.milliseconds(100)
 
   init(
     presenter: any QuickAccessPresenting, settings: AppSettings, copier: ExportCopier,
     saver: ExportSaver, pinBoard: PinBoard, editors: OpenEditors, files: OutgoingFiles,
-    running: RunningWork, kept: KeptImages
+    running: RunningWork, kept: KeptImages, clock: any Timekeeping
   ) {
     self.presenter = presenter
     self.settings = settings
@@ -44,6 +54,7 @@ final class QuickAccess {
     self.files = files
     self.running = running
     self.kept = kept
+    self.clock = clock
   }
 
   // MARK: The stack
@@ -61,7 +72,7 @@ final class QuickAccess {
     let sizeOnScreen = CGSize(
       width: CGFloat(capture.image.width) / capture.pixelsPerPoint,
       height: CGFloat(capture.image.height) / capture.pixelsPerPoint)
-    return Thumbnail(id: id, preview: preview, sizeOnScreen: sizeOnScreen, export: export)
+    return Thumbnail(id: id, preview: preview, sizeOnScreen: sizeOnScreen, original: export)
   }
 
   /// Moves the Thumbnails when the user changed their corner or size.
@@ -79,12 +90,21 @@ final class QuickAccess {
     guard let display else { return }
     let layout = settings.quickAccessLayout
     self.layout = layout
-    presenter.show(
-      thumbnails.filter { !beingEdited.contains($0.id) }, on: display, layout: layout)
+    let shown = thumbnails.filter { isOnScreen($0.id) }.map { thumbnail in
+      var thumbnail = thumbnail
+      thumbnail.isSaved = imageID(of: thumbnail).map(thumbnail.savedImages.contains) ?? false
+      return thumbnail
+    }
+    presenter.show(shown, on: display, layout: layout)
   }
 
-  private func thumbnailOnScreen(_ id: Thumbnail.ID) -> Thumbnail? {
-    beingEdited.contains(id) ? nil : thumbnails.first { $0.id == id }
+  /// A Thumbnail is hidden only while the user works in its Editor.
+  func isOnScreen(_ id: Thumbnail.ID) -> Bool {
+    !opening.contains(id) && !drawing.contains(id) && !editors.hasFocus(id)
+  }
+
+  private func thumbnail(_ id: Thumbnail.ID) -> Thumbnail? {
+    thumbnails.first { $0.id == id }
   }
 
   /// Changes one Thumbnail, unless it is closed.
@@ -93,11 +113,37 @@ final class QuickAccess {
     change(&thumbnails[index])
   }
 
-  /// The Captures in a Thumbnail that quitting would lose, without those in an Editor.
+  // MARK: The current image
+
+  /// The image as edited so far. Every way out uses it, because an earlier one may show what the
+  /// user hides now.
+  private func currentImage(of thumbnail: Thumbnail) -> CurrentImage {
+    editors.currentImage(of: thumbnail.id) ?? .ready(thumbnail.export)
+  }
+
+  /// Tells the current image from others, or `nil` when nobody started to export it.
+  private func imageID(of thumbnail: Thumbnail) -> Export.ID? {
+    guard let editor = editors.editor(of: thumbnail.id) else { return thumbnail.export.id }
+    return editor.imageID
+  }
+
+  /// How large the current image is on screen, in points.
+  private func sizeOnScreen(of thumbnail: Thumbnail) -> CGSize {
+    editors.editor(of: thumbnail.id)?.sizeOnScreen ?? thumbnail.sizeOnScreen
+  }
+
+  /// Keeps an Export that was made, so the next way out is quick.
+  private func keep(_ export: Export, of id: Thumbnail.ID) {
+    editors.keep(export, of: id)
+    update(id) { $0.keep(export) }
+  }
+
+  /// The Captures in a Thumbnail that quitting would lose, also because of edits that never left
+  /// Cropt.
   var unkeptCaptures: Set<CaptureInfo.ID> {
     Set(
-      thumbnails.filter { !kept.contains($0.export.id) && !editors.isEditing($0.id) }
-        .map(\.export.info.id))
+      thumbnails.filter { !(imageID(of: $0).map(kept.contains) ?? false) }
+        .map(\.original.info.id))
   }
 
   // MARK: What the user does
@@ -105,21 +151,17 @@ final class QuickAccess {
   /// Does what the user asked for with one Thumbnail, and returns when it is done.
   func perform(_ action: ThumbnailAction, on id: Thumbnail.ID) async {
     // The stack is on the display where the user clicked.
-    guard let thumbnail = thumbnailOnScreen(id), let display else { return }
+    guard let thumbnail = thumbnail(id), isOnScreen(id), let display else { return }
     switch action {
     case .copy:
-      _ = await copy(thumbnail)
-      await deleteUnusedFiles()
+      await copy(id)
     case .save:
-      // Once at a time, or an impatient second click would write a second file.
-      guard running.newest(.saveFromThumbnail, from: .thumbnail(id)) == nil else { return }
-      _ = await save(thumbnail)
+      await save(id)
     case .edit:
-      // The Thumbnail has to be there when the Editor closes.
-      closeWhenSafe.remove(id)
       await edit(id, on: display)
     case .pin:
-      _ = await pin(thumbnail, on: display)
+      _ = await pin(
+        currentImage(of: thumbnail), of: id, sizeOnScreen: sizeOnScreen(of: thumbnail), on: display)
     case .close:
       // Closing now would lose the Capture if something fails.
       if running.isRunning(from: .thumbnail(id)) {
@@ -130,29 +172,55 @@ final class QuickAccess {
     }
   }
 
+  /// Copies the current image, from the Thumbnail or its Editor.
+  func copy(_ id: Thumbnail.ID) async {
+    guard let thumbnail = thumbnail(id) else { return }
+    _ = await copy(currentImage(of: thumbnail), of: id)
+    await deleteUnusedFiles()
+  }
+
+  /// Saves the current image, from the Thumbnail or its Editor.
+  func save(_ id: Thumbnail.ID) async {
+    guard let thumbnail = thumbnail(id) else { return }
+    let image = currentImage(of: thumbnail)
+    // Once for each version, or an impatient second click would write a second file.
+    guard runningSave(of: image, from: id) == nil else { return }
+    _ = await save(image, of: id)
+  }
+
   // The three below return whether it worked. The Thumbnail does not have to be in the stack.
 
-  private func copy(_ thumbnail: Thumbnail) async -> Bool {
-    await run(.copy, on: thumbnail.id) { [self] in
-      await copier.copy(thumbnail.export, from: .thumbnail(thumbnail.id))
+  private func copy(_ image: CurrentImage, of id: Thumbnail.ID) async -> Bool {
+    await run(.copy, on: id) { [self] in
+      let export = await image.export()
+      guard await copier.copy(export, from: .thumbnail(id)), let export else { return false }
+      keep(export, of: id)
+      return true
     }
   }
 
-  private func save(_ thumbnail: Thumbnail) async -> Bool {
-    await run(.saveFromThumbnail, on: thumbnail.id) { [self] in
-      guard await saver.save(thumbnail.export) else { return false }
-      update(thumbnail.id) { current in
-        // It may hold an edited image by now, which is not saved.
-        if current.export.id == thumbnail.export.id { current.isSaved = true }
-      }
+  private func save(_ image: CurrentImage, of id: Thumbnail.ID) async -> Bool {
+    lastSave[id] = image.id
+    return await run(.save, on: id) { [self] in
+      let export = await image.export()
+      guard await saver.save(export), let export else { return false }
+      keep(export, of: id)
+      update(id) { $0.savedImages.insert(image.id) }
+      editors.editor(of: id)?.didSave(image.id)
       show()
       return true
     }
   }
 
-  private func pin(_ thumbnail: Thumbnail, on display: Display) async -> Bool {
-    await run(.pin, on: thumbnail.id) { [self] in
-      await pinBoard.pin(thumbnail.export, sizeOnScreen: thumbnail.sizeOnScreen, on: display)
+  private func runningSave(of image: CurrentImage, from id: Thumbnail.ID) -> Task<Bool, Never>? {
+    lastSave[id] == image.id ? running.newest(.save, from: .thumbnail(id)) : nil
+  }
+
+  private func pin(
+    _ image: CurrentImage, of id: Thumbnail.ID, sizeOnScreen: CGSize, on display: Display
+  ) async -> Bool {
+    await run(.pin, on: id) { [self] in
+      await pinBoard.pin(await image.export(), sizeOnScreen: sizeOnScreen, on: display)
     }
   }
 
@@ -170,8 +238,15 @@ final class QuickAccess {
     return hasWorked
   }
 
+  /// Takes the Capture off the screen, with its Editor.
   private func close(_ id: Thumbnail.ID) async {
+    following.removeValue(forKey: id)?.cancel()
+    if let editor = editors.editor(of: id) {
+      editors.closeWindow(of: editor)
+      editors.forget(editor)
+    }
     thumbnails.removeAll { $0.id == id }
+    lastSave[id] = nil
     show()
     await deleteUnusedFiles()
   }
@@ -180,71 +255,152 @@ final class QuickAccess {
   func deleteUnusedFiles() async {
     await files.deleteUnused { source in
       switch source {
-      case .thumbnail(let id): thumbnails.contains { $0.id == id }
-      case .editor(let id): editors.isOpen(id)
+      case .thumbnail(let id): thumbnail(id) != nil
       }
     }
   }
 
   // MARK: Dragging
 
+  /// Makes the file for a drag, away from the main thread.
   func prepareForDragging(_ id: Thumbnail.ID) async {
     let options = settings.exportOptions
-    guard let export = thumbnailOnScreen(id)?.export, !export.isPrepared(for: options),
-      preparing.insert(id).inserted
-    else { return }
+    guard let thumbnail = thumbnail(id), preparing.insert(id).inserted else { return }
     defer { preparing.remove(id) }
-    guard let ready = await export.prepared(for: options) else { return }
-    update(id) { thumbnail in
-      // It may hold another image by now, after its Editor closed.
-      if thumbnail.export.id == ready.id { thumbnail.export = ready }
-    }
+    guard let export = await currentImage(of: thumbnail).export(),
+      !export.isPrepared(for: options), let ready = await export.prepared(for: options)
+    else { return }
+    keep(ready, of: id)
   }
 
+  /// Gives the file for a drag. macOS cannot wait for it, so what was not prepared is made here and
+  /// now.
   func fileForDragging(_ id: Thumbnail.ID) -> URL? {
-    guard let thumbnail = thumbnailOnScreen(id) else { return nil }
+    guard let thumbnail = thumbnail(id) else { return nil }
     // Closing now would delete the file before the other app has it.
     closeWhenSafe.remove(id)
-    return files.fileForDragging(thumbnail.export, from: .thumbnail(id))
+    let export = currentImage(of: thumbnail).exportNow()
+    if let export { keep(export, of: id) }
+    return files.fileForDragging(export, from: .thumbnail(id))
   }
 
   // MARK: Editing
 
-  /// Opens the Editor of a Thumbnail on `display`, wherever Quick Access is by then.
+  /// Shows the Editor of a Thumbnail with the keyboard. It opens on `display`, wherever Quick
+  /// Access is by then, unless it is open already.
   private func edit(_ id: Thumbnail.ID, on display: Display) async {
+    // The Thumbnail has to be there when the Editor closes.
+    closeWhenSafe.remove(id)
     // At once, so a second click cannot open a second Editor.
-    beingEdited.insert(id)
+    opening.insert(id)
     show()
-    _ = await running.newest(.saveFromThumbnail, from: .thumbnail(id))?.value
-    // The user may have closed the Thumbnail during that save.
-    if let thumbnail = thumbnails.first(where: { $0.id == id }),
-      await editors.open(thumbnail.export, from: id, on: display)
-    {
-      return
+    if let thumbnail = thumbnail(id), await editors.open(thumbnail, on: display) {
+      startEditing(id)
     }
-    beingEdited.remove(id)
+    opening.remove(id)
     show()
   }
 
-  /// Shows the Thumbnail again after its Editor closed. When something was exported, it holds that
-  /// image, so the unedited one cannot be shared by mistake. When the user undid every change, it
-  /// holds the original.
-  func bringThumbnailBack(from editor: Editor) {
-    guard let id = editor.thumbnail else { return }
-    update(id) { thumbnail in
-      if editor.isUnchanged {
-        if editor.isSaved { thumbnail.isSaved = true }
-      } else if let last = editor.lastExport {
-        let pointsPerPixel = thumbnail.sizeOnScreen.width / editor.renderer.imageBounds.width
-        thumbnail.sizeOnScreen = CGSize(
-          width: last.size.width * pointsPerPixel, height: last.size.height * pointsPerPixel)
-        thumbnail.preview = last.preview
-        thumbnail.export = last.export
-        thumbnail.isSaved = editor.isLastExportSaved
+  /// Goes to the Editor that the user chose from the menu.
+  func showEditor(_ id: Editor.ID) async {
+    guard let thumbnail = editors.thumbnail(of: id), let display else { return }
+    await edit(thumbnail, on: display)
+  }
+
+  /// The user works in the Editor now. The old picture is not shown again: the user may be about to
+  /// hide something in it.
+  private func startEditing(_ id: Thumbnail.ID) {
+    following.removeValue(forKey: id)?.cancel()
+    drawing.remove(id)
+    closeWhenSafe.remove(id)
+    update(id) { $0.preview = nil }
+  }
+
+  /// Hides the Thumbnail when its Editor gets the keyboard, and brings it back with what the Editor
+  /// shows when the keyboard goes elsewhere. Returns when it is there.
+  func setFocus(of editor: Editor, to hasFocus: Bool) async {
+    let id = editor.thumbnail
+    guard editors.hasWindow(editor), editors.hasFocus(id) != hasFocus else { return }
+    editors.setFocus(of: editor, to: hasFocus)
+    if hasFocus {
+      startEditing(id)
+      show()
+    } else {
+      await bringBack(editor)
+      if editors.hasWindow(editor), !editors.hasFocus(id) { follow(editor) }
+    }
+  }
+
+  /// Shows the Thumbnail with a picture of what `editor` shows. When the picture takes long, an
+  /// empty card comes first.
+  private func bringBack(_ editor: Editor) async {
+    let id = editor.thumbnail
+    drawing.insert(id)
+    let wait = Task {
+      try await clock.wait(for: Self.longestWaitForPicture)
+      stopWaiting(for: id)
+    }
+    await drawPicture(of: editor)
+    wait.cancel()
+    stopWaiting(for: id)
+    show()
+  }
+
+  private func stopWaiting(for id: Thumbnail.ID) {
+    if drawing.remove(id) != nil { show() }
+  }
+
+  private func drawPicture(of editor: Editor) async {
+    let size = editor.sizeOnScreen
+    let preview = await editor.renderer.preview(
+      of: editor.content, fitting: Thumbnail.previewLimit)
+    // Not when the user went back to the Editor in the meantime.
+    guard !editors.hasFocus(editor.thumbnail) else { return }
+    update(editor.thumbnail) {
+      $0.preview = preview
+      $0.sizeOnScreen = size
+    }
+  }
+
+  /// Keeps the picture up to date while the Editor is open. A drag can go on after the keyboard
+  /// went to another app.
+  private func follow(_ editor: Editor) {
+    let id = editor.thumbnail
+    following[id]?.cancel()
+    var last = editor.content
+    let changes = Observations { editor.content }
+    following[id] = Task {
+      for await content in changes where content != last {
+        guard !Task.isCancelled else { return }
+        last = content
+        await drawPicture(of: editor)
+        show()
       }
     }
-    beingEdited.remove(id)
+  }
+
+  /// Closes the window of `editor`. The Thumbnail comes back at once, and gets the edited image as
+  /// soon as it is ready. Until then the Editor stays without a window, so nothing can give away
+  /// the unedited image.
+  func close(_ editor: Editor) async {
+    let id = editor.thumbnail
+    guard editors.hasWindow(editor) else { return }
+    following.removeValue(forKey: id)?.cancel()
+    editor.finishTyping()
+    editors.closeWindow(of: editor)
+    await bringBack(editor)
+
+    guard let image = editors.currentImage(of: id), let export = await image.export(),
+      // The user may have opened or closed it again, or closed the Thumbnail.
+      editors.editor(of: id) === editor, !editors.hasWindow(editor), editor.imageID == export.id
+    else { return }
+    update(id) { thumbnail in
+      thumbnail.edits = editor.edits
+      thumbnail.edited = editor.isUnchanged ? nil : export
+    }
+    editors.forget(editor)
     show()
+    await deleteUnusedFiles()
   }
 
   // MARK: After-Capture Actions
@@ -269,42 +425,35 @@ final class QuickAccess {
   ) async -> Bool {
     var thumbnail = new
     let id = new.id
-    // As after a click on Edit: the Thumbnail waits until the Editor closes. From the start, so it
-    // does not appear for a moment.
-    if actions.contains(.openEditor) { beingEdited.insert(id) }
-    if actions.contains(.showThumbnail) { add(new, on: display) }
+    // What the user edits in the meantime is not what these actions are for.
+    let image = CurrentImage.ready(new.export)
+    // As after a click on Edit: from the start, so the Thumbnail does not appear for a moment.
+    if actions.contains(.openEditor) { opening.insert(id) }
+    let hasThumbnail = !actions.isDisjoint(with: [.showThumbnail, .openEditor])
+    if hasThumbnail { add(new, on: display) }
 
     var results: [Bool] = []
-    if actions.contains(.copy) { results.append(await copy(new)) }
-    if actions.contains(.pin) { results.append(await pin(new, on: display)) }
+    if actions.contains(.copy) { results.append(await copy(image, of: id)) }
+    if actions.contains(.pin) {
+      results.append(await pin(image, of: id, sizeOnScreen: new.sizeOnScreen, on: display))
+    }
     // After the quick ones, because a disk can be slow and the first save asks for a folder.
     if actions.contains(.save) {
-      thumbnail.isSaved = await saveOnce(new)
-      results.append(thumbnail.isSaved)
+      let isSaved = await saveOnce(image, of: id)
+      if isSaved { thumbnail.savedImages.insert(image.id) }
+      results.append(isSaved)
     }
     let allWorked = !results.contains(false)
-    if !allWorked, !actions.contains(.showThumbnail) { add(thumbnail, on: display) }
+    if !allWorked, !hasThumbnail { add(thumbnail, on: display) }
     // Last, so its window ends in front.
-    if actions.contains(.openEditor) { await openEditor(for: thumbnail, on: display) }
+    if actions.contains(.openEditor) { await edit(id, on: display) }
     return allWorked
   }
 
   /// Saves, unless the user did that from the Thumbnail in the meantime.
-  private func saveOnce(_ thumbnail: Thumbnail) async -> Bool {
-    if let save = running.newest(.saveFromThumbnail, from: .thumbnail(thumbnail.id)) {
-      return await save.value
-    }
-    if thumbnails.contains(where: { $0.id == thumbnail.id && $0.isSaved }) { return true }
-    return await save(thumbnail)
-  }
-
-  /// Opens the Editor after a Capture, with or without a Thumbnail to return to.
-  private func openEditor(for thumbnail: Thumbnail, on display: Display) async {
-    if thumbnails.contains(where: { $0.id == thumbnail.id }) {
-      return await edit(thumbnail.id, on: display)
-    }
-    let isOpen = await editors.open(thumbnail.export, from: nil, on: display)
-    beingEdited.remove(thumbnail.id)
-    if !isOpen { add(thumbnail, on: display) }
+  private func saveOnce(_ image: CurrentImage, of id: Thumbnail.ID) async -> Bool {
+    if let save = runningSave(of: image, from: id) { return await save.value }
+    if thumbnail(id)?.savedImages.contains(image.id) == true { return true }
+    return await save(image, of: id)
   }
 }

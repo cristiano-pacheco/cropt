@@ -66,7 +66,7 @@ struct AfterCaptureTests {
 
     if let editor = cropt.editorWindows.open.first {
       await cropt.controller.perform(.close, in: editor)
-      #expect(cropt.quickAccess.thumbnails.count == (showsThumbnail ? 1 : 0))
+      #expect(cropt.quickAccess.thumbnails.count == 1, "An Editor always has a Thumbnail")
     }
     if showsThumbnail {
       #expect(newestButtons.contains("Saved") == actions.contains(.save))
@@ -109,7 +109,7 @@ struct AfterCaptureTests {
 
   // MARK: The Editor without a Thumbnail
 
-  @Test("An Editor opened without a Thumbnail exports as usual and leaves nothing behind")
+  @Test("An Editor that opened alone exports as usual and leaves nothing behind")
   func editorAlone() async throws {
     settings[.afterCaptureActions] = [.openEditor]
     settings[.copyMode] = .imageAndFile
@@ -117,17 +117,14 @@ struct AfterCaptureTests {
     let editor = try #require(cropt.editorWindows.open.first)
     editor.chooseCropRatio(.wide)
 
-    await cropt.controller.perform(.close, in: editor)
-    #expect(cropt.user.messages.map(\.actionTitle) == ["Discard Changes"])
-    #expect(cropt.editorWindows.open.count == 1)
-
     await cropt.controller.perform(.copy, in: editor)
     let copied = try KnownImage.decode(try #require(cropt.clipboard.png))
     #expect(copied.height == Int(editor.content.crop.height))
     await cropt.controller.perform(.close, in: editor)
 
     #expect(cropt.editorWindows.open.isEmpty)
-    #expect(cropt.quickAccess.thumbnails.isEmpty)
+    let id = try #require(cropt.quickAccess.thumbnails.first?.id)
+    await cropt.controller.perform(.close, on: id)
     cropt.clipboard.replaceFromAnotherApp()
     await cropt.capture()
     #expect(disk.files.isEmpty)
@@ -144,7 +141,7 @@ struct AfterCaptureTests {
     await cropt.controller.perform(.close, in: editor)
 
     let thumbnail = try #require(cropt.quickAccess.thumbnails.first)
-    #expect(thumbnail.preview.height == Int(editor.content.crop.height))
+    #expect(thumbnail.preview?.height == Int(editor.content.crop.height))
   }
 
   // MARK: Nothing chosen
