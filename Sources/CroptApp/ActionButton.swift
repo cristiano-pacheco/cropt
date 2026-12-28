@@ -9,7 +9,7 @@ class ActionButton: NSButton {
   func showIcon(_ symbol: String) {
     toolTip = title
     setAccessibilityLabel(title)
-    contentTintColor = .black
+    contentTintColor = DesignColor.text.nsColor
     // Without its icon, the button still shows its title.
     guard let icon = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) else {
       return

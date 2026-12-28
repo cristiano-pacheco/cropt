@@ -8,7 +8,7 @@ extension NSView {
   func drawCard(cornerRadius: CGFloat, edge: CGFloat = 0.75) {
     let card = NSBezierPath(
       roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: cornerRadius, yRadius: cornerRadius)
-    NSColor.white.setFill()
+    DesignColor.surface.nsColor.setFill()
     card.fill()
     NSColor(white: edge, alpha: 1).setStroke()
     card.stroke()

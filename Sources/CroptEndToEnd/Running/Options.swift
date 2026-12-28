@@ -20,6 +20,7 @@ struct Options {
       --rounds N      run everything N times
       --real-focus    the scenarios that show windows and take the keyboard. Do not use the
                       Mac meanwhile
+      --keep          keep the pictures in .build/e2e also when nothing fails
       --list          show the names
     """
 
@@ -27,6 +28,8 @@ struct Options {
   /// With real focus, the scale is that of the display.
   var scales: [Int] { chosenScale.map { [$0] } ?? (focus == .real ? [1] : [1, 2]) }
   private(set) var rounds = 1
+  /// Whether the pictures stay when nothing fails, to look at a screen while working on it.
+  private(set) var keepsPictures = false
   /// Where one scenario keeps its files.
   private(set) var folder = FileManager.default.temporaryDirectory
   var evidence: URL {
@@ -61,6 +64,7 @@ struct Options {
       switch argument {
       case "--help": command = .help
       case "--list": command = .list
+      case "--keep": keepsPictures = true
       case "--real-focus": focus = .real
       case "--another-app": command = .beAnotherApp
       case "--rounds": rounds = try number(argument)

@@ -78,6 +78,19 @@ When something already on screen must follow the setting, do that in `AppControl
 
 [docs/exports.md](docs/exports.md) explains the After-Capture Actions, the Export options and their order, and how long temporary files exist. For a new option, add a setting as above, a property of `ExportOptions` that reads it, and a step in `applying(_:pixelsPerPoint:)`.
 
+### Change how Cropt looks
+
+Everything that is drawn takes its colours, sizes, fonts, shadows and motion from `Sources/CroptApp/Design`. Never write a colour by hand. [docs/design/design.md](docs/design/design.md), section 2, says what each is for.
+
+| Name | What it is |
+| --- | --- |
+| `DesignColor`, `Metrics`, `Typeface`, `Elevation`, `Motion` | The values, for SwiftUI and AppKit |
+| `PillButton`, `IconPill`, `IconPillGroup`, `ToolCapsule`, `designField` | The controls. `PillActionButton` is the pill for AppKit |
+| `Slot`, `PopoverMenu` | A pill that opens a popover inside its window, so the window keeps the keyboard |
+| `DisplayOptions` | Increase Contrast and Reduce Motion. A window's root view needs `followingDisplayOptions()` |
+
+`scripts/e2e.sh "The controls work" --keep` leaves a picture of every control in every state in `.build/e2e`. In any scenario, `user.keepPicture(of:as:)` keeps a picture of a window in the same way.
+
 ### Add an Annotation
 
 An Annotation is a value the Editor keeps in order, from bottom to top. Undo keeps earlier copies of the whole list, so it needs no code of its own.
