@@ -54,7 +54,7 @@ extension ClosedShape {
   }
 
   static func example(in box: CGRect, style: AnnotationStyle) -> (any Annotation)? {
-    Self(box: box, style: style)
+    Self(id: AnnotationID(), box: box, style: style)
   }
 
   func contains(_ point: CGPoint, tolerance: CGFloat) -> Bool {

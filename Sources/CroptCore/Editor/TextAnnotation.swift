@@ -3,7 +3,7 @@ import CoreText
 
 /// What the user wrote on the image. It has as many lines as the user made: it never breaks one.
 struct TextAnnotation: ScaledFromCorners {
-  let id = AnnotationID()
+  var id = AnnotationID()
   var text: String
   /// Where its letters begin, at the top left corner of the first line. A box around them reaches
   /// further, so the letters stay where they are when the user chooses another look.
@@ -171,15 +171,27 @@ extension AnnotationChoice.Option {
     title: "Code label", symbol: "chevron.left.forwardslash.chevron.right")
 }
 
-/// Chooses where to write: in the text under the pointer, or in a new one.
+/// Chooses where to write: in the text under the pointer, or in a new one. The selected text can also
+/// be moved.
 private struct TextPress: EditorDrag {
   private let content: EditorContent
   private let text: TextAnnotation
+  /// Moves the text when this is a drag and not a click.
+  private var move: SelectionDrag?
 
-  init(_ press: EditorPress) {
+  static func start(_ press: EditorPress) -> any EditorDrag {
+    let drag = SelectionDrag(selectedAt: press)
+    if let drag, drag.isResizing { return drag }
+    return TextPress(press, moving: drag)
+  }
+
+  private init(_ press: EditorPress, moving move: SelectionDrag?) {
     content = press.content
+    self.move = move
     let hit = content.annotation(at: press.point, tolerance: press.tolerance)
-    if let hit = hit as? TextAnnotation {
+    if move != nil, let selected = press.selected as? TextAnnotation {
+      text = selected
+    } else if let hit = hit as? TextAnnotation {
       text = hit
     } else {
       // The pointer shows where the middle of the first line begins.
@@ -191,15 +203,19 @@ private struct TextPress: EditorDrag {
     }
   }
 
-  var selection: AnnotationID? { text.id }
-  var textToWrite: TextAnnotation? { text }
+  var selection: AnnotationID? { move?.selection ?? text.id }
+  var textToWrite: TextAnnotation? { move?.hasMoved == true ? nil : text }
 
-  func content(at point: CGPoint) -> EditorContent { content }
+  mutating func content(at point: CGPoint) -> EditorContent { content(at: point, with: []) }
+
+  mutating func content(at point: CGPoint, with modifiers: DragModifiers) -> EditorContent {
+    move?.content(at: point, with: modifiers) ?? content
+  }
 }
 
 extension EditorTool {
   /// Writes.
   static let text = EditorTool(
-    title: "Text", symbol: "textformat", key: "t", kind: TextAnnotation.self
-  ) { SelectionDrag(handleAt: $0) ?? TextPress($0) }
+    title: "Text", symbol: "textformat", key: "t", movesSelected: true, kind: TextAnnotation.self
+  ) { TextPress.start($0) }
 }

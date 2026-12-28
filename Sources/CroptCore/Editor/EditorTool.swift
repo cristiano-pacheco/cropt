@@ -16,6 +16,8 @@ public struct EditorTool: Identifiable, Sendable {
   /// Whether an Editor can open with it. Set it to `false` for a tool that is needed only now and
   /// then and has to be left again.
   var canStart = true
+  /// Whether it takes hold of the selected Annotation. The others always draw, or take hold of any.
+  var movesSelected = false
   /// The kind of Annotation it draws, or `nil`. It decides what the toolbar offers.
   var kind: (any Annotation.Type)?
   /// Starts a drag, or returns `nil` when there is nothing to take hold of.
@@ -34,13 +36,13 @@ public struct EditorTool: Identifiable, Sendable {
     title: "Crop", symbol: "crop", key: "c", showsWholeImage: true, canStart: false
   ) { CropDrag($0) }
 
-  /// Makes a tool that draws one Annotation with each drag. It can also take hold of the handles of
-  /// the selected one, so the user can correct what was just drawn.
+  /// Makes a tool that draws one Annotation with each drag. It can also take hold of the selected one,
+  /// so the user can correct what was just drawn.
   static func drawing<Kind: DrawnByDragging>(
     _ kind: Kind.Type, title: String, symbol: String, key: Character
   ) -> EditorTool {
-    EditorTool(title: title, symbol: symbol, key: key, kind: kind) {
-      SelectionDrag(handleAt: $0) ?? DrawingDrag<Kind>($0)
+    EditorTool(title: title, symbol: symbol, key: key, movesSelected: true, kind: kind) {
+      SelectionDrag(selectedAt: $0) ?? DrawingDrag<Kind>($0)
     }
   }
 }

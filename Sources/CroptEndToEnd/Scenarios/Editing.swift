@@ -233,7 +233,7 @@ extension Scenario {
     },
   ]
 
-  private static func color(_ name: String) throws -> AnnotationColor {
+  static func color(_ name: String) throws -> AnnotationColor {
     guard let color = AnnotationColor.palette.first(where: { $0.name == name })?.color else {
       throw Failure("there is no colour “\(name)”")
     }
