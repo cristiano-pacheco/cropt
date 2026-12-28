@@ -101,7 +101,7 @@ struct PinTests {
 
     try await pinNewestThumbnail()
     let pin = try #require(cropt.pins.pins.first)
-    cropt.controller.perform(.setOpacity(.lowest), on: pin.id)
+    await cropt.controller.perform(.setOpacity(.lowest), on: pin.id)
     _ = try await cropt.copyNewestThumbnail()
 
     #expect(cropt.quickAccess.thumbnails.count == 1)
@@ -119,7 +119,7 @@ struct PinTests {
     #expect(cropt.quickAccess.thumbnails.isEmpty)
     let pin = try #require(cropt.pins.pins.first)
     #expect(try KnownImage.rows(of: pin.image).last?.last?.green == 19)
-    cropt.controller.perform(.setOpacity(.low), on: pin.id)
+    await cropt.controller.perform(.setOpacity(.low), on: pin.id)
     #expect(cropt.pins.pins.map(\.opacity) == [.low])
   }
 
@@ -131,7 +131,7 @@ struct PinTests {
     try await pinNewestThumbnail()
     try await pinNewestThumbnail()
 
-    cropt.controller.perform(
+    await cropt.controller.perform(
       .setOpacity(.high), on: try #require(cropt.pins.pins.last).id)
 
     #expect(cropt.pins.pins.map(\.opacity) == [.full, .high])
@@ -153,7 +153,7 @@ struct PinTests {
     weak let image = cropt.pins.pins.first?.image
     #expect(image != nil)
 
-    cropt.controller.perform(.close, on: first)
+    await cropt.controller.perform(.close, on: first)
 
     #expect(cropt.pins.pins.map(\.id) == [second])
     #expect(image == nil, "Nothing keeps the image of a closed Pin in memory")
@@ -165,7 +165,7 @@ struct PinTests {
     try await pinNewestThumbnail()
     #expect(disk.files.isEmpty)
 
-    cropt.controller.perform(.close, on: try #require(cropt.pins.pins.first).id)
+    await cropt.controller.perform(.close, on: try #require(cropt.pins.pins.first).id)
 
     #expect(disk.files.isEmpty)
   }

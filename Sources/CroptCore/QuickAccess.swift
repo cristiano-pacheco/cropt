@@ -24,6 +24,9 @@ final class QuickAccess {
 
   /// Oldest first. Those that are not on screen are here too.
   private var thumbnails: [Thumbnail] = []
+  /// The Captures that are only in a Pin: their Thumbnail never appeared, or is too long closed to
+  /// come back. They stay in `thumbnails`, so the Pin can still open the Editor.
+  private var onlyPinned: Set<Thumbnail.ID> = []
   /// Where the stack is: the display of the newest Capture.
   private var display: Display?
   /// How the stack was last shown.
@@ -53,6 +56,11 @@ final class QuickAccess {
   private var dragged: [Thumbnail.ID: Export.ID] = [:]
   /// Take away what a button says after a copy or save.
   private var confirmations: [Thumbnail.ID: Task<Void, Never>] = [:]
+  /// The same for Pins.
+  private var pinConfirmations: [Pin.ID: Task<Void, Never>] = [:]
+  /// The Pins the user closed while they were the only place of a Capture that was being saved or
+  /// copied. They close once that worked.
+  private var pinsToClose: Set<Pin.ID> = []
 
   private struct Closing {
     let reason: Receipt.Reason
@@ -138,9 +146,13 @@ final class QuickAccess {
     thumbnail(id) != nil && !opening.contains(id) && !drawing.contains(id) && !editors.hasFocus(id)
   }
 
-  /// The Thumbnail, unless it is closed.
+  /// The Thumbnail, unless it is closed or was never there.
   private func thumbnail(_ id: Thumbnail.ID) -> Thumbnail? {
-    recentlyClosed.contains(id) ? nil : thumbnails.first { $0.id == id }
+    isClosed(id) ? nil : thumbnails.first { $0.id == id }
+  }
+
+  private func isClosed(_ id: Thumbnail.ID) -> Bool {
+    recentlyClosed.contains(id) || onlyPinned.contains(id)
   }
 
   /// Changes one Thumbnail, also one that is recently closed.
@@ -179,10 +191,10 @@ final class QuickAccess {
   }
 
   /// The Captures in a Thumbnail that quitting would lose, also because of edits that never left
-  /// Cropt. Those recently closed do not count: the user closed them.
+  /// Cropt. Those that are closed do not count here. A Pin of one counts in `PinBoard`.
   var unkeptCaptures: Set<CaptureInfo.ID> {
     Set(
-      thumbnails.filter { !recentlyClosed.contains($0.id) }
+      thumbnails.filter { !isClosed($0.id) }
         .filter { !(imageID(of: $0).map(kept.contains) ?? false) }
         .map(\.original.info.id))
   }
@@ -384,7 +396,7 @@ final class QuickAccess {
     _ image: CurrentImage, of id: Thumbnail.ID, sizeOnScreen: CGSize, on display: Display
   ) async -> Bool {
     let hasWorked = await run(.pin, on: id) { [self] in
-      await pinBoard.pin(await image.export(), sizeOnScreen: sizeOnScreen, on: display)
+      await pinBoard.pin(await image.export(), of: id, sizeOnScreen: sizeOnScreen, on: display)
     }
     await closeIfSafe(id)
     return hasWorked
@@ -396,8 +408,92 @@ final class QuickAccess {
     _ kind: RunningWork.Kind, on id: Thumbnail.ID, _ work: @escaping @MainActor () async -> Bool
   ) async -> Bool {
     let hasWorked = await running.run(kind, from: .thumbnail(id), work)
+    closeWaitingPins(of: id, hasWorked: hasWorked)
     if !hasWorked { closeWhenSafe[id] = nil }
     return hasWorked
+  }
+
+  // MARK: Pins
+
+  /// Does what the user asked for with one Pin, and returns when it is done.
+  func perform(_ action: PinAction, on id: Pin.ID) async {
+    guard let pin = pinBoard.pin(id) else { return }
+    // Exactly what the Pin shows, which can be older than what the Editor shows.
+    let image = CurrentImage.ready(pin.export)
+    switch action {
+    case .copy:
+      if await copy(image, of: pin.thumbnail) { confirm(.copy, on: id) }
+      await closeIfSafe(pin.thumbnail)
+      await deleteUnusedFiles()
+    case .save:
+      guard runningSave(of: image, from: pin.thumbnail) == nil else { return }
+      if await save(image, of: pin.thumbnail) { confirm(.save, on: id) }
+      await closeIfSafe(pin.thumbnail)
+    case .edit:
+      pinsToClose.remove(id)
+      recentlyClosed.remove(pin.thumbnail)
+      onlyPinned.remove(pin.thumbnail)
+      if display == nil { display = pin.display }
+      await edit(pin.thumbnail, on: pin.display)
+    case .setOpacity(let opacity):
+      pinBoard.setOpacity(of: id, to: opacity)
+    case .close:
+      closePins([id])
+    case .closeAll:
+      let lost = capturesOnly(in: pinBoard.ids).count
+      if lost > RecentlyClosed.most {
+        let question = AppMessage.closingLosesCaptures(lost, kept: RecentlyClosed.most)
+        guard await messages.present(question) else { return }
+      }
+      closePins(pinBoard.ids)
+    }
+  }
+
+  /// Closes Pins. A Capture that is nowhere else then goes to Recently Closed, with a Receipt.
+  private func closePins(_ all: [Pin.ID]) {
+    // Closing those now would lose the Capture if something fails.
+    let busy = capturesOnly(in: all).filter { running.isRunning(from: .thumbnail($0)) }
+    let waiting = all.filter { pinBoard.pin($0).map { busy.contains($0.thumbnail) } ?? false }
+    pinsToClose.formUnion(waiting)
+    let ids = all.filter { !waiting.contains($0) }
+    guard let first = ids.lazy.compactMap(pinBoard.pin).first else { return }
+
+    let captures = capturesOnly(in: ids)
+    if display == nil { display = first.display }
+    for id in ids { pinConfirmations.removeValue(forKey: id)?.cancel() }
+    pinBoard.close(Set(ids))
+    for id in captures {
+      onlyPinned.remove(id)
+      recentlyClosed.remove(id)
+    }
+    recentlyClosed.add(captures, because: .closed)
+    show()
+  }
+
+  private func closeWaitingPins(of id: Thumbnail.ID, hasWorked: Bool) {
+    let waiting = pinsToClose.filter { pinBoard.pin($0)?.thumbnail == id }
+    if hasWorked, running.isRunning(from: .thumbnail(id)) { return }
+    pinsToClose.subtract(waiting)
+    if hasWorked { closePins(Array(waiting)) }
+  }
+
+  /// The Captures that have no Thumbnail, and no Pin besides `ids`. Oldest first.
+  private func capturesOnly(in ids: [Pin.ID]) -> [Thumbnail.ID] {
+    let closing = Set(ids.compactMap { pinBoard.pin($0)?.thumbnail })
+    let others = pinBoard.ids.filter { !ids.contains($0) }
+    let staying = Set(others.compactMap { pinBoard.pin($0)?.thumbnail })
+    return thumbnails.map(\.id).filter {
+      closing.contains($0) && !staying.contains($0) && isClosed($0)
+    }
+  }
+
+  private func confirm(_ action: PinAction, on id: Pin.ID) {
+    pinBoard.confirm(action, on: id)
+    pinConfirmations[id]?.cancel()
+    pinConfirmations[id] = Task {
+      try? await clock.wait(for: Self.confirmationTime)
+      if !Task.isCancelled { pinBoard.confirm(nil, on: id) }
+    }
   }
 
   // MARK: Recently Closed
@@ -434,8 +530,12 @@ final class QuickAccess {
     show()
   }
 
-  /// Forgets a Capture for good.
+  /// Forgets a Capture for good, unless a Pin still shows it.
   private func discard(_ id: Thumbnail.ID) {
+    guard !pinBoard.hasPin(of: id) else {
+      onlyPinned.insert(id)
+      return
+    }
     if let editor = editors.editor(of: id) {
       following.removeValue(forKey: id)?.cancel()
       if editors.hasWindow(editor) { editors.closeWindow(of: editor) }
@@ -671,7 +771,13 @@ final class QuickAccess {
     // As after a click on Edit: from the start, so the Thumbnail does not appear for a moment.
     if actions.contains(.openEditor) { opening.insert(id) }
     let hasThumbnail = !actions.isDisjoint(with: [.showThumbnail, .openEditor])
-    if hasThumbnail { add(new, on: display) }
+    if hasThumbnail {
+      add(new, on: display)
+    } else if actions.contains(.pin) {
+      // The Pin has to find its Capture.
+      onlyPinned.insert(id)
+      thumbnails.append(new)
+    }
 
     var results: [Bool] = []
     if actions.contains(.copy) { results.append(await copy(image, of: id)) }
@@ -685,7 +791,12 @@ final class QuickAccess {
       results.append(isSaved)
     }
     let allWorked = !results.contains(false)
-    if !allWorked, !hasThumbnail { add(thumbnail, on: display) }
+    if !allWorked, onlyPinned.remove(id) != nil {
+      self.display = display
+      show()
+    } else if !allWorked, !thumbnails.contains(where: { $0.id == id }) {
+      add(thumbnail, on: display)
+    }
     // Last, so its window ends in front.
     if actions.contains(.openEditor) { await edit(id, on: display) }
     return allWorked
