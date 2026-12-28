@@ -18,12 +18,36 @@ enum Lettering {
 
   /// Sets `text`, which has no line breaks, in one line.
   static func line(_ text: String, font: CTFont, color: AnnotationColor) -> CTLine {
+    CTLineCreateWithAttributedString(attributed(text, font: font, color: color))
+  }
+
+  /// Sets `text`, which has no line breaks, in as many lines as it needs to stay within `limit`. A
+  /// line ends after a word. Only a word that is too long for a line is divided.
+  static func lines(
+    _ text: String, font: CTFont, color: AnnotationColor, limit: CGFloat?
+  ) -> [CTLine] {
+    guard let limit else { return [line(text, font: font, color: color)] }
+    let letters = attributed(text, font: font, color: color)
+    let setter = CTTypesetterCreateWithAttributedString(letters)
+    var lines: [CTLine] = []
+    var start = 0
+    repeat {
+      let count = max(
+        CTTypesetterSuggestLineBreak(setter, start, limit), min(1, letters.length - start))
+      lines.append(CTTypesetterCreateLine(setter, CFRange(location: start, length: count)))
+      start += count
+    } while start < letters.length
+    return lines
+  }
+
+  private static func attributed(
+    _ text: String, font: CTFont, color: AnnotationColor
+  ) -> NSAttributedString {
     let attributes: [NSAttributedString.Key: Any] = [
       kCTFontAttributeName as NSAttributedString.Key: font,
       kCTForegroundColorAttributeName as NSAttributedString.Key: color.cgColor,
     ]
-    return CTLineCreateWithAttributedString(
-      NSAttributedString(string: text, attributes: attributes))
+    return NSAttributedString(string: text, attributes: attributes)
   }
 }
 

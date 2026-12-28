@@ -17,9 +17,9 @@ extension Scenario {
       let window = editor.window
       try await user.checkPicture(of: window, as: "editor/idle")
       try await user.addExampleMarks(in: editor)
-      try await editor.click(at: user.pixels(674, 235))
       try await user.checkPicture(of: window, as: "editor/arrow-selected")
-      try await editor.click(at: user.pixels(500, 86))
+      try await editor.choose("Select")
+      try await editor.click(at: user.pixels(800, 86))
       try await user.checkPicture(of: window, as: "editor/box-selected")
       try await editor.choose("Text")
       try await editor.click(at: user.pixels(300, 440))
@@ -77,6 +77,7 @@ extension Scenario {
           x: window.frame.minX, y: window.frame.maxY - 60, width: window.frame.width, height: 60))
       await user.press(.escape)
       try await user.click("Apply", in: editor)
+      user.leaveAll()
       try await user.checkPicture(of: window, as: "editor/cropped")
     },
 
@@ -109,14 +110,19 @@ extension Scenario {
       for (index, style) in ["Label", "Outlined", "Plain", "Code label"].enumerated() {
         try await user.click("Text style", in: editor)
         try await user.click(style, in: editor)
-        try await editor.click(at: user.pixels(250, 430 + index * 32))
+        try await editor.click(at: user.pixels(250, 424 + index * 32))
         await user.type(style)
-        try await editor.click(at: user.pixels(80, 500))
+        // Leaves the typing, then the text, so the next style is not for this one.
+        for _ in 1...2 { await user.press(.escape) }
+        try await editor.choose("Text")
       }
-      try await editor.click(at: user.pixels(600, 440))
+      try await user.click("Text style", in: editor)
+      try await user.click("Label", in: editor)
+      try await user.click("Colour", in: editor)
+      try await user.click("Blue", in: editor)
+      try await editor.click(at: user.pixels(640, 440))
       await user.type("A long note goes on in the next line at the edge of the image")
-      try await editor.click(at: user.pixels(80, 500))
-      try await editor.choose("Select")
+      for _ in 1...3 { await user.press(.escape) }
       try await user.checkPicture(of: editor.window, as: "marks/all")
     },
 
@@ -133,7 +139,7 @@ extension Scenario {
         try await editor.drag(from: user.pixels(x, 400), to: user.pixels(x + 40, 380))
         try await editor.drag(from: user.pixels(x + 90, 400), to: user.pixels(x + 104, 394))
       }
-      try await editor.choose("Select")
+      for _ in 1...2 { await user.press(.escape) }
       try await user.checkPicture(of: editor.window, as: "marks/spotlight")
     },
   ]
@@ -247,13 +253,15 @@ extension Scenario {
     },
 
     Scenario("Pictures of a scrolling Capture", showing: .light) { user in
-      try await user.chooseFromMenuBar("Capture Scrolling")
+      try await user.chooseFromMenuBar("Capture Scrolling Content")
       try await user.selectArea(ExampleScreen.light.page)
       let controls = try await user.find("the scrolling controls") {
-        user.windows.first { !$0.controls.filter { $0.isCalled("Done") }.isEmpty }
+        user.windows.first { !$0.controls.filter { $0.isCalled("Finish") }.isEmpty }
       }
       try await user.checkPicture(of: controls, as: "overlay/scrolling")
-      try await user.click("Cancel", in: controls)
+      try await user.click("Finish", in: controls)
+      _ = try await user.thumbnail()
+      user.capturesToLose = 1
     },
   ]
 

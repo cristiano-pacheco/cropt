@@ -31,16 +31,3 @@ extension AppSettings {
     Binding(get: { self[key] }, set: { self[key] = $0 })
   }
 }
-
-/// A short explanation inside a section. Darker than the usual grey, so it is easy to read.
-struct SettingsNote: View {
-  private let text: String
-
-  init(_ text: String) {
-    self.text = text
-  }
-
-  var body: some View {
-    Text(text).foregroundStyle(Color(white: 0.25))
-  }
-}

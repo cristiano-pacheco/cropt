@@ -29,7 +29,6 @@ final class EditorTextView: NSTextView {
     self.handlers = handlers
     storage = NSTextStorage(string: field.text)
     let layout = LayoutWithoutLetters()
-    // Lines end only where the user ends them.
     let container = NSTextContainer(size: CGSize(width: 1_000_000, height: 1_000_000))
     container.lineFragmentPadding = 0
     layout.addTextContainer(container)
@@ -72,6 +71,9 @@ final class EditorTextView: NSTextView {
       typingAttributes = new
     }
     insertionPointColor = NSColor(cgColor: field.color.cgColor) ?? .black
+
+    // Lines end where they do in the image.
+    unsafe textContainer?.size.width = field.lineLimit ?? 1_000_000
 
     // Measured in pixels of the image, so the letters are as wide here as in the image: macOS
     // spaces them differently at each size.
