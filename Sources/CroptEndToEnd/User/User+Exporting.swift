@@ -14,6 +14,11 @@ extension User {
     return try Picture(contentsOf: try mac.folder.takeNewFile())
   }
 
+  /// Waits for an image on the clipboard.
+  func copiedPicture(file: String = #fileID, line: Int = #line) async throws -> Picture {
+    try await find("an image on the clipboard", file: file, line: line) { mac.clipboard.picture }
+  }
+
   /// Checks that Cropt made the JPG before the drag, and not while the main thread, and with it
   /// everything on screen, waits. Call it once the pointer is over the control called `name`.
   ///

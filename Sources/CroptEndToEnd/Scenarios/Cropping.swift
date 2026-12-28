@@ -22,17 +22,130 @@ extension Scenario {
       let editor = try await user.edit()
       try await editor.choose("Crop")
       try await editor.drag(from: CGPoint(x: 6, y: 6), to: CGPoint(x: 300, y: 250))
-      await user.press(.enter)
+      try await user.click("Apply", in: editor)
 
       try await user.click("Save", in: editor)
-      let saved = try await user.savedPicture()
       let crop = CGRect(x: 6, y: 6, width: 294, height: 244)
-      try user.knownFailure(
-        "A crop drawn from the corner of the image gives the opposite part", ticket: 311,
-        today: "but is \(picture.width - 294) × \(picture.height - 244)"
-      ) {
-        try check(saved, is: picture.cropped(to: crop), "the file")
+      try check(await user.savedPicture(), is: picture.cropped(to: crop), "the file")
+    },
+
+    Scenario("Start the first crop at every corner and edge") { user in
+      // This one does not fit in the window at 100%.
+      let picture = try await user.captureArea(CGRect(x: 20, y: 50, width: 1400, height: 800))
+      let editor = try await user.edit()
+      try await editor.choose("Crop")
+      let (width, height) = (CGFloat(picture.width), CGFloat(picture.height))
+      let end = CGPoint(x: (width * 0.4).rounded(), y: (height * 0.4).rounded())
+      for x in [6, width / 2, width - 6] as [CGFloat] {
+        for y in [6, height / 2, height - 6] as [CGFloat]
+        where x != width / 2 || y != height / 2 {
+          try await editor.drag(from: CGPoint(x: x, y: y), to: end)
+          // The pointer moves in points, so a pixel can fall between two of them.
+          try await user.checkCrop(
+            width: abs(x - end.x), height: abs(y - end.y), within: 2, in: editor)
+          try await user.click("Reset", in: editor)
+        }
       }
     },
+
+    Scenario("Finish a crop, and cancel one with the button and with Escape") { user in
+      let picture = try await user.captureArea()
+      let editor = try await user.edit()
+      try await editor.choose("Crop")
+      try await editor.drag(from: CGPoint(x: 100, y: 80), to: CGPoint(x: 400, y: 280))
+      try await editor.click(at: CGPoint(x: 200, y: 200), times: 2)
+
+      try await editor.choose("Crop")
+      try await editor.drag(from: CGPoint(x: 200, y: 200), to: CGPoint(x: 260, y: 220))
+      try await user.click("Cancel", in: editor)
+      try await editor.choose("Crop")
+      try await editor.drag(from: CGPoint(x: 100, y: 180), to: CGPoint(x: 50, y: 180))
+      await user.press(.escape)
+
+      // The first session was one step, and the others left none.
+      try await user.click("Undo", in: editor)
+      try await editor.choose("Crop")
+      try await user.checkCrop(width: 600, height: 400, in: editor)
+      try await user.click("Cancel", in: editor)
+      try await user.click("Redo", in: editor)
+      await user.pressCommand("s")
+      let crop = CGRect(x: 100, y: 80, width: 300, height: 200)
+      try check(await user.savedPicture(), is: picture.cropped(to: crop), "the file")
+    },
+
+    Scenario("Crop to an exact size with a ratio, and copy without applying") { user in
+      let picture = try await user.captureArea()
+      let editor = try await user.edit()
+      try await editor.choose("Crop")
+      try await user.click("Proportions", in: editor, choosing: "16:9")
+      try await user.click("Width", in: editor)
+      await user.type("320")
+      await user.press(.enter)
+      try await user.checkCrop(width: 320, height: 180, in: editor)
+
+      try await user.click("Height", in: editor)
+      await user.type("9999")
+      await user.press(.enter)
+      _ = try await user.control("Only whole numbers, 1 to 338", in: editor.window)
+      await user.press(.escape)
+      try await user.checkCrop(width: 320, height: 180, in: editor)
+
+      try await user.click("Swap width and height", in: editor)
+      try await user.checkCrop(width: 180, height: 320, in: editor)
+      try await user.click("Height", in: editor)
+      await user.type("160")
+      try await user.click("Copy", in: editor)
+      let crop = CGRect(x: 255, y: 120, width: 90, height: 160)
+      try check(await user.copiedPicture(), is: picture.cropped(to: crop), "the copied image")
+    },
+
+    Scenario("Move and resize a crop with the arrow keys") { user in
+      let picture = try await user.captureArea()
+      let editor = try await user.edit()
+      try await editor.choose("Crop")
+      try await editor.drag(from: CGPoint(x: 100, y: 80), to: CGPoint(x: 400, y: 280))
+      await user.press(.right)
+      await user.press(.down, .shift)
+      await user.press(.left, .option)
+      await user.press(.enter)
+      try await user.click("Save", in: editor)
+      let crop = CGRect(x: 101, y: 90, width: 299, height: 200)
+      try check(await user.savedPicture(), is: picture.cropped(to: crop), "the file")
+    },
+
+    Scenario("What a crop hides cannot be deleted") { user in
+      let picture = try await user.captureArea()
+      let editor = try await user.edit()
+      try await editor.choose("Rectangle")
+      try await editor.drag(from: CGPoint(x: 410, y: 100), to: CGPoint(x: 500, y: 200))
+      try await editor.choose("Crop")
+      try await editor.drag(from: CGPoint(x: 100, y: 80), to: CGPoint(x: 400, y: 280))
+      try await user.click("Apply", in: editor)
+      try await editor.choose("Select")
+      try await editor.click(at: CGPoint(x: 410, y: 150))
+      await user.press(.delete)
+      try await editor.choose("Crop")
+      try await user.click("Reset", in: editor)
+      try await user.click("Apply", in: editor)
+      try await user.click("Save", in: editor)
+      let saved = try await user.savedPicture()
+      try check(saved.difference(from: picture) != nil, "the rectangle is there again")
+    },
   ]
+}
+
+extension User {
+  /// Checks the size that the fields of the crop show, in pixels.
+  fileprivate func checkCrop(
+    width: CGFloat, height: CGFloat, within error: CGFloat = 0, in editor: EditorPage,
+    file: String = #fileID, line: Int = #line
+  ) async throws {
+    for (name, wanted) in [("Width", width), ("Height", height)] {
+      let field = try await control(name, in: editor.window, file: file, line: line)
+      let value = (field.value as? String).flatMap(Double.init) ?? 0
+      try check(
+        abs(value - wanted) <= error, "\(name) is \(wanted) and not \(value)", file: file,
+        line: line)
+    }
+  }
 }
