@@ -103,7 +103,7 @@ struct EditorToolbar: View {
         .frame(width: 32, height: 26)
         .background(RoundedRectangle(cornerRadius: 6).stroke(Color(white: 0.6)))
         .onHover { if $0 { handlers.prepareForDragging(editor) } }
-      Button("Copy") { handlers.perform(.copy, editor) }
+      Button(editor.confirmed == .copy ? "Copied" : "Copy") { handlers.perform(.copy, editor) }
         .help("Copy the image (⌘C)")
       Button(editor.isSaved ? "Saved" : "Save") { handlers.perform(.save, editor) }
         .help("Save the image (⌘S)")

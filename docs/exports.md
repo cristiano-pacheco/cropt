@@ -25,6 +25,14 @@ A Capture has one Thumbnail and at most one Editor. While the Editor has the key
 - **Copy, save, pin and drag** always use the current content, in both places. The original may show what a Redaction hides, so it does not leave once there are edits. While the picture of an edited image is not ready, the Thumbnail shows a pencil and never the earlier image.
 - **Closing the Editor never asks.** The Thumbnail keeps the original, the Annotations and the key of the Redactions, and Edit opens them again as objects. The undo history ends. For a moment after the window closed, until the edited image is ready, the Editor stays without a window and the Thumbnail still takes the image from it.
 
+## After the user is done with a Capture
+
+Copying, saving and dropping close the Thumbnail and its Editor, unless the user turned that off in Settings. ⌥ with the click does the opposite once. An After-Capture Action never closes anything, because the user did not ask for it at that moment. A failure or a cancelled question closes nothing. When the user edits during a slow save, both stay open too, because the newest edits are not in the file.
+
+A **Receipt** takes the place of a Thumbnail that left, for 6 seconds, and longer while the pointer is over it. The other Thumbnails move only after it left, so nothing moves under the pointer.
+
+**Recently Closed** keeps the last five closed Captures for an hour, only in memory. Each has the original, the Annotations as objects and the key of its Redactions, so nothing is measured twice. Quitting does not ask about them, because the user closed them.
+
 ## Export options
 
 `Export.data(with:)` applies the options to copies, saves and drags, from the Thumbnail and from the Editor. The Thumbnail, the Editor and Pins keep the original, so nothing is applied twice.
@@ -57,7 +65,7 @@ They hold Captures, so none stays longer than needed:
 | Any of them, when Cropt quits | At once, except a file dropped less than 10 minutes ago |
 | Whatever is left, also after a forced quit | When Cropt starts again |
 
-Cropt does not watch the clipboard. It checks copied files when a Thumbnail or Editor closes, and after every copy and Capture. A copied file cannot be pasted after Cropt quits.
+Cropt does not watch the clipboard. It checks copied files when a Thumbnail or Editor closes, and after every copy and Capture. A Capture in Recently Closed counts as closed. A copied file cannot be pasted after Cropt quits.
 
 ## Files other apps get
 

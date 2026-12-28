@@ -190,6 +190,7 @@ extension Scenario {
     },
 
     Scenario("Drag the edited image into another app") { user in
+      try user.mac.settings.set(.closesAfterExport, to: false)
       let picture = try await user.captureArea()
       let editor = try await user.edit()
       try await editor.choose("Arrow")
