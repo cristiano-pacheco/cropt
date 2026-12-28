@@ -2,7 +2,7 @@
 
 | Workflow | Runs on | What it does |
 | --- | --- | --- |
-| [Check](../.github/workflows/check.yml) | Every push to a branch and every pull request | `scripts/check.sh` and `scripts/e2e.sh`, the same commands you run on your Mac |
+| [Check](../.github/workflows/check.yml) | By hand only, to save macOS minutes: `gh workflow run check.yml --ref <branch>` | `scripts/check.sh` and `scripts/e2e.sh`, the same commands you run on your Mac |
 | [Release](../.github/workflows/release.yml) | A tag such as `v1.2.3` | Checks, builds and signs the DMG, then publishes it with its SHA-256 |
 | [CodeQL](../.github/workflows/codeql.yml) | Pushes and pull requests to `main` | Security analysis. Skipped until the repository is public |
 
@@ -84,7 +84,7 @@ A stable release never falls back to ad-hoc signing, because every user would lo
 
 Checked on 2026-12-27. GitHub Free includes [$12 of Actions a month](https://docs.github.com/en/billing/concepts/product-billing/github-actions), and a macOS minute costs [$0.062](https://docs.github.com/en/billing/reference/actions-runner-pricing), with each job rounded up to a whole minute. That is about 190 macOS minutes a month. Public repositories pay nothing for these runners.
 
-To save minutes, a new push cancels the older check of the same branch, except on `main`. A push to a branch with an open pull request runs the check twice: once on the branch and once on the merged result.
+Pushes and pull requests do not start the check, because macOS minutes cost money while the repository is private. Run the scripts on your Mac, and start the check by hand once before a release. When the repository is public, turn `push` and `pull_request` on again in `check.yml`.
 
 ## When the repository becomes public
 
@@ -113,4 +113,4 @@ Turn on in **Settings**:
 
 Add to the repository:
 
-- [ ] `.github/dependabot.yml` with the `github-actions` ecosystem and a weekly schedule. Pinned actions get no security fixes by themselves. Dependabot proposes each new version as a pull request, with its SHA. This works in a private repository too, but every proposal runs the macOS check, which costs money until the repository is public.
+- [ ] `.github/dependabot.yml` with the `github-actions` ecosystem and a weekly schedule. Pinned actions get no security fixes by themselves. Dependabot proposes each new version as a pull request, with its SHA. This works in a private repository too, but the check has to be started by hand for each proposal until the repository is public.

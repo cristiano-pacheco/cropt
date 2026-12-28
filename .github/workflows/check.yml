@@ -1,16 +1,14 @@
-# Runs the same commands developers run on their Mac, on every push and pull request.
+# Runs the same commands developers run on their Mac. Only by hand, because macOS minutes cost money
+# while the repository is private: gh workflow run check.yml --ref <branch>
 name: Check
 
 on:
-  push:
-    branches: ["**"] # Tags are checked by release.yml.
-  pull_request:
+  workflow_dispatch:
 
 permissions: {}
 
-# A new push to a branch cancels its older run, to save macOS minutes. Every push to main is kept.
 concurrency:
-  group: check-${{ github.event_name }}-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || 'latest' }}
+  group: check-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
