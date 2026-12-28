@@ -208,6 +208,29 @@ struct PinnedCaptureTests {
     #expect(cropt.editorWindows.open.isEmpty, "The next copy closes both")
   }
 
+  @Test("A second click on Save writes no second file, also when a Pin saves meanwhile")
+  func saveTwiceBesidePin() async throws {
+    try await pinCapture(onlyThere: false)
+    let pin = try pin.id
+    let id = try #require(cropt.quickAccess.thumbnails.last).id
+    let editor = try await cropt.editNewestThumbnail()
+    editor.chooseCropRatio(.wide)
+    await controller.perform(.close, in: editor)
+    var clicks: [Task<Void, Never>] = []
+    folders.whileWriting = { [controller] in
+      guard clicks.isEmpty else { return }
+      clicks.append(Task { await controller.perform(.save, on: pin) })
+      for _ in 0..<50 { await Task.yield() }
+      clicks.append(Task { await controller.perform(.save, on: id) })
+      for _ in 0..<50 { await Task.yield() }
+    }
+
+    await controller.perform(.save, on: id)
+    for click in clicks { await click.value }
+
+    #expect(folders.files.count == 2, "One of the Thumbnail and one of the Pin")
+  }
+
   @Test("Closing the Thumbnail during a save from its Pin closes it once the save worked")
   func closeDuringPinSave() async throws {
     try await pinCapture(onlyThere: false)

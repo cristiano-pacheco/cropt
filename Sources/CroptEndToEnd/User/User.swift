@@ -417,6 +417,23 @@ final class User {
     return codes[letter.lowercased()] ?? 0
   }
 
+  /// Presses or lets go of keys such as ⇧, and tells Cropt at once.
+  func changeModifiers(to new: NSEvent.ModifierFlags) async {
+    step("change the held keys")
+    modifiers = new
+    time += 0.1
+    let time = time
+    application.add(
+      TestApplication.UserEvent(type: .flagsChanged) { [application] in
+        guard let window = application.keyWindow else { return nil }
+        return NSEvent.keyEvent(
+          with: .flagsChanged, location: .zero, modifierFlags: new, timestamp: time,
+          windowNumber: window.windowNumber, context: nil, characters: "",
+          charactersIgnoringModifiers: "", isARepeat: false, keyCode: 56)
+      })
+    await settle()
+  }
+
   /// Presses a key without letting it go, until `letGo`.
   func hold(_ letter: String) async {
     step("hold “\(letter)”")
