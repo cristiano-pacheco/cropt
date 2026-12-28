@@ -27,6 +27,19 @@ public enum CropRatio: String, CaseIterable, Identifiable, Sendable {
   /// The name the user reads.
   public var title: String { rawValue }
 
+  /// The same ratio turned on its side, or `nil` when there is none.
+  public var swapped: Self? {
+    switch self {
+    case .free, .original, .square: nil
+    case .standard: .standardUpright
+    case .photo: .photoUpright
+    case .wide: .tall
+    case .standardUpright: .standard
+    case .photoUpright: .photo
+    case .tall: .wide
+    }
+  }
+
   /// Width divided by height, or `nil` when any proportions will do.
   func value(for image: CGSize) -> CGFloat? {
     switch self {
