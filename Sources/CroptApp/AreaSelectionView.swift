@@ -111,6 +111,7 @@ final class AreaSelectionView: NSView {
   }
 
   override func mouseDragged(with event: NSEvent) {
+    drag?.keepsSquare = event.modifierFlags.contains(.shift)
     drag?.move(to: location(of: event))
     movePointer(to: location(of: event))
     needsDisplay = true

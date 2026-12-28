@@ -41,6 +41,8 @@ public struct AppMenuItem: Equatable, Sendable {
   /// The keys shown beside the title, or `nil` when it has none. They also choose the item while
   /// the menu is open.
   public let shortcut: Shortcut?
+  /// The name of the SF Symbol before the title, or `nil`.
+  public let symbol: String?
   /// A small picture before the title, or `nil`.
   public let picture: CGImage?
   /// What happens when the user chooses the item, or `nil` when it opens `submenu`.
@@ -49,11 +51,12 @@ public struct AppMenuItem: Equatable, Sendable {
   public let submenu: [AppMenuItem]
 
   init(
-    title: String, shortcut: Shortcut? = nil, picture: CGImage? = nil,
+    title: String, shortcut: Shortcut? = nil, symbol: String? = nil, picture: CGImage? = nil,
     command: AppCommand? = nil, submenu: [AppMenuItem] = []
   ) {
     self.title = title
     self.shortcut = shortcut
+    self.symbol = symbol
     self.picture = picture
     self.command = command
     self.submenu = submenu
@@ -189,18 +192,23 @@ public final class AppController {
     files.deleteAtQuit()
   }
 
-  /// The menu bar menu, from top to bottom.
-  public var menuItems: [AppMenuItem] {
-    CaptureStart.allCases.map { start in
-      AppMenuItem(
-        title: start.title, shortcut: shortcuts.menuShortcut(for: start), command: start.command)
-    } + editors.menuItems + quickAccess.menuItems + [
-      AppMenuItem(
-        title: "Settings…", shortcut: Shortcut(key: ",", modifiers: [.command]),
-        command: .openSettings),
-      AppMenuItem(
-        title: "Quit Cropt", shortcut: Shortcut(key: "q", modifiers: [.command]), command: .quit),
-    ]
+  /// The menu bar menu, from top to bottom. A line separates the groups, and none is empty.
+  public var menuGroups: [[AppMenuItem]] {
+    let captures = [false, true].map { usesSelfTimer in
+      CaptureStart.allCases.filter { $0.usesSelfTimer == usesSelfTimer }.map { start in
+        AppMenuItem(
+          title: start.title, shortcut: shortcuts.menuShortcut(for: start), symbol: start.symbol,
+          command: start.command)
+      }
+    }
+    let settings = AppMenuItem(
+      title: "Settings…", shortcut: Shortcut(key: ",", modifiers: [.command]),
+      symbol: "gearshape", command: .openSettings)
+    let quit = AppMenuItem(
+      title: "Quit Cropt", shortcut: Shortcut(key: "q", modifiers: [.command]), symbol: "power",
+      command: .quit)
+    return (captures + [editors.menuItems + quickAccess.menuItems, [settings], [quit]])
+      .filter { !$0.isEmpty }
   }
 
   /// Does what the user asked for, and returns when it is done.

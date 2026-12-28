@@ -22,7 +22,7 @@ struct RecentlyClosedTests {
   }
 
   private var closedMenu: AppMenuItem? {
-    controller.menuItems.first { $0.title == "Recently Closed" }
+    controller.menuGroups.joined().first { $0.title == "Recently Closed" }
   }
 
   private func undo() async throws {
