@@ -1,6 +1,6 @@
 # Cropt
 
-A macOS screenshot app: take a capture, act on it from a floating thumbnail, and edit it before sharing.
+A macOS app that takes screenshots and annotates them, so they are easier to share and to understand.
 
 ## Language
 

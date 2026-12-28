@@ -5,13 +5,13 @@ import AppKit
 /// What a display shows in the picture tests: an app that looks like a real one, on a wallpaper. The
 /// colours of `Picture.ofPlaces` find a pixel that is off, but nobody can judge a design on them.
 ///
-/// The content is made up, and is the one of `docs/design/mockups`.
+/// The content is made up.
 @MainActor
 enum ExampleScreen: Sendable {
   /// The usual app, the same at night, and one so tall that a Thumbnail shows only its top.
   case light, dark, tall
 
-  /// Larger than the usual test screen, so the image of the mockups fits in an Editor at 100%.
+  /// Larger than the usual test screen, so the example image fits in an Editor at 100%.
   nonisolated static let size = CGSize(width: 1728, height: 1117)
 
   /// The window of the example app, in points from the top left corner of the display.
@@ -22,7 +22,7 @@ enum ExampleScreen: Sendable {
     }
   }
 
-  /// A part of the page that is as small as in `mockups/editor-small.png`.
+  /// A small part of the page.
   static let button = CGRect(x: 240 + 794, y: 160 + 20, width: 136, height: 64)
 
   func picture(scale: CGFloat) -> Picture? {

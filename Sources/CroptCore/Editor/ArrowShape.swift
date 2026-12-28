@@ -1,6 +1,6 @@
 import CoreGraphics
 
-/// The outline of an arrow. docs/design/design.md, "Arrow", explains its measures.
+/// The outline of an arrow.
 struct ArrowShape {
   /// Which ends have a head, and whether the shaft gets thinner.
   enum Form {

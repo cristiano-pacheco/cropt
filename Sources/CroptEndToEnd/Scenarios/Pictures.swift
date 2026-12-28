@@ -370,7 +370,7 @@ extension User {
     CGPoint(x: CGFloat(x) * mac.screen.scale, y: CGFloat(y) * mac.screen.scale)
   }
 
-  /// The box, the arrow and the label of `docs/design/mockups/editor-arrow.png`.
+  /// A box, an arrow and a label.
   fileprivate func addExampleMarks(in editor: EditorPage) async throws {
     try await editor.choose("Rectangle")
     try await editor.drag(from: pixels(690, 86), to: pixels(926, 172))

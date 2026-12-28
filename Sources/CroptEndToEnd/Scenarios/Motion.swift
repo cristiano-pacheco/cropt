@@ -3,7 +3,7 @@ import AppKit
 @testable import CroptApp
 @testable import CroptCore
 
-/// "Motion" in `docs/design/design.md`, looked at frame by frame.
+/// The movements of `Motion`, looked at frame by frame.
 extension Scenario {
   static let motion = [motion(isReduced: false), motion(isReduced: true)]
 

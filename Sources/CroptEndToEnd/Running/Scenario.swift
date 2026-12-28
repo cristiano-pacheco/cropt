@@ -2,7 +2,7 @@ import Foundation
 
 /// Something a person does with Cropt, from the start of the app until it quits.
 ///
-/// Each one runs in a process of its own. CONTRIBUTING.md says how to write one.
+/// Each one runs in a process of its own. docs/end-to-end.md says how to write one.
 struct Scenario: Sendable {
   enum Focus: Sendable {
     /// Nobody at this Mac notices the run. See `QuietMac`.
