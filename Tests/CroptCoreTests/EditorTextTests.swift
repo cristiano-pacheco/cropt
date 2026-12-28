@@ -427,7 +427,7 @@ struct EditorTextTests {
     let desk = try await WritingDesk()
     write("Ágil\nfim", in: style, on: desk)
     let typing = try KnownImage.rows(of: desk.windowImage())
-    #expect(try #require(desk.editor.typingField).box.origin == CGPoint(x: 50, y: 45))
+    #expect(try #require(desk.editor.typingField).box.origin == CGPoint(x: 50, y: 46))
 
     desk.editor.finishTyping()
 
@@ -452,13 +452,22 @@ struct EditorTextTests {
     #expect(rows[Int(box.minY)][Int(box.minX)] != red, "The corner")
   }
 
+  @Test("The insertion point of an empty label can be seen on the page")
+  func emptyLabel() async throws {
+    let desk = try await WritingDesk()
+    write("", in: .label, on: desk)
+    #expect(desk.editor.typingField?.color == .red)
+    desk.editor.write("a")
+    #expect(try #require(desk.editor.typingField).color != .red)
+  }
+
   @Test("A text can change its style without moving a letter")
   func changeStyle() async throws {
     let desk = try await WritingDesk()
     write("Hi", in: .label, on: desk)
     for style in Self.styles {
       desk.editor.restyle { $0[.textStyle] = style }
-      #expect(desk.editor.typingField?.box.origin == CGPoint(x: 50, y: 45))
+      #expect(desk.editor.typingField?.box.origin == CGPoint(x: 50, y: 46))
     }
   }
 
@@ -481,8 +490,10 @@ struct EditorTextTests {
 
   @Test("Text offers font sizes in points, and names any other size too")
   func fontSizes() async throws {
-    let cropt = InMemoryCropt(
-      screen: InMemoryScreen(images: [1: try KnownImage.make(width: 1900, height: 1100)]))
+    let image = try KnownImage.make(
+      width: 1900, height: 1100, filledWith: AnnotationColor.red.cgColor,
+      in: try #require(CGColorSpace(name: CGColorSpace.sRGB)))
+    let cropt = InMemoryCropt(screen: InMemoryScreen(images: [1: image]))
     let size = CGSize(width: 950, height: 550)
     await cropt.capture(
       CGRect(origin: .zero, size: size), on: Display(id: 1, size: size, scale: 2))

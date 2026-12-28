@@ -16,7 +16,7 @@ public struct TypingField {
   public let lineHeight: CGFloat
   /// Where the letters are, in pixels of the original image. A box around them is larger.
   public let box: CGRect
-  /// The colour of the letters.
+  /// The colour of the letters and the insertion point.
   public let color: AnnotationColor
 
   init(_ text: TextAnnotation) {
@@ -25,7 +25,8 @@ public struct TypingField {
     font = text.font
     lineHeight = TextAnnotation.lineHeight(of: font)
     box = text.letterBox
-    color = text.letterColor
+    // Before the first letter there is no box yet, and white could not be seen on a page.
+    color = text.isVisible ? text.letterColor : text.style.color
   }
 
   /// Prepares text from another app: it keeps its lines, and loses what cannot be seen or placed.
