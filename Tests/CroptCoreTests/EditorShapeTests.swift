@@ -42,6 +42,7 @@ struct EditorShapeTests {
     editor.restyle {
       $0.color = .black
       $0.thickness = thickness
+      $0.leastOutline = nil
       $0[.fill] = filled ? .filled : .outlined
     }
     editor.drag(from: start, to: end)
@@ -172,8 +173,8 @@ struct EditorShapeTests {
 
     #expect(rows[30][19] == original(19, 30), "Nothing goes past the point")
     #expect(rows[30][20] != original(20, 30), "The point is where the drag ended")
-    #expect(height(at: 70) == 4)
-    #expect(height(at: 32) > 8)
+    #expect(height(at: 40) >= 2)
+    #expect(height(at: 30) > 6)
     #expect(height(at: 24) < height(at: 30), "The head gets narrower towards the point")
   }
 

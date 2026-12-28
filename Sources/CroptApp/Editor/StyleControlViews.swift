@@ -44,10 +44,10 @@ struct StyleOptions: View {
 
   private func sizeButtons(_ sizes: StyleControls.Sizes) -> some View {
     HStack(spacing: 2) {
-      ForEach(Array(sizes.values.enumerated()), id: \.element) { index, value in
-        let title = "\(sizes.title): \(Int(value)) pixels"
-        ToolbarButton(title, isChosen: editor.style.thickness == value) {
-          editor.restyle { $0.thickness = value }
+      ForEach(Array(sizes.options.enumerated()), id: \.element) { index, size in
+        let title = "\(sizes.title): \(size.title)"
+        ToolbarButton(title, isChosen: editor.style.thickness == size.value) {
+          editor.restyle { $0.thickness = size.value }
         } label: {
           // Larger from one to the next, but not as large as on the image.
           let side = 4 + 2.5 * CGFloat(index)

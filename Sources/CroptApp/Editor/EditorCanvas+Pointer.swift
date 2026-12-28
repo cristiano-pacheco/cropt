@@ -6,6 +6,7 @@ extension EditorCanvas {
   override func mouseDown(with event: NSEvent) {
     let point = location(of: event)
     defer { showTextView() }
+    if applyCrop(with: event) { return }
     if event.clickCount == 2, editor.tool == .select,
       editor.editText(at: imagePoint(at: point), tolerance: toleranceInPixels)
     {
@@ -13,6 +14,7 @@ extension EditorCanvas {
     }
     if editor.press(at: imagePoint(at: point), tolerance: toleranceInPixels) {
       press = .tool
+      if editor.isCropping { updateCropCursor(at: imagePoint(at: point)) }
     } else {
       press = .pan(from: event.locationInWindow)
       NSCursor.closedHand.set()
@@ -24,7 +26,9 @@ extension EditorCanvas {
     case .tool:
       // Lets a drag reach parts of a tall image that are not visible yet.
       autoscroll(with: event)
-      editor.drag(to: imagePoint(at: location(of: event)))
+      dragLocation = event.locationInWindow
+      editor.drag(
+        to: imagePoint(at: location(of: event)), with: DragModifiers(event.modifierFlags))
     case .pan(let last):
       let now = event.locationInWindow
       scroll(
@@ -35,9 +39,19 @@ extension EditorCanvas {
     }
   }
 
+  /// A key can change what a drag does while the pointer rests.
+  override func flagsChanged(with event: NSEvent) {
+    super.flagsChanged(with: event)
+    guard case .tool = press, let dragLocation else { return }
+    editor.drag(
+      to: imagePoint(at: convert(dragLocation, from: nil)),
+      with: DragModifiers(event.modifierFlags))
+  }
+
   override func mouseUp(with event: NSEvent) {
     if case .tool = press { editor.release() }
     press = nil
+    dragLocation = nil
     showTextView()  // A click with the text tool starts the typing.
     updateCursor(at: location(of: event))
   }
@@ -57,7 +71,7 @@ extension EditorCanvas {
     switch editor.annotationPart(at: point, tolerance: toleranceInPixels) {
     case .handle(.box(let handle)):
       NSCursor.frameResize(position: handle.cursorPosition, directions: .all).set()
-    case .handle(.point), .body:
+    case .handle(.point), .handle(.middle), .body:
       NSCursor.pointingHand.set()
     case nil where editor.tool == .select:
       NSCursor.openHand.set()

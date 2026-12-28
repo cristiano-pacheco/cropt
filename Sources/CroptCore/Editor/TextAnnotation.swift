@@ -10,10 +10,10 @@ struct TextAnnotation: ScaledFromCorners {
   var style: AnnotationStyle
 
   static let sizeLimits: ClosedRange<CGFloat> = 8...512
-  static var ownSize: CGFloat? { 32 }
+  static var usualSize: CGFloat { 3.6 }
+  static var sharesColor: Bool { false }
   static var controls: StyleControls {
-    StyleControls(
-      hasColor: true, sizes: StyleControls.Sizes(title: "Size", values: [16, 24, 32, 48, 64, 96]))
+    StyleControls(hasColor: true, sizes: StyleControls.Sizes(title: "Size"))
   }
 
   /// Whether there is anything to see. Spaces alone could not be found again.
