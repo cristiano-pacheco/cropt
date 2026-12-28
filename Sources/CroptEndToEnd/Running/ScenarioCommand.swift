@@ -69,7 +69,7 @@ struct ScenarioCommand {
 
   private func wait(for process: Process) async throws -> Int32 {
     let killer = Task {
-      try await Task.sleep(for: .seconds(Runner.limit))
+      try await Task.sleep(for: .seconds(job.scenario.limit))
       kill(process.processIdentifier, SIGKILL)
     }
     defer { killer.cancel() }

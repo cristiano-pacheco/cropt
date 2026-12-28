@@ -7,6 +7,6 @@ extension Scenario {
     + settings
     + controls
     + pictures + targets + motion
-    + safety
+    + safety + demo
     + realFocus
 }

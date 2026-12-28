@@ -4,6 +4,8 @@ Take a screenshot on your Mac, annotate it, and share it. Cropt captures an area
 
 It is native, open source and works offline.
 
+![Cropt captures an area, adds a box, an arrow and a label, and copies the image](docs/images/demo.gif)
+
 **Cropt has no release yet.** Until the first one, [build it from the source](#build-from-source). The [install](#install) section describes how releases will work.
 
 ## Requirements
@@ -65,13 +67,29 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 This section applies from the first release on.
 
-Releases are signed with the maintainer's own certificate and are **not notarized**. Apple has not checked Cropt for malware, and [warns](https://support.apple.com/en-us/102445) that such software can put your Mac and your data at risk. macOS blocks Cropt the first time you open it. If you do not want to take that risk, read the code and [build it yourself](#build-from-source).
+Releases are signed with the maintainer's own certificate and are **not notarized**. Apple has not checked Cropt for malware, and [warns](https://support.apple.com/en-us/102445) that such software can put your Mac and your data at risk. If you do not want to take that risk, read the code and [build it yourself](#build-from-source).
 
-### 1. Download
+### With one command
+
+Paste this into Terminal. The same command updates Cropt later.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/cristiano-pacheco/cropt/main/scripts/install.sh | bash
+```
+
+[The script](scripts/install.sh) downloads the latest release from this repository. It checks the SHA-256 and that the app has the certificate of Cropt's releases, copies Cropt to the Applications folder and opens it. It never asks for your password.
+
+macOS does not mark what this command downloads as coming from the internet, so it does not block Cropt or warn you the first time. You trust this repository instead. To check the file yourself first, install it by hand.
+
+Then [allow Screen Recording](#allow-screen-recording).
+
+### By hand
+
+#### 1. Download
 
 Download `Cropt-<version>.dmg` and `Cropt-<version>.dmg.sha256` only from the [Releases page of this repository](https://github.com/cristiano-pacheco/cropt/releases). Do not use copies from other sites.
 
-### 2. Check the file before you open it
+#### 2. Check the file before you open it
 
 Open Terminal in the folder with both files. In the commands below, replace `<version>` with the version you downloaded.
 
@@ -94,23 +112,23 @@ The command fails if GitHub has no matching attestation. Attestations depend on 
 
 If a check fails, do not open the file. An attestation says where the file was built, not that the app has no flaws.
 
-### 3. Open Cropt for the first time
+#### 3. Open Cropt for the first time
 
 1. Open the DMG and drag Cropt to the Applications folder.
-2. Open Cropt. macOS says that it cannot verify the app. Close the message without moving Cropt to the Trash.
+2. Open Cropt. macOS blocks it the first time and says that it cannot verify the app. Close the message without moving Cropt to the Trash.
 3. Open **System Settings > Privacy & Security** and scroll down to **Security**.
 4. Next to the message about Cropt, click **Open Anyway**. The button is there for about an hour after you tried to open the app.
 5. Confirm that you want to open Cropt, and enter your login password if macOS asks.
 
 This allows Cropt only. Your Mac keeps checking every other app. Apple describes the same steps in its [guide for macOS 26](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/26/mac/26).
 
-### 4. Allow Screen Recording
+### Allow Screen Recording
 
 1. Start a capture. Cropt explains the permission and offers to open System Settings.
 2. Turn on Cropt in **Privacy & Security > Screen & System Audio Recording**. Cropt does not record sound. macOS uses one name for both.
 3. Quit Cropt and open it again.
 
-Cropt does not update itself. To update, download the new version and check it in the same way.
+Cropt does not update itself. To update, quit it and run the command again, or download the new version and check it in the same way.
 
 ## Build from source
 

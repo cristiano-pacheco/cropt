@@ -38,6 +38,8 @@ The tag must match the version in `Info.plist`, and its commit must be in `main`
 
 Releases must always use the same certificate, or users have to grant Screen Recording again. `Support/release-certificate.sha1` holds its public fingerprint. The import stops on any other certificate, and `scripts/dmg.sh` checks the finished app against it. The build log shows it in the line with `designated =>`.
 
+`scripts/install.sh` installs the latest release for users, and needs the repository to be public. It takes the script and the fingerprint from `main`, and the DMG from the release. It skips prereleases, unless the user names the version.
+
 ## Try by hand before a release
 
 `scripts/e2e.sh` replaces the screen, clipboard, folders and keyboard of macOS, and runs without the App Sandbox. So a person tries these with the finished DMG, built and signed by GitHub:
@@ -57,7 +59,8 @@ Releases must always use the same certificate, or users have to grant Screen Rec
 13. Turn on **Start at login**, log out with an unsaved Capture, and log in again. Cropt asks before it quits, and starts by itself.
 14. Turn on VoiceOver, and capture, edit, save and undo a × without the pointer. VoiceOver reads the note that takes the place of the Thumbnail. Turn on **Keyboard navigation** in System Settings: Tab reaches every button of the Editor.
 15. With an iPhone or a second Mac nearby and Handoff on, turn on **Offer copies to your other Apple devices**, copy an image and paste it there. It arrives. Turn the setting off and copy another image. That one does not arrive.
-16. Take the permission away in System Settings and capture. Cropt says what to do.
+16. On that new account, install with the command in `README.md`. Cropt opens without a warning. Run it again while Cropt is open: it asks you to quit first.
+17. Take the permission away in System Settings and capture. Cropt says what to do.
 
 ## Signing secrets
 

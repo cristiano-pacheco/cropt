@@ -56,3 +56,12 @@ scripts/e2e.sh --approve editor/idle     # Accepts this picture as it is now. A 
 Look at the `-actual` picture in `.build/e2e`, at both scales, before you approve it. Try a new picture with `--rounds 10`, because nothing that blinks, fades or is random may be in it.
 
 `scripts/e2e.sh "The controls work" --keep` leaves a picture of every control in every state. `user.keepPicture(of:as:)` does the same for a window in any scenario.
+
+## The film in the README
+
+A scenario films the real app on the example screen, so nothing private can be in it. It runs only when you name it. Make the film again when the design changes, and look at it before you commit it:
+
+```sh
+scripts/e2e.sh "Film for the README" --scale 2 --keep
+cp .build/e2e/film-for-the-readme-2x/demo.gif docs/images/demo.gif
+```

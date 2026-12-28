@@ -98,6 +98,22 @@ extension User {
   func drawing(
     of window: NSWindow, part: CGRect? = nil, over background: Picture? = nil
   ) -> Picture? {
+    let wallpaper = CGColor(srgbRed: 0.84, green: 0.88, blue: 0.94, alpha: 1)
+    guard
+      let picture = clearDrawing(of: window).flatMap(Picture.init)?.over(wallpaper, and: background)
+    else {
+      return nil
+    }
+    guard let part else { return picture }
+    let scale = mac.screen.scale
+    let rect = CGRect(
+      x: (part.minX - window.frame.minX) * scale, y: (window.frame.maxY - part.maxY) * scale,
+      width: part.width * scale, height: part.height * scale)
+    return picture.cropped(to: rect.intersection(picture.bounds).integral)
+  }
+
+  /// `window` as its views draw it, with nothing behind it.
+  func clearDrawing(of window: NSWindow) -> CGImage? {
     // With the title bar, which has controls too.
     guard let view = unsafe window.contentView?.superview else { return nil }
     let (size, scale) = (view.bounds.size, mac.screen.scale)
@@ -115,14 +131,6 @@ extension User {
     for view in insertionPoints { view.isHidden = true }
     view.cacheDisplay(in: view.bounds, to: image)
     for view in insertionPoints { view.isHidden = false }
-    let wallpaper = CGColor(srgbRed: 0.84, green: 0.88, blue: 0.94, alpha: 1)
-    guard
-      let picture = image.cgImage.flatMap(Picture.init)?.over(wallpaper, and: background)
-    else { return nil }
-    guard let part else { return picture }
-    let rect = CGRect(
-      x: (part.minX - window.frame.minX) * scale, y: (window.frame.maxY - part.maxY) * scale,
-      width: part.width * scale, height: part.height * scale)
-    return picture.cropped(to: rect.intersection(picture.bounds).integral)
+    return image.cgImage
   }
 }
