@@ -3,7 +3,7 @@ import CoreGraphics
 /// A rectangle that is one colour all over. It is the safest way to hide something: opaque, with
 /// square corners, and always over whole pixels.
 struct FilledRectangleAnnotation: BoxShaped {
-  let id = AnnotationID()
+  var id = AnnotationID()
   var box: CGRect
   var style: AnnotationStyle
 

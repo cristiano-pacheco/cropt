@@ -1,7 +1,8 @@
 import CoreGraphics
 
 extension SettingKey where Value == AnnotationColor {
-  /// The colour of new Annotations when an Editor opens.
+  /// The colour of new Annotations when an Editor opens. It follows what the user chooses in an
+  /// Editor.
   public static var editorColor: Self {
     Self("editorColor", default: AnnotationStyle().color)
   }
@@ -18,23 +19,41 @@ extension SettingKey where Value == Bool {
 }
 
 extension SettingKey where Value == EditorTool.ID {
-  /// The name of the tool an Editor opens with. `editorStartingTool` gives the tool itself.
-  fileprivate static var editorTool: Self { Self("editorTool", default: EditorTool.select.id) }
+  /// The name of the tool every Editor opens with, or nothing for the last one.
+  fileprivate static var editorTool: Self { Self("editorTool", default: "") }
+  /// The name of the tool that the user chose last.
+  fileprivate static var lastEditorTool: Self {
+    Self("lastEditorTool", default: EditorTool.arrow.id)
+  }
 }
 
 extension AppSettings {
-  /// The tool an Editor opens with. A tool that this version does not have counts as never chosen.
+  /// The tool every Editor opens with, or `nil` for the one that was used last. A tool that this
+  /// version does not have counts as never chosen.
+  public var editorFixedTool: EditorTool? {
+    get { startingTool(self[.editorTool]) }
+    set { self[.editorTool] = newValue?.id ?? "" }
+  }
+
+  /// The tool the next Editor opens with.
   public var editorStartingTool: EditorTool {
-    get {
-      EditorTool.startingGroups.joined().first { $0.id == self[.editorTool] } ?? .select
-    }
-    set { self[.editorTool] = newValue.id }
+    editorFixedTool ?? startingTool(self[.lastEditorTool]) ?? .arrow
+  }
+
+  private func startingTool(_ id: EditorTool.ID) -> EditorTool? {
+    EditorTool.startingGroups.joined().first { $0.id == id }
+  }
+
+  /// Remembers `tool` for the next Editor.
+  func remember(_ tool: EditorTool) {
+    if self[.lastEditorTool] != tool.id { self[.lastEditorTool] = tool.id }
   }
 
   /// The styles of new Annotations when an Editor opens on an image of `size` pixels.
   func editorStartingStyles(for size: CGSize, pixelsPerPoint: CGFloat) -> NewAnnotationStyles {
     NewAnnotationStyles(
       color: self[.editorColor], step: self[.editorStep], hasOutline: self[.outlinesMarks],
+      remembered: rememberedStyles,
       scale: MarkScale(imageSize: size, pixelsPerPoint: pixelsPerPoint))
   }
 }

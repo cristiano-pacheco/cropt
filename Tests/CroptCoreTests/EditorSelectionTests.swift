@@ -262,7 +262,8 @@ struct EditorSelectionTests {
     editor.drag(from: end, to: CGPoint(x: 70, y: 50))
     #expect(try await changedArea(editor) == CGRect(x: 20, y: 20, width: 50, height: 30))
 
-    // Anywhere else, the tool draws, also on top of others.
+    // Without a selection the tool draws, also on top of others.
+    editor.chooseTool(withKey: "f")
     editor.drag(from: CGPoint(x: 30, y: 30), to: CGPoint(x: 40, y: 40))
     #expect(editor.content.annotations.count == 2)
   }
@@ -320,6 +321,7 @@ struct EditorSelectionTests {
     let editor = try await open()
     editor.chooseTool(withKey: "f")
     editor.drag(from: CGPoint(x: 10, y: 10), to: CGPoint(x: 40, y: 40))
+    editor.chooseTool(withKey: "f")  // Clears the selection, or the drag would move it.
     editor.drag(from: CGPoint(x: 25, y: 15), to: CGPoint(x: 60, y: 45))
     editor.choose(.select)
 

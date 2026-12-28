@@ -16,6 +16,8 @@ func makeMainMenu() -> NSMenu {
   edit.addItem(withTitle: "Cut", action: #selector(NSText.cut), keyEquivalent: "x")
   edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
   edit.addItem(withTitle: "Paste", action: #selector(NSText.paste), keyEquivalent: "v")
+  edit.addItem(
+    withTitle: "Duplicate", action: #selector(EditorWindow.duplicate), keyEquivalent: "d")
   edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll), keyEquivalent: "a")
 
   let view = NSMenu(title: "View")

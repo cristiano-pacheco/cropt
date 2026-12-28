@@ -5,19 +5,19 @@ import CoreGraphics
 /// The box always covers whole pixels, so its edges are sharp and hide what they cover.
 protocol BoxShaped: DrawnByDragging {
   var box: CGRect { get set }
-  init(box: CGRect, style: AnnotationStyle)
+  init(id: AnnotationID, box: CGRect, style: AnnotationStyle)
 }
 
 extension BoxShaped {
   static var drawingHandle: AnnotationHandle.Kind { .box(.bottomRight) }
 
   init(at point: CGPoint, style: AnnotationStyle) {
-    self.init(box: CGRect(origin: point.onWholePixels, size: .zero), style: style)
+    self.init(
+      id: AnnotationID(), box: CGRect(origin: point.onWholePixels, size: .zero), style: style)
   }
 
   var bounds: CGRect { box }
-  // The handles show where the box is, and a frame would cover a thin outline.
-  var selectionFrame: CGRect? { nil }
+  var selectionFrame: CGRect? { box }
 
   var handles: [AnnotationHandle] {
     BoxHandle.allCases.map { AnnotationHandle(.box($0), at: $0.position(on: box)) }
@@ -30,5 +30,14 @@ extension BoxShaped {
   mutating func resize(with handle: AnnotationHandle.Kind, to point: CGPoint) {
     guard case .box(let handle) = handle else { return }
     box = handle.resizing(box, to: point)
+  }
+
+  mutating func resizeEvenly(
+    with handle: AnnotationHandle.Kind, to point: CGPoint, within area: CGRect?
+  ) {
+    guard case .box(let handle) = handle else { return }
+    let isNew = box.width == 0 || box.height == 0
+    box = handle.resizing(
+      box, to: point, ratio: isNew ? 1 : box.width / box.height, within: area)
   }
 }

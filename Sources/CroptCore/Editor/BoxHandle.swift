@@ -47,4 +47,32 @@ public enum BoxHandle: CaseIterable, Equatable, Sendable {
     let y = side(vertical, box.minY, box.maxY, point.y)
     return CGRect(x: x.start, y: y.start, width: x.length, height: y.length)
   }
+
+  /// The same, but the width is always `ratio` times the height. From an edge, the box grows on both
+  /// sides of the other direction. With an `area`, a corner stays inside it.
+  func resizing(_ box: CGRect, to point: CGPoint, ratio: CGFloat, within area: CGRect?) -> CGRect {
+    let free = resizing(box, to: point)
+    var (width, height) = (free.width, free.height)
+    // The longer way of the pointer decides, so the box always reaches it.
+    if vertical == 0 || (horizontal != 0 && width > height * ratio) {
+      height = width / ratio
+    } else {
+      width = height * ratio
+    }
+    let anchor = CGPoint(
+      x: horizontal > 0 ? box.minX : box.maxX, y: vertical > 0 ? box.minY : box.maxY)
+    let (goesRight, goesDown) = (point.x >= anchor.x, point.y >= anchor.y)
+    if let area {
+      let across = goesRight ? area.maxX - anchor.x : anchor.x - area.minX
+      let down = goesDown ? area.maxY - anchor.y : anchor.y - area.minY
+      let part = min(1, across / width, down / height)
+      (width, height) = (width * part, height * part)
+    }
+    (width, height) = (max(1, width.rounded()), max(1, height.rounded()))
+    let x = goesRight ? anchor.x : anchor.x - width
+    let y = goesDown ? anchor.y : anchor.y - height
+    return CGRect(
+      x: horizontal == 0 ? (box.midX - width / 2).rounded() : x,
+      y: vertical == 0 ? (box.midY - height / 2).rounded() : y, width: width, height: height)
+  }
 }

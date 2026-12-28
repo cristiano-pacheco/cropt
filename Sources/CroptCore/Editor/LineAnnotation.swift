@@ -2,7 +2,7 @@ import CoreGraphics
 
 /// A straight line with round ends.
 struct LineAnnotation: LineShaped {
-  let id = AnnotationID()
+  var id = AnnotationID()
   var start: CGPoint
   var end: CGPoint
   var style: AnnotationStyle

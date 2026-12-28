@@ -2,7 +2,7 @@ import CoreGraphics
 
 /// An ellipse, or a circle.
 struct EllipseAnnotation: ClosedShape {
-  let id = AnnotationID()
+  var id = AnnotationID()
   var box: CGRect
   var style: AnnotationStyle
 

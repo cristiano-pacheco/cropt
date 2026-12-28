@@ -183,9 +183,15 @@ struct NewAnnotationStyles {
   private let startingColor: AnnotationColor
   private let hasOutline: Bool
   private var sharedColor: AnnotationColor
+  /// What the user chose in earlier Editors.
+  private let remembered: [ObjectIdentifier: RememberedStyle]
   private var changed: [ObjectIdentifier: AnnotationStyle] = [:]
 
-  init(color: AnnotationColor, step: MarkStep, hasOutline: Bool, scale: MarkScale) {
+  init(
+    color: AnnotationColor, step: MarkStep, hasOutline: Bool,
+    remembered: [ObjectIdentifier: RememberedStyle] = [:], scale: MarkScale
+  ) {
+    self.remembered = remembered
     startingColor = color
     sharedColor = color
     self.step = step
@@ -196,7 +202,7 @@ struct NewAnnotationStyles {
   /// The sizes to offer for `kind`.
   func sizes(of kind: any Annotation.Type) -> [StyleControls.Sizes.Option] {
     kind.controls.sizes?.isText == true
-      ? scale.fontSizes(of: kind, at: step) : scale.sizes(of: kind)
+      ? scale.fontSizes(startingWith: start(of: kind).thickness) : scale.sizes(of: kind)
   }
 
   /// The style of the next Annotation of `kind`. Without a kind, only the colour means something.
@@ -205,11 +211,7 @@ struct NewAnnotationStyles {
       guard let kind else {
         return AnnotationStyle(color: sharedColor, thickness: 1, leastOutline: nil)
       }
-      var style =
-        changed[ObjectIdentifier(kind)]
-        ?? AnnotationStyle(
-          color: kind.ownColor ?? startingColor, thickness: scale.pixels(step, of: kind),
-          leastOutline: hasOutline ? scale.pixelsPerPoint / 2 : nil)
+      var style = changed[ObjectIdentifier(kind)] ?? start(of: kind)
       if kind.sharesColor { style.color = sharedColor }
       return style
     }
@@ -218,5 +220,21 @@ struct NewAnnotationStyles {
       changed[ObjectIdentifier(kind)] = newValue
       if kind.sharesColor { sharedColor = newValue.color }
     }
+  }
+
+  /// The style of `kind` before the user changes it in this Editor.
+  private func start(of kind: any Annotation.Type) -> AnnotationStyle {
+    let last = remembered[ObjectIdentifier(kind)] ?? RememberedStyle()
+    var style = AnnotationStyle(
+      color: last.color ?? kind.ownColor ?? startingColor,
+      thickness: last.points.map { max(1, ($0 * scale.pixelsPerPoint).rounded()) }
+        ?? scale.pixels(last.step ?? step, of: kind),
+      leastOutline: hasOutline ? scale.pixelsPerPoint / 2 : nil)
+    for choice in kind.controls.choices {
+      if let option = choice.options.first(where: { $0.title == last.choices[choice.title] }) {
+        style[choice] = option
+      }
+    }
+    return style
   }
 }
