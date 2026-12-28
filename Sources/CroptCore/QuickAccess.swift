@@ -342,7 +342,7 @@ final class QuickAccess {
     }
     return [
       AppMenuItem(
-        title: "Recently Closed",
+        title: "Recently Closed", symbol: "clock.arrow.circlepath",
         submenu: items + [
           AppMenuItem(title: "Clear Recently Closed", command: .clearRecentlyClosed)
         ]

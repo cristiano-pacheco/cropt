@@ -9,7 +9,7 @@ struct SettingsTests {
 
   @Test("The menu opens the settings window")
   func openFromMenu() async throws {
-    let item = try #require(cropt.controller.menuItems.first { $0.title == "Settings…" })
+    let item = try #require(cropt.controller.menuGroups.joined().first { $0.title == "Settings…" })
     #expect(!cropt.settingsWindow.isOpen)
 
     await cropt.controller.perform(try #require(item.command))

@@ -401,9 +401,19 @@ final class User {
     return codes[letter.lowercased()] ?? 0
   }
 
-  private func addKey(_ letter: String, code: UInt16, _ modifiers: NSEvent.ModifierFlags) {
+  /// Holds Space or lets it go.
+  func holdSpace(_ isHeld: Bool) async {
+    step(isHeld ? "hold Space" : "let go of Space")
+    addKey(" ", code: 49, [], types: [isHeld ? .keyDown : .keyUp])
+    await settle()
+  }
+
+  private func addKey(
+    _ letter: String, code: UInt16, _ modifiers: NSEvent.ModifierFlags,
+    types: [NSEvent.EventType] = [.keyDown, .keyUp]
+  ) {
     time += 0.1
-    for type in [NSEvent.EventType.keyDown, .keyUp] {
+    for type in types {
       let time = time
       application.add(
         TestApplication.UserEvent(type: type) { [application, weak self] in

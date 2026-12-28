@@ -68,6 +68,45 @@ struct AreaDragTests {
       drag(on: retina, from: .zero, to: CGPoint(x: 1511, y: 981))?.dimensions == "3024 × 1964")
   }
 
+  @Test("⇧ keeps a square, which stops at the edge of the display")
+  func square() {
+    var drag = AreaDrag(on: standard, from: CGPoint(x: 100, y: 1000))
+    drag.move(to: CGPoint(x: 160, y: 1010))
+    #expect(drag.selection?.rect == CGRect(x: 100, y: 1000, width: 60, height: 10))
+    drag.keepsSquare = true
+    #expect(drag.selection?.rect == CGRect(x: 100, y: 1000, width: 60, height: 60))
+    drag.move(to: CGPoint(x: 300, y: 1010))
+    #expect(drag.selection?.rect == CGRect(x: 100, y: 1000, width: 80, height: 80))
+    drag.move(to: CGPoint(x: 40, y: 980))
+    #expect(drag.selection?.rect == CGRect(x: 40, y: 940, width: 60, height: 60))
+    drag.keepsSquare = false
+    #expect(drag.selection?.rect == CGRect(x: 40, y: 980, width: 60, height: 20))
+  }
+
+  @Test("Space moves the whole area inside the display, and then the drag goes on")
+  func moveArea() {
+    var drag = AreaDrag(on: standard, from: CGPoint(x: 100, y: 100))
+    drag.move(to: CGPoint(x: 200, y: 150))
+    drag.movesArea = true
+    drag.move(to: CGPoint(x: 230, y: 190))
+    #expect(drag.selection?.rect == CGRect(x: 130, y: 140, width: 100, height: 50))
+    drag.move(to: CGPoint(x: 0, y: 1079))
+    #expect(drag.selection?.rect == CGRect(x: 0, y: 1030, width: 100, height: 50))
+    drag.movesArea = false
+    drag.move(to: CGPoint(x: 300, y: 1000))
+    #expect(drag.selection?.rect == CGRect(x: 0, y: 1000, width: 300, height: 30))
+  }
+
+  @Test("Space moves a square as it is")
+  func moveSquare() {
+    var drag = AreaDrag(on: standard, from: CGPoint(x: 100, y: 100))
+    drag.keepsSquare = true
+    drag.move(to: CGPoint(x: 150, y: 120))
+    drag.movesArea = true
+    drag.move(to: CGPoint(x: 160, y: 120))
+    #expect(drag.selection?.rect == CGRect(x: 110, y: 100, width: 50, height: 50))
+  }
+
   @Test("A click without a drag selects nothing")
   func click() {
     let point = CGPoint(x: 100.2, y: 50.2)
