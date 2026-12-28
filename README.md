@@ -6,8 +6,6 @@ It is native, open source and works offline.
 
 ![Cropt captures an area, adds a box, an arrow and a label, and copies the image](docs/images/demo.gif)
 
-**Cropt has no release yet.** Until the first one, [build it from the source](#build-from-source). The [install](#install) section describes how releases will work.
-
 ## Requirements
 
 - A Mac with Apple Silicon. Intel Macs are not supported.
@@ -64,8 +62,6 @@ Copies made before you edited the image do not change. If Cropt copies or saves 
 To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## Install
-
-This section applies from the first release on.
 
 Releases are signed with the maintainer's own certificate and are **not notarized**. Apple has not checked Cropt for malware, and [warns](https://support.apple.com/en-us/102445) that such software can put your Mac and your data at risk. If you do not want to take that risk, read the code and [build it yourself](#build-from-source).
 
