@@ -16,7 +16,11 @@ extension EditorCanvas {
     if editor.isDragging { drawThirds(of: crop) }
     drawCropHandles(around: crop)
     drawSnapLines()
-    if editor.isDragging { drawSize(beside: crop) }
+    if editor.isDragging {
+      let size = editor.content.crop.size
+      OverlayLabel("\(Int(size.width)) × \(Int(size.height))")
+        .draw(beside: crop, within: visibleRect, in: self)
+    }
   }
 
   private func drawThirds(of crop: CGRect) {
@@ -98,38 +102,6 @@ extension EditorCanvas {
     marks.lineWidth = thickness
     NSColor.white.setStroke()
     marks.stroke()
-  }
-
-  /// The size of the crop below its bottom right corner, or inside it when there is no room.
-  private func drawSize(beside crop: CGRect) {
-    let size = editor.content.crop.size
-    let text = NSAttributedString(
-      string: "\(Int(size.width)) × \(Int(size.height))",
-      attributes: [
-        .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium),
-        .foregroundColor: DesignColor.text.nsColor,
-      ])
-    let textSize = text.size()
-    let gap: CGFloat = 12
-    var pill = CGRect(
-      x: crop.maxX, y: crop.maxY + gap, width: ceil(textSize.width) + 2 * gap, height: 24)
-    pill.origin.x -= pill.width
-    let room = visibleRect.insetBy(dx: 4, dy: 4)
-    if pill.maxY > room.maxY {
-      pill.origin.y = min(crop.maxY, room.maxY) - gap - pill.height
-      pill.origin.x -= gap
-    }
-    pill.origin.x = max(room.minX, min(pill.minX, room.maxX - pill.width))
-    pill.origin.y = max(room.minY, pill.minY)
-    pill = backingAlignedRect(pill, options: .alignAllEdgesNearest)
-
-    NSGraphicsContext.saveGraphicsState()
-    Elevation(y: 1, blur: 4, opacity: 0.3).nsShadow.set()
-    DesignColor.surface.nsColor.setFill()
-    NSBezierPath(roundedRect: pill, xRadius: 6, yRadius: 6).fill()
-    NSGraphicsContext.restoreGraphicsState()
-    text.draw(
-      at: CGPoint(x: pill.midX - textSize.width / 2, y: pill.midY - textSize.height / 2))
   }
 
   func updateCropCursor(at point: CGPoint) {
