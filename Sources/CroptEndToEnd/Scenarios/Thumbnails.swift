@@ -130,6 +130,25 @@ extension Scenario {
       _ = try await user.thumbnail()
     },
 
+    Scenario("A Receipt that is already there changes when more Pins close") { user in
+      for _ in 1...2 {
+        _ = try await user.captureArea()
+        try await user.click("Pin", in: user.thumbnails[user.thumbnails.count - 1])
+      }
+      try await user.click("Close", in: user.thumbnails[0])
+      try await user.letTimePass(.seconds(6))
+      try await user.click("Close", in: user.thumbnail())
+      _ = try await user.control("Closed", in: user.receipt())
+
+      let pin = try await user.find("a Pin") { user.windows.first { $0.title == "Pin" } }
+      try await user.hover(over: "Pinned capture", in: pin)
+      try await user.click("Pin Options", in: pin, choosing: "Close All Pins")
+      _ = try await user.control("Closed 2", in: user.receipt())
+      try await user.click("Undo", in: user.receipt())
+      try await user.wait(for: "both Thumbnails") { user.thumbnails.count == 2 }
+      user.capturesToLose = 2
+    },
+
     Scenario("Pin a Capture") { user in
       user.capturesToLose = 1
       _ = try await user.captureArea()

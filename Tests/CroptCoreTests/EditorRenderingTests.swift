@@ -278,4 +278,39 @@ struct EditorRenderingTests {
     #expect(EditorZoom.limited(0.01, smallest: 0.5) == 0.1)
     #expect(EditorZoom.limited(0.01, smallest: 0.0125) == 0.0125, "A tall image can be seen whole")
   }
+
+  /// A Scrolling Capture gets almost this tall.
+  @Test("A very tall image can be marked, cropped and exported", .timeLimit(.minutes(1)))
+  func tallImage() async throws {
+    let white = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
+    let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+    let screen = InMemoryScreen(images: [
+      1: try KnownImage.make(width: 1000, height: 64_000, filledWith: white, in: space)
+    ])
+    let folders = InMemorySaveFolders()
+    let cropt = InMemoryCropt(screen: screen, saveFolders: folders)
+    let editor = try await cropt.edit(width: 1000, height: 64_000)
+    for (index, key) in ["a", "r", "h", "p", "s", "b"].enumerated() {
+      editor.chooseTool(withKey: key)
+      let y = CGFloat(index) * 10_000 + 1000
+      editor.drag(from: CGPoint(x: 100, y: y), to: CGPoint(x: 900, y: y + 2000))
+    }
+    // Redactions on each other are the slowest: each one looks at every pixel beneath it.
+    editor.drag(from: CGPoint(x: 50, y: 40_000), to: CGPoint(x: 950, y: 48_000))
+    editor.duplicateSelection()
+    #expect(editor.content.annotations.count == 8)
+    editor.choose(.crop)
+    editor.drag(from: CGPoint(x: 100, y: 500), to: CGPoint(x: 900, y: 63_500))
+    editor.applyCrop()
+    await cropt.controller.editor(editor, hasFocus: false)
+    #expect(cropt.quickAccess.thumbnails.first?.preview != nil)
+    await cropt.controller.perform(.copy, in: editor)
+    cropt.controller.settings[.imageFormat] = .jpg
+    await cropt.controller.perform(.save, in: editor)
+    let files = [try #require(cropt.clipboard.png), try #require(folders.files.values.first)]
+    for file in files {
+      let image = try KnownImage.decode(file)
+      #expect((image.width, image.height) == (800, 63_000))
+    }
+  }
 }
