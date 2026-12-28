@@ -5,15 +5,15 @@
 @MainActor
 final class RunningWork {
   enum Kind {
-    case copy, saveFromThumbnail, saveFromEditor, pin, afterCapture
+    case copy, save, pin, afterCapture
 
     /// Whether each one waits for those that started before it. The clipboard then ends with what
     /// the user copied last.
     fileprivate var isInOrder: Bool {
       switch self {
-      case .copy, .saveFromEditor: true
+      case .copy: true
       // A slow save must not hold up the next Capture.
-      case .saveFromThumbnail, .pin, .afterCapture: false
+      case .save, .pin, .afterCapture: false
       }
     }
   }
