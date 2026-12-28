@@ -2,10 +2,10 @@
 
 | Workflow | Runs on | What it does |
 | --- | --- | --- |
-| [Check](../.github/workflows/check.yml) | By hand only, to save macOS minutes: `gh workflow run check.yml --ref <branch>` | `scripts/check.sh` and `scripts/e2e.sh`, the same commands you run on your Mac |
+| [Check](../.github/workflows/check.yml) | By hand only: `gh workflow run check.yml --ref <branch>` | `scripts/check.sh` and `scripts/e2e.sh`, the same commands you run on your Mac |
 | [Audit](../.github/workflows/audit.yml) | Pushes and pull requests to `main`, and every Monday | `scripts/audit.sh`: mistakes in scripts and workflows, known flaws in the pinned actions, and secrets in the git history |
 | [Release](../.github/workflows/release.yml) | A tag such as `v1.2.3` | Checks, builds and signs the DMG, then publishes it with its SHA-256 |
-| [CodeQL](../.github/workflows/codeql.yml) | Pushes and pull requests to `main` | Security analysis. Skipped until the repository is public |
+| [CodeQL](../.github/workflows/codeql.yml) | Pushes and pull requests to `main` | Security analysis. Do not also turn on the default setup of CodeQL |
 
 Pin actions by commit SHA, with the version in a comment, and give each job only the permissions it needs.
 
@@ -25,20 +25,13 @@ A DMG built on your Mac holds a [development build](signing.md), which is anothe
 
 ## Publish a release
 
-1. Set `CFBundleShortVersionString` in `Support/Info.plist` and raise `CFBundleVersion` by one. Commit, merge into `main` and wait for the check to pass.
-2. Rehearse: `gh workflow run release.yml --ref main`. It builds and signs the DMG and keeps it on the run's page for one day. It publishes nothing.
-3. Tag the commit and push the tag. Then approve the run on its page, as for a rehearsal:
-
-   ```sh
-   git tag v1.2.3
-   git push origin v1.2.3
-   ```
+[agents/release.md](agents/release.md) has the steps, for a person or an agent.
 
 The tag must match the version in `Info.plist`, and its commit must be in `main`. For a test release, add a suffix such as `v1.2.3-beta.1`. GitHub then marks it as a prerelease.
 
 Releases must always use the same certificate, or users have to grant Screen Recording again. `Support/release-certificate.sha1` holds its public fingerprint. The import stops on any other certificate, and `scripts/dmg.sh` checks the finished app against it. The build log shows it in the line with `designated =>`.
 
-`scripts/install.sh` installs the latest release for users, and needs the repository to be public. It takes the script and the fingerprint from `main`, and the DMG from the release. It skips prereleases, unless the user names the version.
+`scripts/install.sh` installs the latest release for users. It takes the script and the fingerprint from `main`, and the DMG from the release. It skips prereleases, unless the user names the version.
 
 ## Try by hand before a release
 
@@ -64,7 +57,7 @@ Releases must always use the same certificate, or users have to grant Screen Rec
 
 ## Signing secrets
 
-The workflow reads two secrets. [signing.md](signing.md) shows how to create the certificate. Only the owner stores them, after the repository is public and has the `release` environment:
+The workflow reads two secrets. [signing.md](signing.md) shows how to create the certificate. Only the owner stores them:
 
 ```sh
 scripts/release-key.sh send
@@ -84,35 +77,19 @@ A tag on a commit that is not in `main` always fails before building. A rehearsa
 
 A stable release never falls back to ad-hoc signing, because every user would lose the Screen Recording permission.
 
-## Cost while the repository is private
+## Protections on GitHub
 
-macOS minutes cost money while the repository is private, so pushes and pull requests do not start the check. Run the scripts on your Mac, and start the check by hand once before a release. Runners are free for a public repository, so then turn `push` and `pull_request` on again in `check.yml`.
+These are settings of the repository, so no file here shows them. `gh api repos/cristiano-pacheco/cropt/rulesets` lists the rules.
 
-## When the repository becomes public
+- Only the maintainer changes `main`. Nobody deletes it or force pushes to it.
+- Only the maintainer creates `v*` tags. Nobody moves or deletes them.
+- The `release` environment takes only `main` and `v*` tags, and the maintainer approves each run. Administrators cannot skip this.
+- Private vulnerability reporting is on, because [SECURITY.md](../SECURITY.md) sends people to its form.
 
-Making it public is the owner's decision.
+Still to do:
 
-Before:
-
-- [ ] Look for secrets and personal data in the whole git history, because it becomes public too.
-
-GitHub starts these by itself afterwards. Confirm each one:
-
-- [ ] Artifact attestation. The next release is attested. Check it with `gh attestation verify Cropt-1.2.3.dmg -R cristiano-pacheco/cropt --signer-workflow cristiano-pacheco/cropt/.github/workflows/release.yml`.
-- [ ] CodeQL. Start it with `gh workflow run codeql.yml` and look at **Security and quality**. Do not also turn on CodeQL's default setup.
-- [ ] Secret scanning. GitHub turns it on for public repositories.
-
-Turn on in **Settings**:
-
-- [ ] Secret scanning push protection, which blocks a push that contains a secret.
-- [ ] Private vulnerability reporting, in **Security and quality > Advanced Security**. [SECURITY.md](../SECURITY.md) sends people to its form, so turn it on right after the repository becomes public. Then check that the **Report a vulnerability** button shows, and that GitHub notifies you about new reports.
-- [ ] Approval before workflows run for pull requests from outside contributors.
-- [ ] A ruleset for `main` that blocks force pushes and requires the `check` job.
-- [ ] A ruleset for `v*` tags that stops anyone from moving or deleting them, and lets only the maintainer create them. A `v*` tag on any commit starts a signed release, so do this before the first public one.
-- [ ] An environment called `release`, limited to `main` and `v*` tags, with the maintainer as required reviewer and no way around the rules for administrators. Create it before anything runs the release workflow, because GitHub otherwise makes one without rules. Then store the signing secrets in it.
+- [ ] Turn on secret scanning and its push protection, which blocks a push that contains a secret.
+- [ ] Ask for approval before workflows run for any outside contributor, not only for new ones.
 - [ ] Require actions to be pinned to a full commit SHA, in **Actions > General**.
-
-Add to the repository:
-
-- [ ] The `push` and `pull_request` triggers in `check.yml`, because macOS runners are then free.
-- [ ] A CodeQL job for the `actions` language, on Linux, which analyses the workflows.
+- [ ] Turn on the `push` and `pull_request` triggers in `check.yml`, because macOS runners are free for a public repository. Then require the `check` job in the rules of `main`.
+- [ ] Add a CodeQL job for the `actions` language, on Linux, which analyses the workflows.
