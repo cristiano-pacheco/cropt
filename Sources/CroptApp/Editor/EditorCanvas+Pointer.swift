@@ -1,0 +1,80 @@
+import AppKit
+import CroptCore
+
+/// What the pointer does on the image, and how it looks there.
+extension EditorCanvas {
+  override func mouseDown(with event: NSEvent) {
+    let point = location(of: event)
+    defer { showTextView() }
+    if event.clickCount == 2, editor.tool == .select,
+      editor.editText(at: imagePoint(at: point), tolerance: toleranceInPixels)
+    {
+      return
+    }
+    if editor.press(at: imagePoint(at: point), tolerance: toleranceInPixels) {
+      press = .tool
+    } else {
+      press = .pan(from: event.locationInWindow)
+      NSCursor.closedHand.set()
+    }
+  }
+
+  override func mouseDragged(with event: NSEvent) {
+    switch press {
+    case .tool:
+      // Lets a drag reach parts of a tall image that are not visible yet.
+      autoscroll(with: event)
+      editor.drag(to: imagePoint(at: location(of: event)))
+    case .pan(let last):
+      let now = event.locationInWindow
+      scroll(
+        CGPoint(x: visibleRect.minX - (now.x - last.x), y: visibleRect.minY + (now.y - last.y)))
+      press = .pan(from: now)
+    case nil:
+      break
+    }
+  }
+
+  override func mouseUp(with event: NSEvent) {
+    if case .tool = press { editor.release() }
+    press = nil
+    showTextView()  // A click with the text tool starts the typing.
+    updateCursor(at: location(of: event))
+  }
+
+  override func mouseMoved(with event: NSEvent) {
+    updateCursor(at: location(of: event))
+  }
+
+  override func cursorUpdate(with event: NSEvent) {
+    updateCursor(at: location(of: event))
+  }
+
+  private func updateCursor(at point: CGPoint) {
+    if let textView, textView.frame.contains(point) { return NSCursor.iBeam.set() }
+    let point = imagePoint(at: point)
+    guard editor.tool != .crop else { return updateCropCursor(at: point) }
+    switch editor.annotationPart(at: point, tolerance: toleranceInPixels) {
+    case .handle(.box(let handle)):
+      NSCursor.frameResize(position: handle.cursorPosition, directions: .all).set()
+    case .handle(.point), .body:
+      NSCursor.pointingHand.set()
+    case nil where editor.tool == .select:
+      NSCursor.openHand.set()
+    case nil:
+      NSCursor.crosshair.set()
+    }
+  }
+
+  override func magnify(with event: NSEvent) {
+    setZoom(viewState.zoom * (1 + event.magnification), around: location(of: event))
+  }
+
+  override func scrollWheel(with event: NSEvent) {
+    // With a mouse, ⌘ and the wheel zoom.
+    guard event.modifierFlags.contains(.command) else { return super.scrollWheel(with: event) }
+    let speed: CGFloat = event.hasPreciseScrollingDeltas ? 0.005 : 0.1
+    setZoom(
+      viewState.zoom * exp(event.scrollingDeltaY * speed), around: location(of: event))
+  }
+}

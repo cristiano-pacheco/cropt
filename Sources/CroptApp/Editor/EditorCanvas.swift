@@ -1,27 +1,5 @@
 import AppKit
 import CroptCore
-import Observation
-
-/// What the toolbar shows about the canvas.
-@MainActor
-@Observable
-final class EditorViewState {
-  /// How many screen pixels each image pixel gets.
-  fileprivate(set) var zoom: CGFloat = 1
-  /// Whether some of the typing was undone and can come back.
-  fileprivate(set) var canRedoTyping = false
-
-  /// Whether `EditorCanvas.redo` would do something.
-  func canRedo(in editor: Editor) -> Bool { canRedoTyping || editor.canRedo }
-}
-
-/// A change of zoom the user can ask for.
-enum ZoomChange {
-  case larger
-  case smaller
-  case fit
-  case exactly(CGFloat)
-}
 
 /// Shows the image through the Editor's renderer, and turns the pointer into positions on it.
 ///
@@ -33,26 +11,25 @@ final class EditorCanvas: NSView {
   static let surroundings = NSColor(white: 0.92, alpha: 1)
   /// How far the pointer may miss, in points.
   private static let tolerance: CGFloat = 7
-  private static let handleSize: CGFloat = 9
 
   /// What the pointer does while its button is down.
-  private enum Press {
+  enum Press {
     case tool
     case pan(from: CGPoint)
   }
 
   let viewState = EditorViewState()
-  private let editor: Editor
-  private var press: Press?
+  let editor: Editor
+  var press: Press?
   /// The part of the image the view has room for now.
-  private var area: CGRect
+  private(set) var area: CGRect
   /// What `draw` showed last, or will show.
   private var drawn: EditorContent
   /// The crop, or the handles of the selected Annotation. They are drawn apart from the image: a
   /// crop drag does not redraw the image, and the handles can never be in the Export.
   private let overlay = EditorOverlay()
   /// Takes the keys while the user writes on the image.
-  private var textView: EditorTextView?
+  private(set) var textView: EditorTextView?
   /// The style of the text being written, to notice when the toolbar changes it.
   private var typingStyle = AnnotationStyle()
   /// Whether the zoom follows the size of the window, to keep the whole image visible.
@@ -87,7 +64,7 @@ final class EditorCanvas: NSView {
   // MARK: Zoom
 
   /// Points on screen for each image pixel.
-  private var pointsPerPixel: CGFloat { viewState.zoom / screenScale }
+  var pointsPerPixel: CGFloat { viewState.zoom / screenScale }
   private var screenScale: CGFloat { unsafe window?.backingScaleFactor ?? 1 }
 
   /// The room for the image, in screen pixels.
@@ -119,7 +96,7 @@ final class EditorCanvas: NSView {
   }
 
   /// `point` is in this view. The part of the image under it stays under it.
-  private func setZoom(_ zoom: CGFloat, around point: CGPoint) {
+  func setZoom(_ zoom: CGFloat, around point: CGPoint) {
     let smallest = EditorZoom.fitting(area.size, in: roomInPixels)
     let zoom = EditorZoom.limited(zoom, smallest: smallest)
     isFitted = false
@@ -189,7 +166,7 @@ final class EditorCanvas: NSView {
 
   // MARK: Positions
 
-  private func imagePoint(at point: CGPoint) -> CGPoint {
+  func imagePoint(at point: CGPoint) -> CGPoint {
     CGPoint(
       x: (point.x - Self.margin) / pointsPerPixel + area.minX,
       y: (point.y - Self.margin) / pointsPerPixel + area.minY)
@@ -202,22 +179,22 @@ final class EditorCanvas: NSView {
       y: (point.y - area.minY) * pointsPerPixel + Self.margin)
   }
 
-  private func viewRect(of rect: CGRect) -> CGRect {
+  func viewRect(of rect: CGRect) -> CGRect {
     CGRect(
       origin: viewPoint(of: rect.origin),
       size: CGSize(width: rect.width * pointsPerPixel, height: rect.height * pointsPerPixel))
   }
 
-  private func location(of event: NSEvent) -> CGPoint {
+  func location(of event: NSEvent) -> CGPoint {
     convert(event.locationInWindow, from: nil)
   }
 
-  private var toleranceInPixels: CGFloat { Self.tolerance / pointsPerPixel }
+  var toleranceInPixels: CGFloat { Self.tolerance / pointsPerPixel }
 
   // MARK: Writing
 
   /// Shows the view for the keys over the text being written, or removes it.
-  private func showTextView() {
+  func showTextView() {
     let field = editor.typingField
     if let textView, textView.fieldID != field?.id { remove(textView) }
     guard let field else { return }
@@ -287,94 +264,6 @@ final class EditorCanvas: NSView {
     viewState.canRedoTyping = textView?.undoManager?.canRedo == true
   }
 
-  // MARK: Pointer
-
-  override func mouseDown(with event: NSEvent) {
-    let point = location(of: event)
-    defer { showTextView() }
-    if event.clickCount == 2, editor.tool == .select,
-      editor.editText(at: imagePoint(at: point), tolerance: toleranceInPixels)
-    {
-      return
-    }
-    if editor.press(at: imagePoint(at: point), tolerance: toleranceInPixels) {
-      press = .tool
-    } else {
-      press = .pan(from: event.locationInWindow)
-      NSCursor.closedHand.set()
-    }
-  }
-
-  override func mouseDragged(with event: NSEvent) {
-    switch press {
-    case .tool:
-      // Lets a drag reach parts of a tall image that are not visible yet.
-      autoscroll(with: event)
-      editor.drag(to: imagePoint(at: location(of: event)))
-    case .pan(let last):
-      let now = event.locationInWindow
-      scroll(
-        CGPoint(x: visibleRect.minX - (now.x - last.x), y: visibleRect.minY + (now.y - last.y)))
-      press = .pan(from: now)
-    case nil:
-      break
-    }
-  }
-
-  override func mouseUp(with event: NSEvent) {
-    if case .tool = press { editor.release() }
-    press = nil
-    showTextView()  // A click with the text tool starts the typing.
-    updateCursor(at: location(of: event))
-  }
-
-  override func mouseMoved(with event: NSEvent) {
-    updateCursor(at: location(of: event))
-  }
-
-  override func cursorUpdate(with event: NSEvent) {
-    updateCursor(at: location(of: event))
-  }
-
-  private func updateCursor(at point: CGPoint) {
-    if let textView, textView.frame.contains(point) { return NSCursor.iBeam.set() }
-    let point = imagePoint(at: point)
-    guard editor.tool != .crop else { return updateCropCursor(at: point) }
-    switch editor.annotationPart(at: point, tolerance: toleranceInPixels) {
-    case .handle(.box(let handle)):
-      NSCursor.frameResize(position: handle.cursorPosition, directions: .all).set()
-    case .handle(.point), .body:
-      NSCursor.pointingHand.set()
-    case nil where editor.tool == .select:
-      NSCursor.openHand.set()
-    case nil:
-      NSCursor.crosshair.set()
-    }
-  }
-
-  private func updateCropCursor(at point: CGPoint) {
-    switch editor.cropPart(at: point, tolerance: toleranceInPixels) {
-    case .handle(let handle):
-      NSCursor.frameResize(position: handle.cursorPosition, directions: .all).set()
-    case .inside where editor.content.crop != area:
-      NSCursor.openHand.set()
-    case .inside, .outside:
-      NSCursor.crosshair.set()
-    }
-  }
-
-  override func magnify(with event: NSEvent) {
-    setZoom(viewState.zoom * (1 + event.magnification), around: location(of: event))
-  }
-
-  override func scrollWheel(with event: NSEvent) {
-    // With a mouse, ⌘ and the wheel zoom.
-    guard event.modifierFlags.contains(.command) else { return super.scrollWheel(with: event) }
-    let speed: CGFloat = event.hasPreciseScrollingDeltas ? 0.005 : 0.1
-    setZoom(
-      viewState.zoom * exp(event.scrollingDeltaY * speed), around: location(of: event))
-  }
-
   // MARK: Keyboard
 
   override func keyDown(with event: NSEvent) {
@@ -421,82 +310,5 @@ final class EditorCanvas: NSView {
     // changes, so every step of a crop drag would draw the image.
     editor.renderer.draw(drawn, showing: area, in: context)
     context.restoreGState()
-  }
-
-  private func drawOverlay() {
-    if editor.tool == .crop {
-      drawCrop()
-    } else if let annotation = editor.selectedAnnotation {
-      if let frame = annotation.selectionFrame {
-        drawFrame(viewRect(of: frame).insetBy(dx: -3, dy: -3))  // Beside it, not over it.
-      }
-      // While typing, the pointer places the insertion point.
-      guard !editor.isTyping else { return }
-      for handle in annotation.handles { drawHandle(at: handle.position) }
-    }
-  }
-
-  private func drawCrop() {
-    let crop = viewRect(of: editor.content.crop)
-    let shade = NSBezierPath(rect: viewRect(of: area))
-    shade.append(NSBezierPath(rect: crop))
-    shade.windingRule = .evenOdd
-    NSColor.black.withAlphaComponent(0.5).setFill()
-    shade.fill()
-
-    drawFrame(crop)
-    for handle in BoxHandle.allCases {
-      drawHandle(at: handle.position(on: editor.content.crop))
-    }
-  }
-
-  /// White with a dark edge, so it is visible on any image. `rect` is in this view.
-  private func drawFrame(_ rect: CGRect) {
-    for (color, width) in [(NSColor.black, 3), (NSColor.white, 1)] as [(NSColor, CGFloat)] {
-      let border = NSBezierPath(rect: rect)
-      border.lineWidth = width
-      color.setStroke()
-      border.stroke()
-    }
-  }
-
-  /// `position` is on the image.
-  private func drawHandle(at position: CGPoint) {
-    let square = NSBezierPath(
-      rect: CGRect(origin: viewPoint(of: position), size: .zero)
-        .insetBy(dx: -Self.handleSize / 2, dy: -Self.handleSize / 2))
-    NSColor.white.setFill()
-    square.fill()
-    NSColor.black.setStroke()
-    square.stroke()
-  }
-}
-
-/// Lies over the image, for what is not part of it.
-private final class EditorOverlay: NSView {
-  var drawContent: () -> Void = {}
-
-  // The same coordinates as the canvas below it.
-  override var isFlipped: Bool { true }
-  // The canvas handles the pointer.
-  override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-  override func draw(_ dirtyRect: NSRect) {
-    drawContent()
-  }
-}
-
-extension BoxHandle {
-  fileprivate var cursorPosition: NSCursor.FrameResizePosition {
-    switch self {
-    case .topLeft: .topLeft
-    case .top: .top
-    case .topRight: .topRight
-    case .right: .right
-    case .bottomRight: .bottomRight
-    case .bottom: .bottom
-    case .bottomLeft: .bottomLeft
-    case .left: .left
-    }
   }
 }
