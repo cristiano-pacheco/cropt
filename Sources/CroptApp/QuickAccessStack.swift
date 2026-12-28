@@ -55,7 +55,9 @@ final class QuickAccessStack: QuickAccessPresenting {
         }
       case .receipt(let receipt):
         let frame = layout.receiptFrame(in: place)
-        if let panel = old as? ReceiptPanel, panel.frame.size == frame.size {
+        if let panel = old as? ReceiptPanel, panel.receipt == receipt,
+          panel.frame.size == frame.size
+        {
           panel.move(to: frame)
         } else {
           open(ReceiptPanel(showing: receipt, in: frame, handlers: handlers), as: item.id)
@@ -211,9 +213,11 @@ private final class ThumbnailPanel: QuickAccessPanel {
 }
 
 private final class ReceiptPanel: QuickAccessPanel {
+  let receipt: Receipt
   private let receiptView: ReceiptView
 
   init(showing receipt: Receipt, in frame: CGRect, handlers: ThumbnailHandlers) {
+    self.receipt = receipt
     receiptView = ReceiptView(receipt, size: frame.size, handlers: handlers)
     super.init(content: receiptView, in: frame, title: "Receipt")
   }
