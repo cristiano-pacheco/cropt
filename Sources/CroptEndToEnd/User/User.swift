@@ -163,10 +163,14 @@ final class User {
 
   // MARK: Controls
 
-  /// Waits for the control called `name` in `window`, and for it to stand still.
+  /// Waits for the control called `name` in `window`, and for it to stand still. The actions of a
+  /// Thumbnail are there only under the pointer, so it goes there first.
   func control(
     _ name: String, in window: NSWindow, file: String = #fileID, line: Int = #line
   ) async throws -> Control {
+    if window.title == "Thumbnail", !window.frame.contains(QuietMac.pointer) {
+      movePointer(to: CGPoint(x: window.frame.midX, y: window.frame.midY), over: window)
+    }
     var last: CGRect?
     return try await find("“\(name)” in “\(window.title)”", file: file, line: line) {
       let all = window.controls.filter { $0.isCalled(name) }

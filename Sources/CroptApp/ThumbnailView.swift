@@ -18,70 +18,51 @@ struct ThumbnailHandlers {
   let fileWasDropped: (Thumbnail.ID) -> Void
 }
 
-/// Draws one Thumbnail: a light card with the preview above a row of buttons.
+/// Draws one Thumbnail: the picture fills the card. Under the pointer, the actions lie over it.
 @MainActor
-final class ThumbnailView: NSView {
-  private static let cornerRadius: CGFloat = 10
-  private static let buttonRowHeight: CGFloat = 36
-  private static let padding: CGFloat = 8
-
+final class ThumbnailView: NSView, PointerFollowing {
   private let id: Thumbnail.ID
   private let handlers: ThumbnailHandlers
-  private let buttonRow = NSStackView()
-  private let preview: DraggableImage
-  private var shownButtons: [ThumbnailButton] = []
+  private let picture: DraggableImage
+  private let badge = BadgeView()
+  private let actions: ThumbnailActionsView
+  private var shownPreview: CGImage?
 
   init(thumbnail: Thumbnail, size: CGSize, handlers: ThumbnailHandlers) {
     self.id = thumbnail.id
     self.handlers = handlers
-    preview = DraggableImage(
-      Self.image(of: thumbnail),
-      label: "Capture. Drag it into another app.",
+    picture = DraggableImage(
+      NSImage(size: size), label: "Capture. Click to edit it, or drag it into another app.",
       fileForDragging: { handlers.fileForDragging(thumbnail.id) },
       fileWasDropped: { handlers.fileWasDropped(thumbnail.id) })
+    actions = ThumbnailActionsView(size: size)
     super.init(frame: CGRect(origin: .zero, size: size))
-    preview.frame = CGRect(
-      x: Self.padding, y: Self.buttonRowHeight,
-      width: size.width - 2 * Self.padding,
-      height: size.height - Self.buttonRowHeight - Self.padding)
-    addSubview(preview)
 
-    buttonRow.translatesAutoresizingMaskIntoConstraints = false
-    buttonRow.distribution = .fillEqually
-    buttonRow.spacing = Self.padding / 2
-    addSubview(buttonRow)
-    NSLayoutConstraint.activate([
-      buttonRow.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.padding),
-      buttonRow.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.padding),
-      buttonRow.centerYAnchor.constraint(
-        equalTo: bottomAnchor, constant: -Self.buttonRowHeight / 2),
-    ])
+    picture.clicked = { handlers.perform(.edit, thumbnail.id) }
+    actions.perform = { handlers.perform($0, thumbnail.id) }
+    actions.startDragging = { [picture] in picture.startDragging(from: $0) }
+    actions.showMenu = { [weak self] in self?.showMenu(under: $0) }
+    actions.alphaValue = 0
+    actions.isHidden = true
+    for view in [picture, actions] {
+      view.frame = bounds
+      view.makeCard()
+    }
+    [picture, badge, actions].forEach(addSubview)
+    // VoiceOver has no pointer, so the actions are here too.
+    picture.setAccessibilityCustomActions(
+      Thumbnail.menu.joined().map { action in
+        NSAccessibilityCustomAction(name: action.title) {
+          handlers.perform(action, thumbnail.id)
+          return true
+        }
+      })
+    shownPreview = thumbnail.preview
+    showPicture(of: thumbnail)
     show(thumbnail)
     addTrackingArea(
       NSTrackingArea(
         rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseEnteredAndExited], owner: self))
-  }
-
-  override func mouseEntered(with event: NSEvent) {
-    handlers.prepareForDragging(id)
-  }
-
-  /// Never larger than it was on screen, so a small Capture is not enlarged. While Cropt still
-  /// draws an edited image, a pencil takes its place.
-  private static func image(of thumbnail: Thumbnail) -> NSImage {
-    if let preview = thumbnail.preview {
-      return NSImage(cgImage: preview, size: thumbnail.sizeOnScreen)
-    }
-    return NSImage(systemSymbolName: "pencil", accessibilityDescription: nil) ?? NSImage()
-  }
-
-  /// Changes the picture and the buttons, for example after an edit or a save.
-  func show(_ thumbnail: Thumbnail) {
-    preview.image = Self.image(of: thumbnail)
-    let buttons = thumbnail.buttons
-    guard buttons != shownButtons else { return }
-    shownButtons = buttons
-    buttonRow.setViews(buttons.map(makeButton), in: .center)
   }
 
   @available(*, unavailable)
@@ -89,18 +70,111 @@ final class ThumbnailView: NSView {
     fatalError("ThumbnailView is only created in code")
   }
 
-  override func draw(_ dirtyRect: NSRect) {
-    drawCard(cornerRadius: Self.cornerRadius)
+  override var isFlipped: Bool { true }
+
+  /// Changes the picture and the buttons, for example after an edit or a save.
+  func show(_ thumbnail: Thumbnail) {
+    if thumbnail.preview !== shownPreview {
+      shownPreview = thumbnail.preview
+      showPicture(of: thumbnail)
+    }
+    badge.show(thumbnail.badge)
+    badge.frame.origin = CGPoint(
+      x: Metrics.Space.small, y: bounds.height - badge.frame.height - Metrics.Space.small)
+    actions.show(thumbnail.buttons)
   }
 
-  private func makeButton(_ button: ThumbnailButton) -> NSButton {
-    let view = ActionButton(title: button.title, target: nil, action: nil)
-    // Icons leave room for every action.
-    view.showIcon(button.symbol)
-    // In a small Thumbnail the buttons are narrower than macOS wants. Otherwise they would widen
-    // it.
-    view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-    view.clicked = { [id, handlers] in handlers.perform(button.action, id) }
-    return view
+  /// While Cropt still draws an edited image, the card is empty.
+  private func showPicture(of thumbnail: Thumbnail) {
+    let frame = thumbnail.pictureFrame(on: bounds.size)
+    let preview = thumbnail.preview
+    let card = NSImage(size: bounds.size, flipped: true) { rect in
+      DesignColor.emptyPicture.nsColor.setFill()
+      rect.fill()
+      guard let preview else { return true }
+      NSImage(cgImage: preview, size: frame.size).draw(
+        in: frame, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true,
+        hints: [.interpolation: NSImageInterpolation.high.rawValue])
+      return true
+    }
+    picture.image = card
+    picture.dragged = preview.map { (NSImage(cgImage: $0, size: frame.size), frame) }
+    actions.showBlurred(card)
+  }
+
+  // MARK: Pointer
+
+  var isUnderPointer = false {
+    didSet {
+      guard isUnderPointer != oldValue else { return }
+      if isUnderPointer { handlers.prepareForDragging(id) }
+      fadeActions()
+    }
+  }
+
+  override func mouseEntered(with event: NSEvent) { isUnderPointer = true }
+  override func mouseExited(with event: NSEvent) { isUnderPointer = false }
+
+  private func fadeActions() {
+    let motion = isUnderPointer ? Motion.hoverLayerAppears : .hoverLayerLeaves
+    if isUnderPointer { actions.isHidden = false }
+    NSAnimationContext.runAnimationGroup { context in
+      context.duration = motion.duration
+      context.timingFunction = CAMediaTimingFunction(name: motion.timing)
+      actions.animator().alphaValue = isUnderPointer ? 1 : 0
+    } completionHandler: {
+      MainActor.assumeIsolated {
+        // The pointer may be back by now.
+        self.actions.isHidden = !self.isUnderPointer
+      }
+    }
+  }
+
+  // MARK: Menu
+
+  override func accessibilityPerformShowMenu() -> Bool {
+    showMenu(under: self)
+    return true
+  }
+
+  private func showMenu(under view: NSView) {
+    let place = view.convert(view.bounds, to: self)
+    makeMenu().popUp(
+      positioning: nil, at: CGPoint(x: place.minX, y: place.maxY + Metrics.Space.tiny), in: self)
+  }
+
+  /// The menu of ⋯ and of a right click.
+  func makeMenu() -> NSMenu {
+    let menu = NSMenu()
+    menu.appearance = NSAppearance(named: .aqua)
+    for (index, group) in Thumbnail.menu.enumerated() {
+      if index > 0 { menu.addItem(.separator()) }
+      for action in group {
+        let item = NSMenuItem(
+          title: action.title, action: #selector(chooseAction), keyEquivalent: "")
+        item.target = self
+        item.representedObject = action
+        menu.addItem(item)
+      }
+    }
+    return menu
+  }
+
+  @objc private func chooseAction(_ item: NSMenuItem) {
+    guard let action = item.representedObject as? ThumbnailAction else { return }
+    handlers.perform(action, id)
+  }
+}
+
+extension NSView {
+  /// Cuts the view to the round corners of a Thumbnail and draws a thin edge over its content.
+  fileprivate func makeCard() {
+    let isStrong = DisplayOptions.current.increasesContrast
+    wantsLayer = true
+    layer?.cornerRadius = Metrics.thumbnailRadius
+    layer?.cornerCurve = .continuous
+    layer?.masksToBounds = true
+    layer?.borderWidth = isStrong ? 1 : 0.5
+    layer?.borderColor = (isStrong ? DesignColor.strongEdge : .swatchEdge).nsColor.cgColor
   }
 }

@@ -11,6 +11,7 @@ final class QuickAccess {
   private let saver: ExportSaver
   private let pinBoard: PinBoard
   private let editors: OpenEditors
+  private let messages: any MessagePresenting
   private let files: OutgoingFiles
   private let running: RunningWork
   private let kept: KeptImages
@@ -52,7 +53,8 @@ final class QuickAccess {
 
   init(
     presenter: any QuickAccessPresenting, settings: AppSettings, copier: ExportCopier,
-    saver: ExportSaver, pinBoard: PinBoard, editors: OpenEditors, files: OutgoingFiles,
+    saver: ExportSaver, pinBoard: PinBoard, editors: OpenEditors, messages: any MessagePresenting,
+    files: OutgoingFiles,
     running: RunningWork, kept: KeptImages, clock: any Timekeeping
   ) {
     self.presenter = presenter
@@ -61,6 +63,7 @@ final class QuickAccess {
     self.saver = saver
     self.pinBoard = pinBoard
     self.editors = editors
+    self.messages = messages
     self.files = files
     self.running = running
     self.kept = kept
@@ -108,6 +111,8 @@ final class QuickAccess {
       guard isOnScreen(thumbnail.id) else { return nil }
       var thumbnail = thumbnail
       thumbnail.isSaved = imageID(of: thumbnail).map(thumbnail.savedImages.contains) ?? false
+      thumbnail.isEdited =
+        editors.editor(of: thumbnail.id).map { !$0.isUnchanged } ?? (thumbnail.edited != nil)
       return .thumbnail(thumbnail)
     }
     presenter.show(items, on: display, layout: layout)
@@ -141,6 +146,10 @@ final class QuickAccess {
   private func imageID(of thumbnail: Thumbnail) -> Export.ID? {
     guard let editor = editors.editor(of: thumbnail.id) else { return thumbnail.export.id }
     return editor.imageID
+  }
+
+  private func hasSaved(_ image: Export.ID, of id: Thumbnail.ID) -> Bool {
+    thumbnails.first { $0.id == id }?.savedImages.contains(image) ?? false
   }
 
   /// How large the current image is on screen, in points.
@@ -187,9 +196,42 @@ final class QuickAccess {
       if running.isRunning(from: .thumbnail(id)) {
         closeWhenSafe.insert(id)
       } else {
-        await close(id, because: .closed)
+        await close([id], because: .closed)
       }
+    case .saveAll:
+      await saveAll()
+    case .closeAll:
+      await closeAll()
     }
+  }
+
+  /// Saves one after another, because the first save may ask for a folder. A Capture that is saved
+  /// already gets no second file. The first failure ends it, or the user would hear of a full disk
+  /// once for each.
+  private func saveAll() async {
+    for id in thumbnails.map(\.id) where isOnScreen(id) {
+      guard let image = thumbnail(id).map({ currentImage(of: $0).id }) else { continue }
+      guard !hasSaved(image, of: id) else {
+        if settings[.closesAfterExport] { await close([id], because: .saved) }
+        continue
+      }
+      await save(id)
+      guard hasSaved(image, of: id) else { return }
+    }
+  }
+
+  private func closeAll() async {
+    let asked = thumbnails.map(\.id).filter(isOnScreen)
+    if asked.count > RecentlyClosed.most {
+      let question = AppMessage.closingLosesCaptures(asked.count, kept: RecentlyClosed.most)
+      guard await messages.present(question) else { return }
+    }
+    // The user may have closed or opened some during the question.
+    let all = asked.filter(isOnScreen)
+    // Closing those now would lose them if something fails.
+    let busy = all.filter { running.isRunning(from: .thumbnail($0)) }
+    closeWhenSafe.formUnion(busy)
+    await close(all.filter { !busy.contains($0) }, because: .closed)
   }
 
   /// Copies the current image, from the Thumbnail or its Editor.
@@ -224,7 +266,7 @@ final class QuickAccess {
   ) async {
     guard let thumbnail = thumbnail(id) else { return }
     if closes, imageID(of: thumbnail) == image, !running.isRunning(from: .thumbnail(id)) {
-      await close(id, because: reason)
+      await close([id], because: reason)
     } else {
       confirm(reason == .saved ? .save : .copy, on: id)
     }
@@ -290,22 +332,26 @@ final class QuickAccess {
     if !hasWorked {
       closeWhenSafe.remove(id)
     } else if !running.isRunning(from: .thumbnail(id)), closeWhenSafe.remove(id) != nil {
-      await close(id, because: .closed)
+      await close([id], because: .closed)
     }
     return hasWorked
   }
 
   // MARK: Recently Closed
 
-  /// Takes the Capture off the screen, with its Editor. The user can bring it back.
-  private func close(_ id: Thumbnail.ID, because reason: Receipt.Reason) async {
-    guard thumbnail(id) != nil else { return }
-    confirmations.removeValue(forKey: id)?.cancel()
-    update(id) { $0.confirmed = nil }
-    recentlyClosed.add(id, because: reason)
+  /// Takes Captures off the screen, with their Editors. The user can bring them back.
+  private func close(_ all: [Thumbnail.ID], because reason: Receipt.Reason) async {
+    let ids = all.filter { thumbnail($0) != nil }
+    for id in ids {
+      confirmations.removeValue(forKey: id)?.cancel()
+      update(id) { $0.confirmed = nil }
+    }
+    recentlyClosed.add(ids, because: reason)
     show()
     await deleteUnusedFiles()
-    if let editor = editors.editor(of: id) { await close(editor) }
+    for id in ids {
+      if let editor = editors.editor(of: id) { await close(editor) }
+    }
   }
 
   /// Brings a closed Capture back to its place, with its edits.
@@ -326,7 +372,11 @@ final class QuickAccess {
 
   /// Forgets a Capture for good.
   private func discard(_ id: Thumbnail.ID) {
-    if let editor = editors.editor(of: id) { editors.forget(editor) }
+    if let editor = editors.editor(of: id) {
+      following.removeValue(forKey: id)?.cancel()
+      if editors.hasWindow(editor) { editors.closeWindow(of: editor) }
+      editors.forget(editor)
+    }
     thumbnails.removeAll { $0.id == id }
     lastSave[id] = nil
     dragged[id] = nil
@@ -356,10 +406,8 @@ final class QuickAccess {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = clock.timeZone
     let time = calendar.dateComponents([.hour, .minute], from: info.takenAt)
-    let size = sizeOnScreen(of: thumbnail)
-    let pixels = [size.width, size.height].map { Int(($0 * info.pixelsPerPoint).rounded()) }
     let clockTime = [time.hour ?? 0, time.minute ?? 0].map { ($0 < 10 ? "0" : "") + "\($0)" }
-    return "\(clockTime.joined(separator: ":")) – \(pixels[0]) × \(pixels[1])"
+    return "\(clockTime.joined(separator: ":")) – \(thumbnail.pixelSize)"
   }
 
   /// Deletes the temporary files that nobody needs any more.
@@ -464,8 +512,10 @@ final class QuickAccess {
 
   private func drawPicture(of editor: Editor) async {
     let size = editor.sizeOnScreen
+    let content = editor.content
     let preview = await editor.renderer.preview(
-      of: editor.content, fitting: Thumbnail.previewLimit)
+      of: content, showing: ThumbnailPicture(of: size).pixels(in: content.crop),
+      fitting: Thumbnail.previewLimit)
     // Not when the user went back to the Editor in the meantime.
     guard !editors.hasFocus(editor.thumbnail) else { return }
     update(editor.thumbnail) {

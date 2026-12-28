@@ -3,12 +3,15 @@ import CroptCore
 
 /// Draws a Receipt: what happened, and a link that brings the Capture back.
 @MainActor
-final class ReceiptView: NSView {
+final class ReceiptView: NSView, PointerFollowing {
   private static let margin: CGFloat = 13
   private static let symbolSize: CGFloat = 17
 
   private let receipt: Receipt
   private let holdReceipt: (Thumbnail.ID, Bool) -> Void
+  var isUnderPointer = false {
+    didSet { if isUnderPointer != oldValue { holdReceipt(receipt.id, isUnderPointer) } }
+  }
 
   init(_ receipt: Receipt, size: CGSize, handlers: ThumbnailHandlers) {
     self.receipt = receipt
@@ -19,7 +22,7 @@ final class ReceiptView: NSView {
     title.font = Typeface.primaryPill
     title.textColor = DesignColor.text.nsColor
     let link = LinkButton(receipt.actionTitle)
-    link.clicked = { handlers.bringBack(receipt.id) }
+    link.clicked = { receipt.captures.forEach(handlers.bringBack) }
     for view in [title, link] {
       view.translatesAutoresizingMaskIntoConstraints = false
       addSubview(view)
@@ -57,8 +60,8 @@ final class ReceiptView: NSView {
       .withSymbolConfiguration(configuration) ?? NSImage()
   }
 
-  override func mouseEntered(with event: NSEvent) { holdReceipt(receipt.id, true) }
-  override func mouseExited(with event: NSEvent) { holdReceipt(receipt.id, false) }
+  override func mouseEntered(with event: NSEvent) { isUnderPointer = true }
+  override func mouseExited(with event: NSEvent) { isUnderPointer = false }
 
   override func draw(_ dirtyRect: NSRect) {
     drawCard(cornerRadius: Metrics.thumbnailRadius)

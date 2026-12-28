@@ -4,6 +4,17 @@ import AppKit
 /// click, although its window never takes the keyboard.
 final class PillActionButton: ActionButton {
   var isPrimary = false { didSet { needsDisplay = true } }
+  /// Draws the content in the accent colour, for what the user looks for most.
+  var isAccented = false { didSet { needsDisplay = true } }
+  /// Heavier text, for a pill that is not in a bar.
+  var isStrong = false { didSet { needsDisplay = true } }
+  /// Draws the title beside the icon. Otherwise a button with an icon is a disc.
+  var showsTitleWithIcon = false {
+    didSet {
+      invalidateIntrinsicContentSize()
+      needsDisplay = true
+    }
+  }
   /// Draws the button in one state, for the picture of all states.
   var shownState: ControlState? { didSet { needsDisplay = true } }
   private var isHovered = false { didSet { needsDisplay = true } }
@@ -16,12 +27,19 @@ final class PillActionButton: ActionButton {
 
   private var contentColor: NSColor {
     if isPrimary { return DesignColor.onAccent.nsColor }
-    return (look == .disabled ? DesignColor.disabled : .text).nsColor
+    if look == .disabled { return DesignColor.disabled.nsColor }
+    return (isAccented ? DesignColor.accent : .text).nsColor
   }
 
   override var isFlipped: Bool { true }
   override var intrinsicContentSize: NSSize {
-    let width = image == nil ? max(Metrics.pillWidth, label.size().width.rounded(.up) + 28) : 28
+    let titleWidth = label.size().width.rounded(.up)
+    let width: CGFloat =
+      if image == nil {
+        max(Metrics.pillWidth, titleWidth + 28)
+      } else {
+        showsTitleWithIcon ? titleWidth + 38 : Metrics.pillHeight
+      }
     return NSSize(width: width, height: Metrics.pillHeight)
   }
   // The shadow is outside.
@@ -34,7 +52,8 @@ final class PillActionButton: ActionButton {
     NSAttributedString(
       string: title,
       attributes: [
-        .font: isPrimary ? Typeface.primaryPill : Typeface.pill, .foregroundColor: contentColor,
+        .font: isPrimary || isStrong ? Typeface.primaryPill : Typeface.pill,
+        .foregroundColor: contentColor,
       ])
   }
 
@@ -88,9 +107,15 @@ final class PillActionButton: ActionButton {
       pointSize: Typeface.thumbnailIcon.pointSize, weight: .semibold
     ).applying(.init(paletteColors: [contentColor]))
     let icon = image.withSymbolConfiguration(configuration) ?? image
+    // The icon has its middle where it would be in a disc.
+    let middle = showsTitleWithIcon ? Metrics.pillHeight / 2 + 1 : bounds.width / 2
+    if showsTitleWithIcon {
+      label.draw(
+        at: CGPoint(x: 26, y: ((bounds.height - label.size().height) / 2).rounded()))
+    }
     icon.draw(
       in: CGRect(
-        x: (bounds.width - icon.size.width) / 2, y: (bounds.height - icon.size.height) / 2,
+        x: middle - icon.size.width / 2, y: (bounds.height - icon.size.height) / 2,
         width: icon.size.width, height: icon.size.height),
       from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
   }
