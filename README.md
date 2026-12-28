@@ -45,7 +45,8 @@ Cropt keeps no history on disk. Before it quits, Cropt asks about captures and e
 - Add arrows, lines, rectangles, ellipses, text, numbered counters, pencil and highlighter strokes, and spotlights that darken everything else.
 - Hide an area by pixelating or blurring it. Read [Hide sensitive data](#hide-sensitive-data) first.
 - Click outside the editor and its thumbnail comes back with your changes. Click it to go on where you were. Closing the editor keeps your changes too, and you can still move or change every mark later.
-- Move, change, delete, undo and redo until you close the editor. After that, you cannot edit the annotations.
+- Move, change, duplicate and delete marks, or right-click one to put it in front of the others. Undo and redo work until you close the editor.
+- The editor starts with the tool, colour and size you used last. You can fix the tool in Settings.
 
 ### Export
 
