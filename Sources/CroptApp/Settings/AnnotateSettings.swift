@@ -20,14 +20,13 @@ struct AnnotateSettings: View {
         LabeledContent("Colour") {
           PaletteButtons(chosen: settings[.editorColor]) { settings[.editorColor] = $0 }
         }
-        if let sizes = StyleControls.colorAndThickness.sizes {
-          Picker(sizes.title, selection: settings.binding(.editorThickness)) {
-            ForEach(sizes.values, id: \.self) { Text("\(Int($0)) pixels") }
-          }
+        Picker("Size of marks", selection: settings.binding(.editorStep)) {
+          ForEach(MarkStep.allCases, id: \.self) { Text($0.title) }
         }
+        Toggle("Outline and shadow on marks", isOn: settings.binding(.outlinesMarks))
         SettingsNote(
-          "Changes in an open Editor last until you close it. Tools with a colour or size of their "
-            + "own keep it.")
+          "Sizes follow the size of the image. The outline keeps marks visible on dark and "
+            + "colourful images. Changes in an open Editor last until you close it.")
       }
     }
   }

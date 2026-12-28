@@ -13,9 +13,29 @@ extension Scenario {
 
       try await user.click("Save", in: editor)
       let arrow = ArrowAnnotation(
-        start: CGPoint(x: 60, y: 80), end: CGPoint(x: 420, y: 300), style: AnnotationStyle())
+        start: CGPoint(x: 60, y: 80), end: CGPoint(x: 420, y: 300),
+        style: user.style(of: ArrowAnnotation.self, on: picture))
       try check(await user.savedPicture(), is: try await picture.with([arrow]), "the file")
       _ = try await user.control("Saved", in: editor.window)
+    },
+
+    Scenario("Bend an arrow, give it two heads, and move an end") { user in
+      let picture = try await user.captureArea()
+      let editor = try await user.edit()
+      try await editor.choose("Arrow")
+      try await editor.drag(from: CGPoint(x: 100, y: 200), to: CGPoint(x: 400, y: 200))
+      try await editor.drag(from: CGPoint(x: 250, y: 200), to: CGPoint(x: 250, y: 280))
+      try await user.click("Double", in: editor)
+      try await editor.drag(from: CGPoint(x: 400, y: 200), to: CGPoint(x: 450, y: 120))
+
+      try await user.click("Save", in: editor)
+      var style = user.style(of: ArrowAnnotation.self, on: picture)
+      style[.arrow] = .double
+      var arrow = ArrowAnnotation(
+        start: CGPoint(x: 100, y: 200), end: CGPoint(x: 400, y: 200), style: style)
+      arrow.middle = CGPoint(x: 250, y: 280)
+      arrow.end = CGPoint(x: 450, y: 120)
+      try check(await user.savedPicture(), is: try await picture.with([arrow]), "the file")
     },
 
     Scenario("Choose a colour and a thickness for a rectangle, move it and copy it") { user in
@@ -23,7 +43,7 @@ extension Scenario {
       let editor = try await user.edit()
       try await editor.choose("Rectangle")
       try await user.click("Blue", in: editor)
-      try await user.click("Thickness: 10 pixels", in: editor)
+      try await user.click("Thickness: Extra large", in: editor)
       try await editor.drag(from: CGPoint(x: 50, y: 60), to: CGPoint(x: 250, y: 160))
       // By its edge, between two handles.
       try await editor.choose("Select")
@@ -31,9 +51,8 @@ extension Scenario {
 
       try await user.click("Copy", in: editor)
       try await user.wait(for: "an image on the clipboard") { user.mac.clipboard.picture != nil }
-      var style = AnnotationStyle()
+      var style = user.style(of: RectangleAnnotation.self, on: picture, step: .extraLarge)
       style.color = try color("Blue")
-      style.thickness = 10
       let rectangle = RectangleAnnotation(
         box: CGRect(x: 90, y: 80, width: 200, height: 100), style: style)
       try check(
@@ -57,7 +76,7 @@ extension Scenario {
 
       await user.pressCommand("s")
       let saved = try await user.savedPicture()
-      let text = TextAnnotation("Olá 42", clickedAt: CGPoint(x: 100, y: 120))
+      let text = user.text("Olá 42", clickedAt: CGPoint(x: 100, y: 120), on: picture)
       try check(saved, is: try await picture.with([text]), "the file")
     },
 
@@ -75,7 +94,8 @@ extension Scenario {
       try await editor.drag(from: box.origin, to: CGPoint(x: box.maxX, y: box.maxY))
 
       try await user.click("Save", in: editor)
-      let ellipse = EllipseAnnotation(box: box, style: AnnotationStyle())
+      let ellipse = EllipseAnnotation(
+        box: box, style: user.style(of: EllipseAnnotation.self, on: picture))
       try check(await user.savedPicture(), is: try await picture.with([ellipse]), "the file")
     },
 
@@ -95,7 +115,8 @@ extension Scenario {
 
       try await user.click("Save", in: editor)
       let line = LineAnnotation(
-        start: CGPoint(x: 40, y: 40), end: CGPoint(x: 300, y: 40), style: AnnotationStyle())
+        start: CGPoint(x: 40, y: 40), end: CGPoint(x: 300, y: 40),
+        style: user.style(of: LineAnnotation.self, on: picture))
       try check(await user.savedPicture(), is: try await picture.with([line]), "the file")
     },
 
@@ -137,8 +158,9 @@ extension Scenario {
       try await user.click("Save", in: editor)
       let saved = try await user.savedPicture()
       let arrow = ArrowAnnotation(
-        start: CGPoint(x: 400, y: 330), end: CGPoint(x: 200, y: 240), style: AnnotationStyle())
-      let text = TextAnnotation("Look", clickedAt: CGPoint(x: 150, y: 300))
+        start: CGPoint(x: 400, y: 330), end: CGPoint(x: 200, y: 240),
+        style: user.style(of: ArrowAnnotation.self, on: picture))
+      let text = user.text("Look", clickedAt: CGPoint(x: 150, y: 300), on: picture)
       let wanted = try await picture.with([arrow, text], croppedTo: crop)
       let hidden = secret.offsetBy(dx: -crop.minX, dy: -crop.minY)
       try check(
@@ -153,7 +175,8 @@ extension Scenario {
       try await editor.choose("Arrow")
       try await editor.drag(from: CGPoint(x: 60, y: 80), to: CGPoint(x: 420, y: 300))
       let arrow = ArrowAnnotation(
-        start: CGPoint(x: 60, y: 80), end: CGPoint(x: 420, y: 300), style: AnnotationStyle())
+        start: CGPoint(x: 60, y: 80), end: CGPoint(x: 420, y: 300),
+        style: user.style(of: ArrowAnnotation.self, on: picture))
       let wanted = try await picture.with([arrow])
 
       user.mac.drops.areAccepted = false

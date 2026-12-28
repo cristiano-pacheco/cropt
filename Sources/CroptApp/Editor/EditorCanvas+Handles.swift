@@ -4,6 +4,9 @@ import CroptCore
 /// What marks the selected Annotation. It is never part of the Export.
 extension EditorCanvas {
   private static let handleSize: CGFloat = 9
+  /// The colour `accent` of docs/design/design.md.
+  private static let handleColor = NSColor(
+    srgbRed: 11 / 255, green: 99 / 255, blue: 229 / 255, alpha: 1)
 
   func drawOverlay() {
     if editor.tool == .crop {
@@ -14,7 +17,13 @@ extension EditorCanvas {
       }
       // While typing, the pointer places the insertion point.
       guard !editor.isTyping else { return }
-      for handle in annotation.handles { drawHandle(at: handle.position) }
+      for handle in annotation.handles(tolerance: toleranceInPixels) {
+        switch handle.kind {
+        case .box: drawHandle(at: handle.position)
+        case .point: drawRing(at: handle.position)
+        case .middle: drawDisc(at: handle.position)
+        }
+      }
     }
   }
 
@@ -26,6 +35,33 @@ extension EditorCanvas {
       color.setStroke()
       border.stroke()
     }
+  }
+
+  /// The end of a line, which shows through. `position` is on the image.
+  private func drawRing(at position: CGPoint) {
+    let ring = circle(at: position, diameter: 12)
+    NSColor.white.setStroke()
+    ring.lineWidth = 4
+    ring.stroke()
+    Self.handleColor.setStroke()
+    ring.lineWidth = 2
+    ring.stroke()
+  }
+
+  /// The middle of a line, which bends it. `position` is on the image.
+  private func drawDisc(at position: CGPoint) {
+    let disc = circle(at: position, diameter: 9)
+    NSColor.white.setFill()
+    disc.fill()
+    Self.handleColor.setStroke()
+    disc.lineWidth = 2
+    disc.stroke()
+  }
+
+  private func circle(at position: CGPoint, diameter: CGFloat) -> NSBezierPath {
+    NSBezierPath(
+      ovalIn: CGRect(origin: viewPoint(of: position), size: .zero)
+        .insetBy(dx: -diameter / 2, dy: -diameter / 2))
   }
 
   /// `position` is on the image.
