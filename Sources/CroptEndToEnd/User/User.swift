@@ -163,10 +163,14 @@ final class User {
 
   // MARK: Controls
 
-  /// Waits for the control called `name` in `window`, and for it to stand still.
+  /// Waits for the control called `name` in `window`, and for it to stand still. The actions of a
+  /// Thumbnail are there only under the pointer, so it goes there first.
   func control(
     _ name: String, in window: NSWindow, file: String = #fileID, line: Int = #line
   ) async throws -> Control {
+    if window.title == "Thumbnail", !window.frame.contains(QuietMac.pointer) {
+      movePointer(to: CGPoint(x: window.frame.midX, y: window.frame.midY), over: window)
+    }
     var last: CGRect?
     return try await find("“\(name)” in “\(window.title)”", file: file, line: line) {
       let all = window.controls.filter { $0.isCalled(name) }
@@ -269,7 +273,8 @@ final class User {
       problems.append("\(point) is outside “\(window.title)”")
     }
     // A person takes a while between two clicks, but not within a double click.
-    time += count == 1 ? 1 : 0.1
+    // The first is never before now, or it would seem older than a window that just appeared.
+    time = count == 1 ? max(time, ProcessInfo.processInfo.systemUptime) + 1 : time + 0.1
     pressed = (window, button, count)
     clickNumber += 1
     guard !activate(window, at: point) else { return }

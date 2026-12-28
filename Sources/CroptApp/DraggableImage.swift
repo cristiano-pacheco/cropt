@@ -6,6 +6,10 @@ final class DraggableImage: NSImageView, NSDraggingSource {
   private let fileForDragging: () -> URL?
   /// Called when another app took the file.
   private let fileWasDropped: () -> Void
+  /// Called when the user clicks the image, if that does something.
+  var clicked: (() -> Void)?
+  /// What follows the pointer during a drag, and where it is in this view. Without it, the image.
+  var dragged: (image: NSImage, frame: CGRect)?
   /// Whether it shows its image. The image always follows the pointer during a drag.
   private let isVisible: Bool
   /// Where the pointer went down, until a drag starts or the pointer goes up.
@@ -40,16 +44,20 @@ final class DraggableImage: NSImageView, NSDraggingSource {
   }
 
   override func mouseDragged(with event: NSEvent) {
-    // A click with a shaky hand is not a drag.
-    guard let press, isDrag(from: press.locationInWindow, to: event.locationInWindow) else {
-      return
-    }
+    guard let press, event.isDrag(from: press) else { return }
     self.press = nil
+    startDragging(from: press)
+  }
+
+  /// Drags the image out. `press` is where the pointer went down, on this view or on one above it.
+  func startDragging(from press: NSEvent) {
     guard let item = makeDraggingItem() else { return }
     beginDraggingSession(with: [item], event: press, source: self)
   }
 
   override func mouseUp(with event: NSEvent) {
+    // Without a press, the click began before the Thumbnail was here.
+    if press != nil { clicked?() }
     press = nil
   }
 
@@ -57,6 +65,10 @@ final class DraggableImage: NSImageView, NSDraggingSource {
   private func makeDraggingItem() -> NSDraggingItem? {
     guard let file = fileForDragging(), let image else { return nil }
     let item = NSDraggingItem(pasteboardWriter: file as NSURL)
+    if let dragged {
+      item.setDraggingFrame(dragged.frame, contents: dragged.image)
+      return item
+    }
     let scale = min(1, bounds.width / image.size.width, bounds.height / image.size.height)
     let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
     let origin = CGPoint(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2)
@@ -64,8 +76,9 @@ final class DraggableImage: NSImageView, NSDraggingSource {
     return item
   }
 
-  private func isDrag(from start: CGPoint, to end: CGPoint) -> Bool {
-    hypot(end.x - start.x, end.y - start.y) > 3
+  override func accessibilityPerformPress() -> Bool {
+    clicked?()
+    return clicked != nil
   }
 
   func draggingSession(
@@ -79,5 +92,14 @@ final class DraggableImage: NSImageView, NSDraggingSource {
   ) -> NSDragOperation {
     // Only a copy: the file is Cropt's, and Cropt deletes it soon after the drop.
     context == .outsideApplication ? .copy : []
+  }
+}
+
+extension NSEvent {
+  /// Whether the pointer is so far from where it went down that this is no click with a shaky hand.
+  func isDrag(from press: NSEvent) -> Bool {
+    hypot(
+      locationInWindow.x - press.locationInWindow.x, locationInWindow.y - press.locationInWindow.y)
+      > 3
   }
 }

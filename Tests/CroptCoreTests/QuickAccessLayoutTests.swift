@@ -7,16 +7,16 @@ struct QuickAccessLayoutTests {
   // A display without its menu bar and Dock, which can be on the left or at the bottom: the area
   // starts to the right of and above the origin. It has room for three Thumbnails above each other
   // and four side by side.
-  private let area = CGRect(x: 100, y: 50, width: 1000, height: 700)
+  private let area = CGRect(x: 100, y: 50, width: 1000, height: 650)
   private let layout = QuickAccessLayout()
 
   @Test("Thumbnails start in the bottom left corner and stack upwards")
   func stackUpwards() {
     #expect(
       layout.frames(count: 3, in: area) == [
-        CGRect(x: 116, y: 66, width: 220, height: 172),
-        CGRect(x: 116, y: 250, width: 220, height: 172),
-        CGRect(x: 116, y: 434, width: 220, height: 172),
+        CGRect(x: 116, y: 66, width: 216, height: 152),
+        CGRect(x: 116, y: 230, width: 216, height: 152),
+        CGRect(x: 116, y: 394, width: 216, height: 152),
       ])
   }
 
@@ -28,7 +28,7 @@ struct QuickAccessLayoutTests {
   @Test("A full column continues in a new one beside it")
   func newColumn() {
     let frames = layout.frames(count: 4, in: area)
-    #expect(frames.last == CGRect(x: 348, y: 66, width: 220, height: 172))
+    #expect(frames.last == CGRect(x: 344, y: 66, width: 216, height: 152))
   }
 
   @Test("However many there are, every Thumbnail stays on the display")
@@ -46,10 +46,10 @@ struct QuickAccessLayoutTests {
   @Test(
     "From any corner, Thumbnails stack away from it and continue in a column towards the middle",
     arguments: [
-      (ScreenCorner.bottomLeft, [CGPoint(x: 116, y: 66), CGPoint(x: 116, y: 250)], 348.0),
-      (.bottomRight, [CGPoint(x: 864, y: 66), CGPoint(x: 864, y: 250)], 632),
-      (.topLeft, [CGPoint(x: 116, y: 562), CGPoint(x: 116, y: 378)], 348),
-      (.topRight, [CGPoint(x: 864, y: 562), CGPoint(x: 864, y: 378)], 632),
+      (ScreenCorner.bottomLeft, [CGPoint(x: 116, y: 66), CGPoint(x: 116, y: 230)], 344.0),
+      (.bottomRight, [CGPoint(x: 868, y: 66), CGPoint(x: 868, y: 230)], 640),
+      (.topLeft, [CGPoint(x: 116, y: 532), CGPoint(x: 116, y: 368)], 344),
+      (.topRight, [CGPoint(x: 868, y: 532), CGPoint(x: 868, y: 368)], 640),
     ])
   func corners(corner: ScreenCorner, first: [CGPoint], nextColumn: CGFloat) {
     let frames = QuickAccessLayout(corner: corner).frames(count: 4, in: area)

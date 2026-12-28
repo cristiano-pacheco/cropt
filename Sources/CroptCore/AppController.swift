@@ -165,7 +165,8 @@ public final class AppController {
     self.pinBoard = pinBoard
     self.quickAccess = QuickAccess(
       presenter: quickAccess, settings: settings, copier: copier, saver: saver,
-      pinBoard: pinBoard, editors: editors, files: files, running: running, kept: kept,
+      pinBoard: pinBoard, editors: editors, messages: messages, files: files, running: running,
+      kept: kept,
       clock: clock)
     self.tallestScrollingCapture = tallestScrollingCapture
     settings.whenChanged = { [weak self] in self?.applySettings() }
