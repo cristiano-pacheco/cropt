@@ -59,6 +59,16 @@ extension User {
     return all.filter { $0[kCGWindowOwnerPID] as? pid_t == getpid() }
   }
 
+  /// Keeps a picture of `window` as `name`, to look at with `scripts/e2e.sh --keep`.
+  func keepPicture(of window: NSWindow, as name: String) {
+    // With the title bar, which has controls too.
+    guard let view = unsafe window.contentView?.superview,
+      let image = view.bitmapImageRepForCachingDisplay(in: view.bounds)
+    else { return }
+    view.cacheDisplay(in: view.bounds, to: image)
+    if let picture = image.cgImage.flatMap(Picture.init) { Evidence.save([name: picture]) }
+  }
+
   /// Keeps a picture of every window, to look at after a failure.
   func keepWindows() {
     var pictures: [String: Picture] = [:]
