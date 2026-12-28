@@ -31,7 +31,7 @@ extension User {
     step("look at \(name)")
     // The rest of a hover, and pictures that are made away from the main thread.
     try await waitUntilBackgroundRests()
-    var picture = drawing(of: window, part: part)
+    var picture = try await restingDrawing { self.drawing(of: window, part: part) }
     if let random, let drawn = picture {
       let scale = mac.screen.scale
       let place = CGRect(
@@ -40,6 +40,18 @@ extension User {
       picture = drawn.covering(place.integral)
     }
     checkPicture(picture, as: name)
+  }
+
+  /// Draws until nothing changes any more, because fades take a moment.
+  func restingDrawing(_ draw: () -> Picture?) async throws -> Picture? {
+    var last = draw()
+    for _ in 1...20 {
+      try await Task.sleep(for: .milliseconds(40))
+      let next = draw()
+      if let last, let next, last.difference(from: next) == nil { return next }
+      last = next
+    }
+    return last
   }
 
   func checkPicture(_ picture: Picture?, as name: String) {

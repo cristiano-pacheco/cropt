@@ -172,7 +172,7 @@ extension NSView {
     let isStrong = DisplayOptions.current.increasesContrast
     wantsLayer = true
     layer?.cornerRadius = Metrics.thumbnailRadius
-    layer?.cornerCurve = .continuous
+    layer?.cornerCurve = .circular
     layer?.masksToBounds = true
     layer?.borderWidth = isStrong ? 1 : 0.5
     layer?.borderColor = (isStrong ? DesignColor.strongEdge : .swatchEdge).nsColor.cgColor

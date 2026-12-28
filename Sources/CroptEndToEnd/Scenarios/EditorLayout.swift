@@ -54,6 +54,9 @@ extension Scenario {
       try await user.click("Zoom", in: editor)
       user.keepPicture(of: editor.window, as: "zoom")
       await user.press(.escape)
+      let frame = editor.window.frame
+      editor.window.setFrame(frame.insetBy(dx: 20, dy: 20), display: true)
+      await user.settle()
       let crop = try await user.control("Crop", in: editor.window)
       for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
         let button = try find(editor.window.standardWindowButton(kind), "button of the window")
