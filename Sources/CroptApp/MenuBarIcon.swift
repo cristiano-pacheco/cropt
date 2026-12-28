@@ -1,6 +1,33 @@
 import AppKit
 import CroptCore
 
+/// What Cropt needs from the menu bar.
+@MainActor
+protocol MenuBarPlacing: AnyObject {
+  /// Puts the Cropt icon in the menu bar, where it opens `menu`.
+  func add(_ menu: NSMenu)
+  /// Takes the icon away.
+  func remove()
+}
+
+/// The real menu bar.
+@MainActor
+final class SystemMenuBar: MenuBarPlacing {
+  private var statusItem: NSStatusItem?
+
+  func add(_ menu: NSMenu) {
+    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    item.button?.image = NSImage(systemSymbolName: "crop", accessibilityDescription: "Cropt")
+    item.menu = menu
+    statusItem = item
+  }
+
+  func remove() {
+    if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
+    statusItem = nil
+  }
+}
+
 /// The Cropt icon in the menu bar and the menu it opens.
 @MainActor
 final class MenuBarIcon: NSObject, MenuBarPresenting, NSMenuDelegate {
@@ -9,26 +36,17 @@ final class MenuBarIcon: NSObject, MenuBarPresenting, NSMenuDelegate {
   /// Called with the command of the line the user chooses.
   var perform: (AppCommand) -> Void = { _ in }
 
-  private var statusItem: NSStatusItem?
+  private let menuBar: any MenuBarPlacing
 
-  var showsIcon: Bool {
-    get { statusItem != nil }
-    set {
-      guard newValue != showsIcon else { return }
-      if let statusItem {
-        NSStatusBar.system.removeStatusItem(statusItem)
-        self.statusItem = nil
-      } else {
-        statusItem = makeStatusItem()
-      }
-    }
+  init(menuBar: any MenuBarPlacing) {
+    self.menuBar = menuBar
   }
 
-  private func makeStatusItem() -> NSStatusItem {
-    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-    item.button?.image = NSImage(systemSymbolName: "crop", accessibilityDescription: "Cropt")
-    item.menu = makeMenu()
-    return item
+  var showsIcon = false {
+    didSet {
+      guard showsIcon != oldValue else { return }
+      if showsIcon { menuBar.add(makeMenu()) } else { menuBar.remove() }
+    }
   }
 
   private func makeMenu() -> NSMenu {

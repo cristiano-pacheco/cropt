@@ -2,6 +2,21 @@ import Carbon.HIToolbox
 import CroptCore
 import os
 
+/// Names keys that Cropt listens for, to stop listening later.
+struct HotKeyID: Hashable {
+  let number: UInt32
+}
+
+/// What Cropt needs to notice keys while any app is in front.
+@MainActor
+protocol HotKeyListening: AnyObject {
+  /// Calls `pressed` each time the user presses `keys`, until `stopListening`. Returns `nil` when
+  /// macOS refuses, and then the keys work as usual.
+  func listen(for keys: KeyCombination, pressed: @escaping () -> Void) -> HotKeyID?
+  /// Gives the keys back to the app in use.
+  func stopListening(_ id: HotKeyID)
+}
+
 /// Listens for keys while any app is in front, without a permission.
 ///
 /// While Cropt listens for a key, the app in use does not get it. The other ways to do this need
@@ -10,24 +25,17 @@ import os
 /// Carbon is a C API, so every `unsafe` call it needs stays in this file. Make one object and keep
 /// it as long as the app runs, because Carbon keeps its address.
 @MainActor
-final class HotKeys {
-  /// Names keys that Cropt listens for, to stop listening later.
-  struct ID: Hashable {
-    fileprivate let number: UInt32
-  }
-
+final class HotKeys: HotKeyListening {
   private static let signature: OSType = 0x4352_5054  // "CRPT"
 
-  private var registered: [ID: Registration] = [:]
+  private var registered: [HotKeyID: Registration] = [:]
   /// Never used twice, so a late key press cannot do what a newer key does.
   private var nextNumber: UInt32 = 1
   private var hasHandler = false
 
-  /// Calls `pressed` each time the user presses `keys`, until `stopListening`. Returns `nil` when
-  /// macOS refuses, and then the keys work as usual.
-  func listen(for keys: KeyCombination, pressed: @escaping () -> Void) -> ID? {
+  func listen(for keys: KeyCombination, pressed: @escaping () -> Void) -> HotKeyID? {
     guard installHandlerIfNeeded() else { return nil }
-    let id = ID(number: nextNumber)
+    let id = HotKeyID(number: nextNumber)
     nextNumber += 1
     var reference: EventHotKeyRef?
     let status = unsafe RegisterEventHotKey(
@@ -42,8 +50,7 @@ final class HotKeys {
     return id
   }
 
-  /// Gives the keys back to the app in use.
-  func stopListening(_ id: ID) {
+  func stopListening(_ id: HotKeyID) {
     guard let status = registered.removeValue(forKey: id)?.remove(), status != noErr else { return }
     Logger(category: "Shortcuts").error("Could not stop listening for a key: \(status)")
   }
@@ -67,7 +74,7 @@ final class HotKeys {
         guard status == noErr, hotKey.signature == HotKeys.signature else {
           return OSStatus(eventNotHandledErr)
         }
-        let id = ID(number: hotKey.id)
+        let id = HotKeyID(number: hotKey.id)
         let hotKeys = unsafe Unmanaged<HotKeys>.fromOpaque(address).takeUnretainedValue()
         // Carbon calls application handlers on the main thread.
         MainActor.assumeIsolated { hotKeys.registered[id]?.pressed() }
