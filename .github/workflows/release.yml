@@ -16,6 +16,8 @@ concurrency:
 jobs:
   build:
     runs-on: macos-26 # arm64
+    # It holds the signing secrets, and the maintainer approves each run. See docs/releasing.md.
+    environment: release
     timeout-minutes: 20
     permissions:
       contents: read

@@ -25,9 +25,9 @@ A DMG built on your Mac holds a [development build](signing.md), which is anothe
 
 ## Publish a release
 
-1. Set `CFBundleShortVersionString` in `Support/Info.plist` and raise `CFBundleVersion` by one. For the first release, also remove the sentences in `README.md` and `SECURITY.md` that say there is none yet. Commit, merge into `main` and wait for the check to pass.
+1. Set `CFBundleShortVersionString` in `Support/Info.plist` and raise `CFBundleVersion` by one. Commit, merge into `main` and wait for the check to pass.
 2. Rehearse: `gh workflow run release.yml --ref main`. It builds and signs the DMG and keeps it on the run's page for one day. It publishes nothing.
-3. Tag the commit and push the tag:
+3. Tag the commit and push the tag. Then approve the run on its page, as for a rehearsal:
 
    ```sh
    git tag v1.2.3
@@ -64,27 +64,23 @@ Releases must always use the same certificate, or users have to grant Screen Rec
 
 ## Signing secrets
 
-The workflow reads two repository secrets. [signing.md](signing.md) shows how to create the certificate. Only the owner should do these steps:
+The workflow reads two secrets. [signing.md](signing.md) shows how to create the certificate. Only the owner stores them, after the repository is public and has the `release` environment:
 
-1. Open the encrypted image that holds the release key: `hdiutil attach -nobrowse <path to CroptReleaseKey.dmg>`.
-2. Store both values. The second command asks for the password of the `.p12`, so it does not stay in the shell history.
+```sh
+scripts/release-key.sh send
+```
 
-   ```sh
-   base64 -i "/Volumes/Cropt Release Key/CroptSigning.p12" | gh secret set CROPT_SIGNING_P12_BASE64 -R cristiano-pacheco/cropt
-   gh secret set CROPT_SIGNING_P12_PASSWORD -R cristiano-pacheco/cropt
-   ```
+It copies them from 1Password to the environment and shows neither. It refuses while the repository is private, or when the environment has no reviewer or no limit on branches and tags.
 
-3. Close the image: `hdiutil detach "/Volumes/Cropt Release Key"`. Never copy the `.p12` out of it.
+Never store them as repository secrets, because any workflow on any branch can read those. The `release` environment gives them only to runs of `main` or of a `v*` tag that the maintainer approved. Before you approve, look at which tag and commit the run is for.
 
-Anyone who can push to this repository can change a workflow and read repository secrets. The checks in the workflow stop mistakes, not a person who edits the workflow.
+| Secrets | Tag `v1.2.3` | Tag `v1.2.3-beta.1` | Rehearsal of `main` |
+| --- | --- | --- | --- |
+| Both | Signed with the certificate | Signed with the certificate | Signed with the certificate |
+| None | Fails before building | Ad-hoc, and the release notes say so | Ad-hoc |
+| Only one | Fails before building | Fails before building | Fails before building |
 
-| Secrets | Tag `v1.2.3` | Tag `v1.2.3-beta.1` | Rehearsal of `main` | Rehearsal of another branch |
-| --- | --- | --- | --- | --- |
-| Both | Signed with the certificate | Signed with the certificate | Signed with the certificate | Ad-hoc |
-| None | Fails before building | Ad-hoc, and the release notes say so | Ad-hoc | Ad-hoc |
-| Only one | Fails before building | Fails before building | Fails before building | Fails before building |
-
-A tag on a commit that is not in `main` always fails before building.
+A tag on a commit that is not in `main` always fails before building. A rehearsal of another branch does not start, because the environment refuses it.
 
 A stable release never falls back to ad-hoc signing, because every user would lose the Screen Recording permission.
 
@@ -113,7 +109,7 @@ Turn on in **Settings**:
 - [ ] Approval before workflows run for pull requests from outside contributors.
 - [ ] A ruleset for `main` that blocks force pushes and requires the `check` job.
 - [ ] A ruleset for `v*` tags that stops anyone from moving or deleting them, and lets only the maintainer create them. A `v*` tag on any commit starts a signed release, so do this before the first public one.
-- [ ] An environment called `release`, limited to `v*` tags. Move the two signing secrets there and add `environment: release` to the `build` job. Rehearsals from a branch will then need a tag, or their own rule.
+- [ ] An environment called `release`, limited to `main` and `v*` tags, with the maintainer as required reviewer and no way around the rules for administrators. Create it before anything runs the release workflow, because GitHub otherwise makes one without rules. Then store the signing secrets in it.
 - [ ] Require actions to be pinned to a full commit SHA, in **Actions > General**.
 
 Add to the repository:

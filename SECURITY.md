@@ -4,8 +4,6 @@
 
 Only the latest release gets security fixes, and each fix is a new release. Cropt does not update itself, so watch this repository's releases to hear about one.
 
-There is no release yet. Until the first one, fixes go to the `main` branch.
-
 ## Report a vulnerability
 
 Do not describe the vulnerability in a public issue, pull request or discussion.
