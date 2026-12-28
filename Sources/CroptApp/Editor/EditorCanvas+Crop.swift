@@ -89,7 +89,7 @@ extension EditorCanvas {
       string: "\(Int(size.width)) × \(Int(size.height))",
       attributes: [
         .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium),
-        .foregroundColor: NSColor(srgbRed: 0.114, green: 0.114, blue: 0.122, alpha: 1),
+        .foregroundColor: DesignColor.text.nsColor,
       ])
     let textSize = text.size()
     let gap: CGFloat = 12
@@ -106,12 +106,8 @@ extension EditorCanvas {
     pill = backingAlignedRect(pill, options: .alignAllEdgesNearest)
 
     NSGraphicsContext.saveGraphicsState()
-    let shadow = NSShadow()
-    shadow.shadowColor = .black.withAlphaComponent(0.3)
-    shadow.shadowOffset = CGSize(width: 0, height: -1)
-    shadow.shadowBlurRadius = 4
-    shadow.set()
-    NSColor.white.setFill()
+    Elevation(y: 1, blur: 4, opacity: 0.3).nsShadow.set()
+    DesignColor.surface.nsColor.setFill()
     NSBezierPath(roundedRect: pill, xRadius: 6, yRadius: 6).fill()
     NSGraphicsContext.restoreGraphicsState()
     text.draw(

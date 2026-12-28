@@ -46,6 +46,7 @@ extension Scenario {
           try await user.click("Reset", in: editor)
         }
       }
+      user.capturesToLose = 1
     },
 
     Scenario("Finish a crop, and cancel one with the button and with Escape") { user in
@@ -65,7 +66,8 @@ extension Scenario {
       // The first session was one step, and the others left none.
       try await user.click("Undo", in: editor)
       try await editor.choose("Crop")
-      try await user.checkCrop(width: 600, height: 400, in: editor)
+      try await user.checkCrop(
+        width: CGFloat(picture.width), height: CGFloat(picture.height), in: editor)
       try await user.click("Cancel", in: editor)
       try await user.click("Redo", in: editor)
       await user.pressCommand("s")
@@ -73,30 +75,33 @@ extension Scenario {
       try check(await user.savedPicture(), is: picture.cropped(to: crop), "the file")
     },
 
-    Scenario("Crop to an exact size with a ratio, and copy without applying") { user in
+    Scenario("Crop to an exact size with a ratio, and save without applying") { user in
       let picture = try await user.captureArea()
       let editor = try await user.edit()
       try await editor.choose("Crop")
-      try await user.click("Proportions", in: editor, choosing: "16:9")
+      try await user.click("Proportions", in: editor)
+      try await user.click("3:2", in: editor)
       try await user.click("Width", in: editor)
-      await user.type("320")
+      await user.type("330")
       await user.press(.enter)
-      try await user.checkCrop(width: 320, height: 180, in: editor)
+      try await user.checkCrop(width: 330, height: 220, in: editor)
 
       try await user.click("Height", in: editor)
       await user.type("9999")
       await user.press(.enter)
-      _ = try await user.control("Only whole numbers, 1 to 338", in: editor.window)
+      _ = try await user.control(
+        "Only numbers, 1 to \(picture.height)", in: editor.window)
       await user.press(.escape)
-      try await user.checkCrop(width: 320, height: 180, in: editor)
+      try await user.checkCrop(width: 330, height: 220, in: editor)
 
       try await user.click("Swap width and height", in: editor)
-      try await user.checkCrop(width: 180, height: 320, in: editor)
+      try await user.checkCrop(width: 220, height: 330, in: editor)
       try await user.click("Height", in: editor)
-      await user.type("160")
-      try await user.click("Copy", in: editor)
-      let crop = CGRect(x: 255, y: 120, width: 90, height: 160)
-      try check(await user.copiedPicture(), is: picture.cropped(to: crop), "the copied image")
+      await user.type("150")
+      await user.pressCommand("s")
+      let crop = CGRect(
+        x: picture.width / 2 - 50, y: picture.height / 2 - 75, width: 100, height: 150)
+      try check(await user.savedPicture(), is: picture.cropped(to: crop), "the file")
     },
 
     Scenario("Move and resize a crop with the arrow keys") { user in
