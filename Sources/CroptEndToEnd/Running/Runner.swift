@@ -20,6 +20,8 @@ struct Runner {
 
   /// How often to run everything.
   var rounds = 1
+  /// Whether the pictures of a scenario stay when it does not fail.
+  var keepsPictures = false
   let evidence: URL
   let jobs: [Job]
 
@@ -112,7 +114,7 @@ struct Runner {
         evidence: evidence
       ).run()
       output = run.output
-      if run.result != .failed { try FileManager.default.removeItem(at: evidence) }
+      if run.result != .failed, !keepsPictures { try FileManager.default.removeItem(at: evidence) }
       result = run.result
     } catch {
       output = "could not start the scenario: \(error)"

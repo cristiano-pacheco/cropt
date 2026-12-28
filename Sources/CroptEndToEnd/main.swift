@@ -24,6 +24,7 @@ case .beAnotherApp:
   AnotherApp.run()
 case .runAll:
   var runner = Runner(options.chosen, scales: options.scales, evidence: options.evidence)
+  runner.keepsPictures = options.keepsPictures
   runner.rounds = options.rounds
   let ready = runner
   // Not `await` here: the main thread would be busy with it, and then a scenario could not use it.
