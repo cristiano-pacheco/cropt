@@ -36,7 +36,7 @@ extension CropPart {
   /// How long the mark of a corner is on a side of `length`. `point` is one point on screen in the
   /// same unit.
   public static func cornerLength(on length: CGFloat, point: CGFloat = 1) -> CGFloat {
-    min(22 * point, length / 3)
+    length < 48 * point ? length / 3 : 22 * point
   }
 
   /// Where the pointer is in one direction. -1 is the low edge, 1 the high one, 0 neither.
