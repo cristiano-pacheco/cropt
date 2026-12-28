@@ -5,7 +5,7 @@ import CroptCore
 /// off is noticed.
 @MainActor
 final class TestScreen: ScreenCapturing {
-  let picture: Picture
+  private(set) var picture: Picture
   let scale: CGFloat
   /// What Cropt sees when it asks for the windows on screen, from front to back.
   var windows: [ScreenWindow] = []
@@ -18,6 +18,14 @@ final class TestScreen: ScreenCapturing {
     let picture = Picture.ofPlaces(
       width: Int(size.width * scale), height: Int(size.height * scale))
     guard let picture else { throw Failure("macOS cannot draw the picture of the screen") }
+    self.picture = picture
+  }
+
+  /// Shows an app that looks like a real one instead.
+  func show(_ example: ExampleScreen) throws {
+    guard let picture = example.picture(scale: scale) else {
+      throw Failure("macOS cannot draw the picture of the screen")
+    }
     self.picture = picture
   }
 

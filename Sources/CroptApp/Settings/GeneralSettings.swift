@@ -6,22 +6,23 @@ struct GeneralSettings: View {
   let controller: AppController
 
   var body: some View {
-    Form {
+    SettingsPage {
       BehaviorSection(controller: controller)
       AfterCaptureSection(settings: controller.settings)
-      Section("Saving") {
+      SettingsSection("Saving") {
         LabeledContent("Save captures in") {
-          Button("Choose…") {
+          PillButton(title: "Choose…") {
             Task { await controller.chooseSaveFolder() }
           }
         }
         SettingsNote(folderDescription)
           .textSelection(.enabled)
       }
-      Section("Copying") {
-        Picker("Copy as", selection: controller.settings.binding(.copyMode)) {
-          ForEach(CopyMode.allCases, id: \.self) { Text($0.title) }
-        }
+      SettingsSection("Copying") {
+        SettingsMenu(
+          title: "Copy as",
+          groups: [CopyMode.allCases.map { .init(value: $0, title: $0.title) }],
+          chosen: controller.settings.binding(.copyMode))
         SettingsNote(
           "Some apps take only images, and others, such as Finder, only files. A copied file can "
             + "be pasted until you copy something else or quit Cropt.")

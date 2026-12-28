@@ -47,6 +47,8 @@ struct DesignColor: ShapeStyle, Equatable {
   static let success = Self(0x1B7F3B)
   /// Text of what destroys something, and of a wrong value.
   static let danger = Self(0xC62828)
+  /// Behind a message that asks the user to do something else.
+  static let warningTint = Self(0xFFE9B3)
 
   // MARK: Accent
 

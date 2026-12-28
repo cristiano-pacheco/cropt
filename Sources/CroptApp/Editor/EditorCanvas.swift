@@ -315,6 +315,11 @@ final class EditorCanvas: NSView {
       _ = editor.editSelectedText()
     case #selector(deleteBackward), #selector(deleteForward):
       editor.deleteSelection()
+    // From the image to the bars, for whoever uses no pointer.
+    case #selector(insertTab):
+      unsafe window?.selectNextKeyView(self)
+    case #selector(insertBacktab):
+      unsafe window?.selectPreviousKeyView(self)
     default:
       break
     }

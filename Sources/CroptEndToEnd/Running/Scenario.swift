@@ -15,14 +15,17 @@ struct Scenario: Sendable {
   /// One short sentence. It is also how `scripts/e2e.sh` finds the scenario.
   let name: String
   let focus: Focus
+  /// What is on the display at the start, when the scenario takes pictures of Cropt.
+  let example: ExampleScreen?
   let body: @MainActor @Sendable (User) async throws -> Void
 
   init(
-    _ name: String, focus: Focus = .quiet,
+    _ name: String, focus: Focus = .quiet, showing example: ExampleScreen? = nil,
     body: @escaping @MainActor @Sendable (User) async throws -> Void
   ) {
     self.name = name
     self.focus = focus
+    self.example = example
     self.body = body
   }
 

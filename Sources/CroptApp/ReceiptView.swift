@@ -5,7 +5,7 @@ import CroptCore
 @MainActor
 final class ReceiptView: NSView, PointerFollowing {
   private static let margin: CGFloat = 13
-  private static let symbolSize: CGFloat = 17
+  private static let symbolSize: CGFloat = 16
 
   private let receipt: Receipt
   private let holdReceipt: (Thumbnail.ID, Bool) -> Void
@@ -28,16 +28,13 @@ final class ReceiptView: NSView, PointerFollowing {
       addSubview(view)
       view.centerYAnchor.constraint(equalTo: centerYAnchor).isActive = true
     }
-    var start = Self.margin
-    if receipt.isSuccess {
-      let tick = NSImageView(image: Self.tick)
-      tick.setAccessibilityElement(false)
-      tick.frame = CGRect(
-        x: start, y: (size.height - Self.symbolSize) / 2, width: Self.symbolSize,
-        height: Self.symbolSize)
-      addSubview(tick)
-      start += Self.symbolSize + Metrics.Space.small
-    }
+    let symbol = NSImageView(image: Self.disc(isSuccess: receipt.isSuccess))
+    symbol.setAccessibilityElement(false)
+    symbol.frame = CGRect(
+      x: Self.margin, y: (size.height - Self.symbolSize) / 2, width: Self.symbolSize,
+      height: Self.symbolSize)
+    addSubview(symbol)
+    let start = Self.margin + Self.symbolSize + Metrics.Space.small
     NSLayoutConstraint.activate([
       title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: start),
       link.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Metrics.Space.small),
@@ -52,12 +49,30 @@ final class ReceiptView: NSView, PointerFollowing {
     fatalError("ReceiptView is only created in code")
   }
 
-  /// White on green, so it is as easy to see as the text beside it.
-  private static var tick: NSImage {
-    let configuration = NSImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
-      .applying(.init(paletteColors: [DesignColor.onAccent.nsColor, DesignColor.success.nsColor]))
-    return NSImage(systemSymbolName: "checkmark.circle.fill", accessibilityDescription: nil)?
-      .withSymbolConfiguration(configuration) ?? NSImage()
+  /// A white tick on green, or a white cross on grey.
+  private static func disc(isSuccess: Bool) -> NSImage {
+    let side = symbolSize
+    return NSImage(size: CGSize(width: side, height: side), flipped: false) { bounds in
+      (isSuccess ? DesignColor.success : .textSecondary).nsColor.setFill()
+      NSBezierPath(ovalIn: bounds).fill()
+      let mark = NSBezierPath()
+      if isSuccess {
+        mark.move(to: CGPoint(x: 4.6, y: 7.8))
+        mark.line(to: CGPoint(x: 7, y: 5.2))
+        mark.line(to: CGPoint(x: 11.4, y: 10.8))
+      } else {
+        mark.move(to: CGPoint(x: 5.4, y: 5.4))
+        mark.line(to: CGPoint(x: 10.6, y: 10.6))
+        mark.move(to: CGPoint(x: 5.4, y: 10.6))
+        mark.line(to: CGPoint(x: 10.6, y: 5.4))
+      }
+      mark.lineWidth = 1.6
+      mark.lineCapStyle = .round
+      mark.lineJoinStyle = .round
+      DesignColor.onAccent.nsColor.setStroke()
+      mark.stroke()
+      return true
+    }
   }
 
   override func mouseEntered(with event: NSEvent) { isUnderPointer = true }

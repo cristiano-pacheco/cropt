@@ -7,7 +7,7 @@ struct BehaviorSection: View {
 
   var body: some View {
     let startAtLogin = controller.startAtLogin
-    Section("Cropt") {
+    SettingsSection("Cropt") {
       Toggle("Start at login", isOn: startsAtLogin)
         // The user may be back from System Settings, where it can be changed too.
         .onAppear { startAtLogin.refresh() }
@@ -18,7 +18,7 @@ struct BehaviorSection: View {
         HStack {
           SettingsNote("Turned off in System Settings. Only you can turn it on again, there.")
           Spacer()
-          Button("Open System Settings") { startAtLogin.openSystemSettings() }
+          PillButton(title: "Open System Settings") { startAtLogin.openSystemSettings() }
         }
       }
       Toggle("Show the icon in the menu bar", isOn: showsMenuBarIcon)
@@ -27,7 +27,7 @@ struct BehaviorSection: View {
           SettingsNote("To see these settings again, open Cropt again.")
           Spacer()
           // The menu of the icon is the only other way to quit.
-          Button("Quit Cropt") {
+          PillButton(title: "Quit Cropt") {
             Task { await controller.perform(.quit) }
           }
         }
