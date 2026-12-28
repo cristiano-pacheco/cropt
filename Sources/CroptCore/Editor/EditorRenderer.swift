@@ -5,7 +5,7 @@ import CoreGraphics
 /// This is the only code that does. The Editor's window and the Export both use it, so the Export
 /// looks like what the user saw.
 public struct EditorRenderer: Sendable {
-  private let levels: ImageLevels
+  let levels: ImageLevels
   private let redactions: RedactionColors
 
   init(_ levels: ImageLevels, pixelsPerPoint: CGFloat, key: RedactionKey = RedactionKey()) {
