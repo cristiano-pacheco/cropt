@@ -432,8 +432,8 @@ public final class AppController {
   /// Writes the whole image to a temporary file that the user can drag into another app.
   ///
   /// The file exists until the Thumbnail closes, or longer if it was also copied or dropped.
-  /// Returns `nil`, and tells the user, when it could not be written. Call `fileWasDropped` when
-  /// another app took it.
+  /// Returns `nil`, and tells the user, when it could not be written. When the drag ends,
+  /// call `fileWasDropped` if another app took it, and `dragWasCancelled` if not.
   public func fileForDragging(_ id: Thumbnail.ID) -> URL? {
     // One that is not on screen cannot be dragged.
     quickAccess.isOnScreen(id) ? quickAccess.fileForDragging(id) : nil
@@ -444,6 +444,12 @@ public final class AppController {
   public func fileWasDropped(_ id: Thumbnail.ID) async {
     files.fileWasDropped(from: .thumbnail(id))
     await quickAccess.fileWasDropped(id)
+  }
+
+  /// Remembers that a drag of the file from `fileForDragging` ended and no app took it. While a drag
+  /// goes on, nothing closes the Thumbnail, because that deletes the file.
+  public func dragWasCancelled(_ id: Thumbnail.ID) async {
+    await quickAccess.dragWasCancelled(id)
   }
 
   // MARK: Editor
@@ -483,8 +489,8 @@ public final class AppController {
   /// Writes the edited image to a temporary file that the user can drag into another app.
   ///
   /// The file exists until the Thumbnail closes, or longer if it was also copied or dropped.
-  /// Returns `nil`, and tells the user, when it could not be written. Call `fileWasDropped` when
-  /// another app took it.
+  /// Returns `nil`, and tells the user, when it could not be written. When the drag ends,
+  /// call `fileWasDropped` if another app took it, and `dragWasCancelled` if not.
   public func fileForDragging(from editor: Editor) -> URL? {
     guard editors.hasWindow(editor) else { return nil }
     editor.applyCrop()
@@ -494,6 +500,11 @@ public final class AppController {
   /// Remembers that another app took the file from `fileForDragging`, and keeps it for 10 minutes.
   public func fileWasDropped(from editor: Editor) async {
     await fileWasDropped(editor.thumbnail)
+  }
+
+  /// Remembers that a drag of the file from `fileForDragging` ended and no app took it.
+  public func dragWasCancelled(from editor: Editor) async {
+    await dragWasCancelled(editor.thumbnail)
   }
 
   // MARK: Quitting
