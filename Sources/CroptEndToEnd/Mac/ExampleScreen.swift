@@ -39,7 +39,24 @@ enum ExampleScreen: Sendable {
     NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
     drawWallpaper()
     context.translateBy(x: page.minX, y: page.minY)
-    drawPage()
+    drawPage(height: page.height)
+    return context.makeImage().flatMap(Picture.init)
+  }
+
+  /// The page as if it had no end, `width` by `height` pixels.
+  static func longPage(width: Int, height: Int) -> Picture? {
+    guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+      let context = CGContext.canvas(
+        width: width, height: height, in: space, layout: CGImageAlphaInfo.premultipliedLast.rawValue
+      )
+    else { return nil }
+    let scale = CGFloat(width) / 950
+    context.translateBy(x: 0, y: CGFloat(height))
+    context.scaleBy(x: scale, y: -scale)
+    NSGraphicsContext.saveGraphicsState()
+    defer { NSGraphicsContext.restoreGraphicsState() }
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+    ExampleScreen.light.drawPage(height: CGFloat(height) / scale)
     return context.makeImage().flatMap(Picture.init)
   }
 
@@ -55,8 +72,7 @@ enum ExampleScreen: Sendable {
   private var secondary: NSColor { Self.color(isDark ? 0xA2A4AE : 0x6C6E78) }
   private var card: NSColor { Self.color(isDark ? 0x262830 : 0xF8F9FB) }
 
-  private func drawPage() {
-    let height = page.height
+  private func drawPage(height: CGFloat) {
     fill(0, 0, 950, height, Self.color(isDark ? 0x1C1D24 : 0xFFFFFF))
     fill(0, 0, 200, height, Self.color(isDark ? 0x282A33 : 0xF2F3F6))
     fill(20, 26, 22, 22, Self.color(0x5B6CF0), radius: 6)

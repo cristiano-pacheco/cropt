@@ -9,7 +9,7 @@ import CroptCore
 @MainActor
 struct EditorPage {
   let window: NSWindow
-  private let canvas: EditorCanvas
+  let canvas: EditorCanvas
   private let user: User
 
   init(_ window: NSWindow, user: User) throws {

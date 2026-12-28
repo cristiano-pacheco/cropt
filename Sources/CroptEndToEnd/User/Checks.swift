@@ -60,6 +60,11 @@ extension Array {
 enum Evidence {
   static var folder = URL(filePath: NSTemporaryDirectory())
 
+  /// Keeps numbers that somebody wants to read, for `--keep`.
+  static func save(_ text: String, as name: String) {
+    try? Data(text.utf8).write(to: folder.appending(component: "\(name).txt"))
+  }
+
   /// Writes `pictures` under their names. Returns where they are.
   @discardableResult
   static func save(_ pictures: [String: Picture]) -> String {
