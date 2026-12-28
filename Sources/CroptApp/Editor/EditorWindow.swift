@@ -9,7 +9,7 @@ import SwiftUI
 final class EditorWindow: NSWindow, NSWindowDelegate {
   private static let smallestSize = CGSize(width: 940, height: 500)
 
-  private let editor: Editor
+  let editor: Editor
   private let handlers: EditorHandlers
   private let canvas: EditorCanvas
   private let scrollView: EditorScrollView
@@ -54,9 +54,17 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
     followEditor()
   }
 
+  /// Gives the keyboard to the image, unless the user is writing on it. A size that is being typed
+  /// into a field of the toolbar counts then.
+  private func focusImage() {
+    if !editor.isTyping { makeFirstResponder(canvas) }
+  }
+
   private func layOutContent() {
     let toolbar = host(
-      EditorToolbar(editor: editor, view: canvas.viewState, handlers: handlers))
+      EditorToolbar(
+        editor: editor, view: canvas.viewState, handlers: handlers,
+        focusImage: { [weak self] in self?.focusImage() }))
     let bottomBar = host(
       EditorBottomBar(
         editor: editor, view: canvas.viewState, handlers: handlers,
@@ -131,7 +139,8 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
   // MARK: Closing
 
   func windowShouldClose(_ sender: NSWindow) -> Bool {
-    // The controller closes the window, after asking about changes when there are any.
+    focusImage()
+    // The controller closes the window. The Thumbnail keeps the changes.
     handlers.perform(.close, editor)
     return false
   }
@@ -168,8 +177,14 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
   @objc func undo(_ sender: Any?) { canvas.undo() }
   @objc func redo(_ sender: Any?) { canvas.redo() }
   @objc func copy(_ sender: Any?) { handlers.perform(.copy, editor) }
-  @objc func saveDocument(_ sender: Any?) { handlers.perform(.save, editor) }
-  @objc func finish(_ sender: Any?) { handlers.perform(.close, editor) }
+  @objc func saveDocument(_ sender: Any?) {
+    focusImage()
+    handlers.perform(.save, editor)
+  }
+  @objc func finish(_ sender: Any?) {
+    focusImage()
+    handlers.perform(.close, editor)
+  }
   @objc func zoomIn(_ sender: Any?) { canvas.zoom(.larger) }
   @objc func zoomOut(_ sender: Any?) { canvas.zoom(.smaller) }
   @objc func zoomToActualSize(_ sender: Any?) { canvas.zoom(.exactly(1)) }

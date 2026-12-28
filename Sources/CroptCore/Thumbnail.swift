@@ -10,14 +10,33 @@ public struct Thumbnail: Identifiable, Sendable {
 
   /// Tells this Thumbnail from the others.
   public let id: ID
-  /// A small copy of the Capture, only for showing on screen.
-  public internal(set) var preview: CGImage
-  /// How large the Capture was on screen, in points.
+  /// A small copy of the Capture as edited so far, only for showing on screen. It is `nil` while
+  /// Cropt still draws it. Show an empty card then, and never an earlier image, which may have what
+  /// the user hides now.
+  public internal(set) var preview: CGImage?
+  /// How large the image is on screen without enlarging it, in points.
   public internal(set) var sizeOnScreen: CGSize
-  /// The whole Capture. This is what leaves the app.
-  var export: Export
-  /// Whether the user has saved this Capture.
+  /// The Capture before any edit. It never leaves Cropt once there are edits, because it may show
+  /// what a Redaction hides.
+  var original: Export
+  /// What the user did in the Editor, or `nil` before the first time.
+  var edits: EditedCapture?
+  /// The flat image with the edits, or `nil` when the image is as it was captured.
+  var edited: Export?
+  /// The versions of the image that the user saved.
+  var savedImages: Set<Export.ID> = []
+  /// Whether the user has saved what the Thumbnail shows.
   var isSaved = false
+
+  /// The whole image as edited so far. This is what leaves the app. While the Capture is in an
+  /// Editor, `OpenEditors` has a newer one.
+  var export: Export { edited ?? original }
+
+  /// Keeps the file of a drag that was made ready, unless the image changed in the meantime.
+  mutating func keep(_ ready: Export) {
+    if edited?.id == ready.id { edited = ready }
+    if original.id == ready.id { original = ready }
+  }
 
   /// The largest preview, in pixels: sharp on a Retina display, which has 2 pixels per point, even
   /// when the user makes the Thumbnails larger later.

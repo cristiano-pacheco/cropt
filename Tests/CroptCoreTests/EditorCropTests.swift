@@ -244,6 +244,7 @@ struct EditorCropTests {
   func exportAfterUndo() async throws {
     let editor = try await cropEditor()
     editor.chooseCropRatio(.square)
+    editor.applyCrop()
     editor.undo()
     await cropt.controller.perform(.copy, in: editor)
     #expect(try KnownImage.decode(try #require(cropt.clipboard.png)).width == 100)

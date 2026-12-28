@@ -21,14 +21,9 @@ extension Scenario {
       let editor = try await user.edit()
       try await editor.choose("Counter")
       try await editor.click(at: CGPoint(x: 200, y: 200))
-      let question = "Close without exporting your changes?"
       await user.pressCommand("w")
-      try await user.answer(question, .no)
-      try check(editor.window.isVisible, "the Editor is still open")
-
-      await user.pressCommand("w")
-      try await user.answer(question, .yes)
       _ = try await user.thumbnail()
+      try check(user.mac.questions.current == nil, "closing asks nothing")
       try check(!editor.window.isVisible, "the Editor is closed")
     },
 
@@ -61,6 +56,9 @@ extension Scenario {
         let area = User.usualArea.offsetBy(dx: CGFloat(40 * place), dy: CGFloat(30 * place))
         let picture = try await user.captureArea(area)
         pages.append((try await user.edit(), picture))
+        try await user.wait(for: "the Thumbnails of the other Editors") {
+          user.thumbnails.count == place
+        }
       }
       try check(user.editorWindows.count, is: 3, "the number of Editors")
       let (middle, picture) = pages[1]
@@ -82,7 +80,9 @@ extension Scenario {
       }
       await user.pressCommand("w")
       try await user.wait(for: "Editor 3 to close") { user.editorWindows.count == 2 }
-      try check(user.thumbnails.count, is: 1, "the number of Thumbnails")
+      try await user.wait(for: "the Thumbnails of the Editors without the keyboard") {
+        user.thumbnails.count == 2
+      }
     },
 
     Scenario("Open Cropt again while Editors are open") { user in

@@ -32,7 +32,8 @@ extension Scenario {
       user.keepPicture(of: editor.window, as: "arrow")
       try await user.click("Arrow style", in: editor)
       user.keepPicture(of: editor.window, as: "arrow-styles")
-      try check(user.windows.count, is: 1, "the windows: the Thumbnail stays away")
+      try await Task.sleep(for: .milliseconds(400))
+      try check(user.thumbnails.isEmpty, "a popover is no reason for the Thumbnail to return")
       try await user.click("Double", in: editor)
       try await editor.drag(from: CGPoint(x: 60, y: 300), to: CGPoint(x: 420, y: 120))
       try await user.click("Thickness", in: editor)
@@ -56,6 +57,27 @@ extension Scenario {
       user.capturesToLose = 0
       try await user.click("Copy", in: editor)
       try await user.wait(for: "an image on the clipboard") { user.mac.clipboard.picture != nil }
+    },
+
+    Scenario("Done closes the Editor and brings the Thumbnail back with the edits") { user in
+      let picture = try await user.captureArea()
+      let editor = try await user.edit()
+      try await editor.choose("Crop")
+      user.keepPicture(of: editor.window, as: "crop")
+      try await user.click("Cancel", in: editor)
+      try await editor.choose("Filled Rectangle")
+      let box = CGRect(x: 120, y: 80, width: 240, height: 120)
+      try await editor.drag(from: box.origin, to: CGPoint(x: box.maxX, y: box.maxY))
+      try await user.click("Done", in: editor)
+
+      let thumbnail = try await user.thumbnail()
+      try check(user.editorWindows.isEmpty, "the Editor is closed")
+      try check(user.mac.clipboard.picture == nil, "Done copies nothing")
+      try await user.click("Copy", in: thumbnail)
+      try await user.wait(for: "an image on the clipboard") { user.mac.clipboard.picture != nil }
+      let rectangle = FilledRectangleAnnotation(box: box, style: AnnotationStyle())
+      try check(
+        user.mac.clipboard.picture, is: try await picture.with([rectangle]), "the copied image")
     },
 
     Scenario("The advice of Redaction leads to Filled Rectangle, which hides all of it") { user in

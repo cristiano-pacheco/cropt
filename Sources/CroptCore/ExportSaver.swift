@@ -20,10 +20,15 @@ final class ExportSaver {
     self.kept = kept
   }
 
-  /// Saves `export` in a new file, and tells the user when it cannot. Returns whether it worked.
+  /// Saves `export` in a new file, and tells the user when it cannot or when there is nothing.
+  /// Returns whether it worked.
   ///
   /// Asks for the folder the first time, and again when the folder is gone.
-  func save(_ export: Export) async -> Bool {
+  func save(_ export: Export?) async -> Bool {
+    guard let export else {
+      _ = await messages.present(.saveFailed)
+      return false
+    }
     var folder = settings[.saveFolder]
     while true {
       if folder == nil { folder = await chooseFolder() }
