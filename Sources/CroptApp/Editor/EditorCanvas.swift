@@ -23,6 +23,8 @@ final class EditorCanvas: NSView {
   let viewState = EditorViewState()
   let editor: Editor
   var press: Press?
+  /// Where the pointer was last during a drag with the tool, in the window.
+  var dragLocation: CGPoint?
   /// The part of the image the view has room for now.
   private(set) var area: CGRect
   /// What `draw` showed last, or will show.
@@ -135,20 +137,31 @@ final class EditorCanvas: NSView {
     if !editor.content.hasSameAnnotations(as: drawn) { needsDisplay = true }
     drawn = editor.content
     let newArea = editor.shownArea
-    if newArea != area {
-      let onImage = imagePoint(at: middle)
-      let offset = CGPoint(x: visibleRect.width / 2, y: visibleRect.height / 2)
-      area = newArea
-      if viewState.isFitted {
-        apply(fittingZoom)
-      } else {
-        apply(viewState.zoom)
-        keep(onImage, at: offset)
-      }
-    }
+    if newArea != area { showNewArea(newArea) }
     showTextView()
     overlay.needsDisplay = true
-    unsafe window?.isDocumentEdited = editor.hasUnexportedChanges
+  }
+
+  /// Shows another part of the image, as large as an Editor that opens would show it. The part that
+  /// both have moves from its old place to the new one.
+  private func showNewArea(_ newArea: CGRect) {
+    let common = area.intersection(newArea)
+    let old = convert(viewRect(of: common), to: nil)
+    area = newArea
+    showAtOpeningZoom()
+    let new = viewRect(of: common)
+    let motion = Motion.cropZoom.following(.current)
+    guard motion.moves, new.width > 0 else { return }
+    let start = convert(old, from: nil)
+    let scale = start.width / new.width
+    let animation = CABasicAnimation(keyPath: "transform")
+    animation.fromValue = CATransform3DMakeAffineTransform(
+      CGAffineTransform(
+        a: scale, b: 0, c: 0, d: scale, tx: start.minX - scale * new.minX,
+        ty: start.minY - scale * new.minY))
+    animation.duration = motion.duration
+    animation.timingFunction = CAMediaTimingFunction(name: motion.timing)
+    layer?.add(animation, forKey: "zoom")
   }
 
   override func resize(withOldSuperviewSize oldSize: NSSize) {
@@ -194,7 +207,7 @@ final class EditorCanvas: NSView {
     convert(event.locationInWindow, from: nil)
   }
 
-  var toleranceInPixels: CGFloat { Self.tolerance / pointsPerPixel }
+  var toleranceInPixels: CGFloat { Editor.pointerTolerance / pointsPerPixel }
 
   // MARK: Writing
 
@@ -277,6 +290,7 @@ final class EditorCanvas: NSView {
       if press == nil { NSCursor.openHand.set() }
       return
     }
+    if nudgeCrop(with: event) { return }
     // Turns Escape and Return into commands, and letters into text.
     interpretKeyEvents([event])
   }
@@ -295,9 +309,8 @@ final class EditorCanvas: NSView {
     switch selector {
     case #selector(cancelOperation):
       editor.stepBack()
-    case #selector(insertNewline) where editor.tool == .crop:
-      // Leaves the crop as it is and shows the result.
-      editor.choose(.select)
+    case #selector(insertNewline) where editor.isCropping:
+      editor.applyCrop()
     case #selector(insertNewline):
       _ = editor.editSelectedText()
     case #selector(deleteBackward), #selector(deleteForward):

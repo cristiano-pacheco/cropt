@@ -85,6 +85,5 @@ struct EditorLayoutTests {
     #expect(rows.first?.first == KnownImage.Pixel(red: 20, green: 10, blue: 0))
     #expect(editor.pinCount == 1)
     #expect(editor.runningAction == nil)
-    #expect(editor.hasUnexportedChanges, "A Pin is not a kept copy")
   }
 }
