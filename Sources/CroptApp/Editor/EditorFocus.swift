@@ -7,8 +7,8 @@ import AppKit
 /// again after every change.
 @MainActor
 final class EditorFocus {
-  /// Called with `true` when the user starts to work in an Editor, and with `false` when they stop.
-  var changed: ((EditorWindow, Bool) -> Void)?
+  /// Called when the user starts or stops working in an Editor. `contains` says which.
+  var changed: ((EditorWindow) -> Void)?
 
   /// macOS takes the keyboard from one window before it gives it to the next.
   private static let delay = Duration.milliseconds(150)
@@ -41,6 +41,8 @@ final class EditorFocus {
     windows.removeAll { $0 === window }
     focused.remove(ObjectIdentifier(window))
   }
+
+  func contains(_ window: EditorWindow) -> Bool { focused.contains(ObjectIdentifier(window)) }
 
   @objc private func keyboardMoved() {
     // Coming back counts at once. Leaving has to last.
@@ -77,6 +79,6 @@ final class EditorFocus {
     let id = ObjectIdentifier(window)
     guard focused.contains(id) != hasFocus else { return }
     if hasFocus { focused.insert(id) } else { focused.remove(id) }
-    changed?(window, hasFocus)
+    changed?(window)
   }
 }

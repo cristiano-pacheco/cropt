@@ -18,6 +18,13 @@ struct QuickAccessSettings: View {
         SettingsNote(
           "Thumbnails already on screen move at once. They appear on the display you captured.")
       }
+      Section("Afterwards") {
+        Toggle(
+          "Close after copying, saving or dropping", isOn: settings.binding(.closesAfterExport))
+        SettingsNote(
+          "The thumbnail and the editor close, and you can bring them back for an hour. Hold ⌥ while you click to do the opposite once."
+        )
+      }
     }
   }
 }

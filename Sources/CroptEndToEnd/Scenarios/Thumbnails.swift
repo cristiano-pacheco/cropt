@@ -3,7 +3,8 @@ import CroptCore
 
 extension Scenario {
   static let thumbnails = [
-    Scenario("Save a Capture from its Thumbnail") { user in
+    Scenario("Save a Capture twice from a Thumbnail that stays open") { user in
+      try user.mac.settings.set(.closesAfterExport, to: false)
       let picture = try await user.captureArea()
       let thumbnail = try await user.thumbnail()
       try await user.click("Save", in: thumbnail)
@@ -17,6 +18,7 @@ extension Scenario {
     },
 
     Scenario("Save when the folder is gone") { user in
+      try user.mac.settings.set(.closesAfterExport, to: false)
       let picture = try await user.captureArea()
       try await user.click("Save", in: user.thumbnail())
       _ = try await user.savedPicture()
@@ -36,6 +38,7 @@ extension Scenario {
     },
 
     Scenario("Drag a Capture from its Thumbnail into another app") { user in
+      try user.mac.settings.set(.closesAfterExport, to: false)
       let picture = try await user.captureArea()
       let thumbnail = try await user.thumbnail()
       user.mac.drops.areAccepted = false

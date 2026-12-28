@@ -7,7 +7,7 @@ struct EditorHandlers {
   /// Called when the user copies, saves or closes.
   let perform: (EditorAction, Editor) -> Void
   /// Called when the user starts or stops working in the window. See `EditorFocus`.
-  let focusChanged: (Editor, Bool) -> Void
+  let focusChanged: (Editor) -> Void
   /// Called when the user is likely to drag the image out.
   let prepareForDragging: (Editor) -> Void
   /// Gives the file to drag into another app, or `nil` when there is none.
@@ -29,9 +29,7 @@ final class EditorWindows: EditorPresenting {
   init(application: NSApplication) {
     self.application = application
     focus = EditorFocus(application: application)
-    focus.changed = { [weak self] window, hasFocus in
-      self?.handlers?.focusChanged(window.editor, hasFocus)
-    }
+    focus.changed = { [weak self] window in self?.handlers?.focusChanged(window.editor) }
   }
 
   func show(_ editor: Editor, on display: Display) {
@@ -58,6 +56,11 @@ final class EditorWindows: EditorPresenting {
     where window is EditorWindow && !window.isMiniaturized {
       application.bringToFront(window)
     }
+  }
+
+  /// Whether the user works in the window of `editor`. See `EditorFocus`.
+  func hasFocus(_ editor: Editor) -> Bool {
+    windows[editor.id].map(focus.contains) ?? false
   }
 
   func close(_ editor: Editor) {
