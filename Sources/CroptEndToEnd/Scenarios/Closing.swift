@@ -66,7 +66,7 @@ extension Scenario {
       _ = try await user.control("Copied", in: user.thumbnail())
       let editor = try await user.edit()
       try await user.click("Copy", in: editor)
-      try await user.waitUntilBackgroundRests()
+      _ = try await user.control("Copied", in: editor.window)
       try check(editor.window.isVisible, "the Editor stays open")
     },
   ]
