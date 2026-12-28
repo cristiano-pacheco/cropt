@@ -156,7 +156,7 @@ extension Scenario {
     },
   ]
 
-  private static func find<Found>(_ found: Found?, _ what: String) throws -> Found {
+  static func find<Found>(_ found: Found?, _ what: String) throws -> Found {
     guard let found else { throw Failure("there is no \(what)") }
     return found
   }
