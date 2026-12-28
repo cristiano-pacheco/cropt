@@ -1,5 +1,6 @@
 import CoreGraphics
 
+@testable import CroptApp
 @testable import CroptCore
 
 extension Scenario {
@@ -34,6 +35,10 @@ extension Scenario {
       try await user.click("Close", in: user.thumbnails[0])
       let receipt = try await user.receipt()
       try check(receipt.frame.contains(QuietMac.pointer), "the pointer is on the Receipt")
+      // It looks when it stands still, in real time, and not in that of the clock below.
+      try await user.wait(for: "the Receipt to notice the pointer") {
+        (receipt.contentView as? any PointerFollowing)?.isUnderPointer == true
+      }
       try await user.letTimePass(.seconds(30))
       _ = try await user.receipt()
 

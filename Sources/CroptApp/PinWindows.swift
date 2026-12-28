@@ -23,7 +23,7 @@ final class PinWindows: PinPresenting {
     }
     for pin in pins {
       let panel = panels[pin.id] ?? open(pin)
-      panel?.show(pin.opacity)
+      panel?.show(pin)
     }
   }
 
@@ -40,7 +40,9 @@ final class PinWindows: PinPresenting {
       .firstFrame(avoiding: panels.values.map(\.frame))
     let panel = PinPanel(
       showing: pin, in: frame, settings: controller.settings,
-      perform: { [weak controller] in controller?.perform($0, on: pin.id) })
+      perform: { [weak controller] action in
+        Task { await controller?.perform(action, on: pin.id) }
+      })
     panels[pin.id] = panel
     // Shows it without making Cropt the active app.
     panel.orderFrontRegardless()
@@ -94,8 +96,8 @@ private final class PinPanel: FloatingPanel {
     }
   }
 
-  func show(_ opacity: PinOpacity) {
-    pinView.opacity = opacity
+  func show(_ pin: Pin) {
+    pinView.show(pin)
   }
 
   /// Moves to `area` like a new Pin, but keeps the size the user chose when it fits.

@@ -402,9 +402,9 @@ public final class AppController {
 
   // MARK: Pins
 
-  /// Does what the user asked for with one Pin.
-  public func perform(_ action: PinAction, on id: Pin.ID) {
-    pinBoard.perform(action, on: id)
+  /// Does what the user asked for with one Pin, and returns when it is done.
+  public func perform(_ action: PinAction, on id: Pin.ID) async {
+    await quickAccess.perform(action, on: id)
   }
 
   // MARK: Quick Access

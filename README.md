@@ -33,7 +33,7 @@ Scrolling captures only join content from top to bottom, and you do the scrollin
 - Thumbnails stack in the corner you choose, in one of three sizes. Click one to edit it, drag it into another app, or point at it to copy, save, pin or close it.
 - After each capture, Cropt can show the thumbnail, copy, save, open the editor or pin the image. Only the thumbnail is on at first.
 - Saving takes one click and never replaces an existing file. The first time, Cropt asks you to confirm the folder, starting at the Desktop.
-- A pin keeps an image above other windows. You can move it, resize it and change its opacity. A tall scrolling capture opens at a size you can read, and you scroll over the pin to see the rest.
+- A pin keeps an image above other windows. You can move it, resize it and change its opacity, and copy, save or edit from it. A tall scrolling capture opens at a size you can read, and you scroll over the pin to see the rest.
 
 When you copy, save or drop a capture into another app, its thumbnail and editor close. A note in their place brings them back with one click, and the menu keeps the last five for an hour, with your edits. You can turn the closing off in Settings.
 
