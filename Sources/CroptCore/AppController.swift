@@ -402,6 +402,7 @@ public final class AppController {
   /// Does what the user asked for with the image in `editor`, and returns when it is done.
   public func perform(_ action: EditorAction, in editor: Editor) async {
     guard editors.hasWindow(editor) else { return }
+    editor.applyCrop()
     switch action {
     case .copy: await quickAccess.copy(editor.thumbnail)
     case .save: await quickAccess.save(editor.thumbnail)
@@ -429,6 +430,7 @@ public final class AppController {
   /// another app took it.
   public func fileForDragging(from editor: Editor) -> URL? {
     guard editors.hasWindow(editor) else { return nil }
+    editor.applyCrop()
     return quickAccess.fileForDragging(editor.thumbnail)
   }
 

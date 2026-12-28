@@ -14,6 +14,9 @@ public final class Editor: Identifiable {
     let number: Int
   }
 
+  /// How far the pointer may miss what it takes hold of, in points on screen.
+  public nonisolated static let pointerTolerance: CGFloat = 7
+
   /// Tells this Editor from the others.
   public nonisolated let id: ID
   /// The title of the window and its name in the menu. The size helps to tell Editors apart.
@@ -41,7 +44,9 @@ public final class Editor: Identifiable {
   private var images: [(content: EditorContent, id: Export.ID)]
   private var savedImages: Set<Export.ID>
   private let redactionKey: RedactionKey
-  private var history = EditHistory()
+  private var history = EditHistory<EditorContent>()
+  /// The crop being made, while the crop tool is chosen.
+  private var cropSession: CropSession?
   /// The drag in progress, with the content before it.
   private var running: (drag: any EditorDrag, before: EditorContent, selection: AnnotationID?)?
   /// The text being written. `content` always has what was typed so far.
@@ -53,13 +58,14 @@ public final class Editor: Identifiable {
   private var styles: NewAnnotationStyles
 
   /// Opens the Capture of `thumbnail`, whose original pixels are in `image`, as the user left it.
-  /// It starts with `tool`, and draws with `style` until the user changes them.
+  /// It starts with `tool`, and draws with `styles` until the user changes them.
   init(
-    id: ID, image: ImageLevels, of thumbnail: Thumbnail, tool: EditorTool, style: AnnotationStyle
+    id: ID, image: ImageLevels, of thumbnail: Thumbnail, tool: EditorTool,
+    styles: NewAnnotationStyles
   ) {
     self.id = id
     self.tool = tool
-    styles = NewAnnotationStyles(shared: style)
+    self.styles = styles
     info = thumbnail.original.info
     self.thumbnail = thumbnail.id
     let edits = thumbnail.edits
@@ -81,20 +87,30 @@ public final class Editor: Identifiable {
     tool.showsWholeImage ? renderer.imageBounds : content.crop
   }
 
-  /// Changes the tool. Only the select tool keeps the selection.
+  /// Changes the tool. Only the select tool keeps the selection. The crop tool starts a session,
+  /// and any other one applies the crop.
   public func choose(_ tool: EditorTool) {
     endAction()
+    if tool == .crop {
+      guard cropSession == nil else { return }
+      cropSession = CropSession(
+        from: content, previousTool: self.tool, image: renderer.imageBounds)
+    } else {
+      applyCrop()
+    }
     self.tool = tool
     if tool != .select { selection = nil }
   }
 
-  /// Leaves what the user is doing, one thing at a time: the typing, then the drag, then the tool,
-  /// then the selection. What was typed stays.
+  /// Leaves what the user is doing, one thing at a time: the typing, then the drag, then the crop,
+  /// then the tool, then the selection. What was typed stays, and the crop goes back.
   public func stepBack() {
     if isTyping {
       finishTyping()
     } else if running != nil {
       cancelDrag()
+    } else if isCropping {
+      cancelCrop()
     } else if tool != .select {
       choose(.select)
     } else {
@@ -113,16 +129,128 @@ public final class Editor: Identifiable {
     return true
   }
 
+  // MARK: The crop
+
+  /// Whether the user is cropping, until `applyCrop` or `cancelCrop`.
+  public var isCropping: Bool { cropSession != nil }
+  /// Whether a drag on the image is going on.
+  public var isDragging: Bool { running != nil }
+
+  /// Keeps the crop and gives the tool from before back. The whole session is one step to undo.
+  public func applyCrop() {
+    guard let session = cropSession else { return }
+    endAction()
+    cropSession = nil
+    tool = session.previousTool
+    if !content.looksSame(as: session.before) { history.record(session.before) }
+  }
+
+  /// Puts the crop back as it was before the session, and gives the tool from before back.
+  public func cancelCrop() {
+    guard let session = cropSession else { return }
+    endAction()
+    cropSession = nil
+    tool = session.previousTool
+    content = session.before
+  }
+
   /// What the crop tool would take hold of at `point`.
   public func cropPart(at point: CGPoint, tolerance: CGFloat) -> CropPart {
-    CropPart(at: point, of: content.crop, tolerance: tolerance)
+    CropPart(
+      at: point, of: content.crop, isUntouched: isCropUntouched,
+      point: tolerance / Self.pointerTolerance)
+  }
+
+  private var isCropUntouched: Bool { cropSession?.isUntouched(content.crop) ?? false }
+
+  private var cropGeometry: CropGeometry {
+    let image = renderer.imageBounds.size
+    return CropGeometry(image: image, ratio: content.cropRatio.value(for: image))
+  }
+
+  /// Makes the crop keep the proportions of `ratio`, now and in later drags.
+  public func chooseCropRatio(_ ratio: CropRatio) {
+    let image = renderer.imageBounds.size
+    change {
+      $0.cropRatio = ratio
+      $0.crop = CropGeometry(image: image, ratio: ratio.value(for: image)).fitting($0.crop)
+    }
+  }
+
+  /// Turns the ratio on its side. Some ratios have no other side.
+  public func swapCropRatio() {
+    if let ratio = content.cropRatio.swapped { chooseCropRatio(ratio) }
+  }
+
+  /// Makes the crop the whole image again.
+  public func resetCrop() {
+    change(isCropTouched: false) {
+      $0.crop = original.crop
+      $0.cropRatio = .free
+    }
+  }
+
+  /// The largest size the crop can have with its ratio, in pixels.
+  public var largestCropSize: CGSize { cropGeometry.largestSize }
+
+  /// Makes the crop exactly this wide, around the same centre. With a ratio the height follows.
+  /// Returns `false`, and changes nothing, when the image has no room for it.
+  @discardableResult
+  public func resizeCrop(toWidth width: Int) -> Bool {
+    let geometry = cropGeometry
+    guard width >= 1, CGFloat(width) <= geometry.largestSize.width else { return false }
+    change(isCropTouched: true) { $0.crop = geometry.resizing($0.crop, toWidth: CGFloat(width)) }
+    return true
+  }
+
+  /// The same for the height.
+  @discardableResult
+  public func resizeCrop(toHeight height: Int) -> Bool {
+    let geometry = cropGeometry
+    guard height >= 1, CGFloat(height) <= geometry.largestSize.height else { return false }
+    change(isCropTouched: true) { $0.crop = geometry.resizing($0.crop, toHeight: CGFloat(height)) }
+    return true
+  }
+
+  /// Moves the crop, or only its right and bottom edges when `resizing`. `time`, in seconds, is
+  /// when the key was pressed: keys within a second of each other are one step to undo.
+  public func nudgeCrop(by distance: CGVector, resizing: Bool = false, at time: TimeInterval) {
+    guard isCropping else { return }
+    cancelDrag()
+    let geometry = cropGeometry
+    var new = content
+    new.crop =
+      resizing ? geometry.resizing(new.crop, by: distance) : geometry.moving(new.crop, by: distance)
+    guard new != content else { return }
+    cropSession?.recordNudge(content, at: time)
+    content = new
+  }
+
+  /// Makes one change that the user can undo. `isTouched` is what it makes of the crop, or `nil`
+  /// when that stays as it is.
+  private func change(isCropTouched isTouched: Bool?, _ body: (inout EditorContent) -> Void) {
+    endAction()
+    var new = content
+    body(&new)
+    guard new != content else { return }
+    record(content, isCropTouched: isTouched)
+    content = new
+  }
+
+  /// Remembers `content` as it was before a change, in the session when there is one.
+  private func record(_ content: EditorContent, isCropTouched: Bool? = nil) {
+    if cropSession != nil {
+      cropSession?.record(content, isTouched: isCropTouched)
+    } else {
+      history.record(content)
+    }
   }
 
   // MARK: The selection
 
   /// The Annotation the user chose, or `nil`.
   public var selectedAnnotation: (any Annotation)? {
-    typing?.text ?? content.annotation(selection)
+    typing?.text ?? content.annotation(selection).flatMap { content.shows($0) ? $0 : nil }
   }
 
   /// What the pointer would take hold of at `point`, or `nil` when it is no Annotation.
@@ -134,13 +262,19 @@ public final class Editor: Identifiable {
 
   /// Deletes the selected Annotation.
   public func deleteSelection() {
-    change { [selection] in $0.annotations.removeAll { $0.id == selection } }
+    guard let selected = selectedAnnotation?.id else { return }
+    change { $0.annotations.removeAll { $0.id == selected } }
   }
 
   // MARK: Style
 
   /// What the user can change about the selected Annotation, or else about the next one.
-  public var styleControls: StyleControls { styledKind?.controls ?? .none }
+  public var styleControls: StyleControls {
+    guard let kind = styledKind else { return .none }
+    var controls = kind.controls
+    controls.sizes?.options = styles.scale.sizes(of: kind)
+    return controls
+  }
 
   /// The style of the selected Annotation, or else of the next one.
   public var style: AnnotationStyle { selectedAnnotation?.style ?? styles[tool.kind] }
@@ -184,7 +318,7 @@ public final class Editor: Identifiable {
   public func finishTyping() {
     guard let typing else { return }
     self.typing = nil
-    if content != typing.before { history.record(typing.before) }
+    if content != typing.before { record(typing.before) }
   }
 
   /// Ends what the user is in the middle of: typed text stays, and a drag is undone.
@@ -221,7 +355,7 @@ public final class Editor: Identifiable {
     }
     let press = EditorPress(
       content: content, point: point, tolerance: tolerance, imageSize: renderer.imageBounds.size,
-      selected: selectedAnnotation, style: styles[tool.kind])
+      selected: selectedAnnotation, style: styles[tool.kind], isCropUntouched: isCropUntouched)
     guard let drag = tool.makeDrag(press) else {
       selection = nil
       return false
@@ -232,9 +366,9 @@ public final class Editor: Identifiable {
     return true
   }
 
-  /// Follows the pointer to `point`.
-  public func drag(to point: CGPoint) {
-    guard let new = running?.drag.content(at: point) else { return }
+  /// Follows the pointer to `point`, with the keys held now.
+  public func drag(to point: CGPoint, with modifiers: DragModifiers = []) {
+    guard let new = running?.drag.content(at: point, with: modifiers) else { return }
     if new != content { content = new }
   }
 
@@ -242,7 +376,7 @@ public final class Editor: Identifiable {
   public func release() {
     guard let running else { return }
     self.running = nil
-    if content != running.before { history.record(running.before) }
+    if content != running.before { record(running.before, isCropTouched: true) }
     if let text = running.drag.textToWrite { typing = Typing(in: text, of: content) }
   }
 
@@ -258,36 +392,15 @@ public final class Editor: Identifiable {
 
   /// Makes one change that the user can undo.
   public func change(_ body: (inout EditorContent) -> Void) {
-    endAction()
-    var new = content
-    body(&new)
-    guard new != content else { return }
-    history.record(content)
-    content = new
+    change(isCropTouched: nil, body)
   }
 
-  /// Makes the crop keep the proportions of `ratio`, now and in later drags.
-  public func chooseCropRatio(_ ratio: CropRatio) {
-    let image = renderer.imageBounds.size
-    change {
-      $0.cropRatio = ratio
-      $0.crop = CropGeometry(image: image, ratio: ratio.value(for: image)).fitting($0.crop)
-    }
-  }
-
-  /// Makes the crop the whole image again.
-  public func resetCrop() {
-    change {
-      $0.crop = original.crop
-      $0.cropRatio = .free
-    }
-  }
-
-  /// Whether there is a change to undo.
-  public var canUndo: Bool { isTyping || !history.earlier.isEmpty }
+  /// Whether there is a change to undo. While cropping, only those of the session count.
+  public var canUndo: Bool { cropSession?.canUndo ?? (isTyping || !history.earlier.isEmpty) }
   /// Whether there is a change to redo. New text takes its place, as any other change does.
   public var canRedo: Bool {
-    !history.later.isEmpty && (typing.map { $0.before == content } ?? true)
+    if let cropSession { return cropSession.canRedo }
+    return !history.later.isEmpty && (typing.map { $0.before == content } ?? true)
   }
 
   /// Takes the last change back. During a drag or while typing, takes back only that.
@@ -297,14 +410,22 @@ public final class Editor: Identifiable {
       finishTyping()
       if content == typing.before { return }
     }
-    if let previous = history.undo(from: content) { content = previous }
+    if cropSession != nil {
+      if let previous = cropSession?.undo(from: content) { content = previous }
+    } else if let previous = history.undo(from: content) {
+      content = previous
+    }
   }
 
   /// Makes the last undone change again.
   public func redo() {
     guard canRedo else { return }
     endAction()
-    if let next = history.redo(from: content) { content = next }
+    if cropSession != nil {
+      if let next = cropSession?.redo(from: content) { content = next }
+    } else if let next = history.redo(from: content) {
+      content = next
+    }
   }
 
   // MARK: Export

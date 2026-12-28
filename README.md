@@ -39,7 +39,7 @@ Cropt keeps no history. If you close a thumbnail before you copy, save or drag t
 
 ### Edit
 
-- Crop freely or to a fixed ratio.
+- Crop freely, to a fixed ratio or to an exact size in pixels.
 - Add arrows, lines, rectangles, ellipses, text, numbered counters, pencil and highlighter strokes, and spotlights that darken everything else.
 - Hide an area by pixelating or blurring it. Read [Hide sensitive data](#hide-sensitive-data) first.
 - Click outside the editor and its thumbnail comes back with your changes. Click Edit on it to go on where you were. Closing the editor keeps your changes too, and you can still move or change every mark later.

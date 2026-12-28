@@ -69,6 +69,11 @@ struct EditorPress {
   let selected: (any Annotation)?
   /// How to draw a new Annotation of the tool's kind.
   let style: AnnotationStyle
+  /// Whether the user has yet to draw the crop.
+  var isCropUntouched = false
+
+  /// One point on screen, in pixels of the image.
+  var pointLength: CGFloat { tolerance / Editor.pointerTolerance }
 
   /// How far `other` is from the press.
   func distance(to other: CGPoint) -> CGVector {
@@ -86,10 +91,16 @@ protocol EditorDrag {
   /// press, and is asked at the press too, so a click can place something. A drag that needs the
   /// whole way of the pointer, such as a pencil, can collect it here.
   mutating func content(at point: CGPoint) -> EditorContent
+  /// The same with the keys held then. Drags that no key changes leave it out.
+  mutating func content(at point: CGPoint, with modifiers: DragModifiers) -> EditorContent
 }
 
 extension EditorDrag {
   /// Most drags select nothing, and write nothing.
   var selection: AnnotationID? { nil }
   var textToWrite: TextAnnotation? { nil }
+
+  mutating func content(at point: CGPoint, with modifiers: DragModifiers) -> EditorContent {
+    content(at: point)
+  }
 }

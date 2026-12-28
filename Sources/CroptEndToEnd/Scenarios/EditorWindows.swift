@@ -45,7 +45,8 @@ extension Scenario {
 
       try await user.click("Save", in: editor)
       let arrow = ArrowAnnotation(
-        start: CGPoint(x: 60, y: 80), end: CGPoint(x: 420, y: 300), style: AnnotationStyle())
+        start: CGPoint(x: 60, y: 80), end: CGPoint(x: 420, y: 300),
+        style: user.style(of: ArrowAnnotation.self, on: picture))
       try check(await user.savedPicture(), is: try await picture.with([arrow]), "the file")
     },
 
@@ -67,7 +68,8 @@ extension Scenario {
       try await middle.choose("Line")
       try await middle.drag(from: CGPoint(x: 40, y: 40), to: CGPoint(x: 300, y: 40))
       let line = LineAnnotation(
-        start: CGPoint(x: 40, y: 40), end: CGPoint(x: 300, y: 40), style: AnnotationStyle())
+        start: CGPoint(x: 40, y: 40), end: CGPoint(x: 300, y: 40),
+        style: user.style(of: LineAnnotation.self, on: picture))
 
       for (index, page) in pages.enumerated() {
         try await user.chooseFromMenuBar("Show Editor \(index + 1) \(size)")

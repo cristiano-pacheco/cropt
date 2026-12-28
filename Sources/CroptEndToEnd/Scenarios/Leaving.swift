@@ -18,7 +18,8 @@ extension Scenario {
       try await user.click("Copy", in: thumbnail)
       try await user.wait(for: "an image on the clipboard") { user.mac.clipboard.picture != nil }
       let first = RectangleAnnotation(
-        box: CGRect(x: 50, y: 60, width: 200, height: 100), style: AnnotationStyle())
+        box: CGRect(x: 50, y: 60, width: 200, height: 100),
+        style: user.style(of: RectangleAnnotation.self, on: picture))
       try check(
         user.mac.clipboard.picture, is: try await picture.with([first]), "the copied image")
 
@@ -60,7 +61,7 @@ extension Scenario {
       try check(user.editorWindows.isEmpty, "the window is closed")
       try await user.click("Copy", in: thumbnail)
       try await user.wait(for: "an image on the clipboard") { user.mac.clipboard.picture != nil }
-      let one = TextAnnotation("One", clickedAt: CGPoint(x: 100, y: 120))
+      let one = user.text("One", clickedAt: CGPoint(x: 100, y: 120), on: picture)
       try check(user.mac.clipboard.picture, is: try await picture.with([one]), "the copied image")
 
       let again = try await user.edit()
@@ -84,7 +85,7 @@ extension Scenario {
       try await user.wait(for: "the second Editor alone without a Thumbnail") {
         user.editorWindows.count == 2 && user.thumbnails.count == 1
       }
-      try await user.chooseFromMenuBar("Show Editor 1 (600 × 400)")
+      try await user.chooseFromMenuBar("Show \(first.window.title)")
       try await user.wait(for: "the first Editor") { first.window.isKeyWindow }
       try await user.wait(for: "the Thumbnail of the second Editor") {
         user.thumbnails.count == 1

@@ -31,13 +31,21 @@ extension Picture {
   }
 }
 
-extension TextAnnotation {
+extension User {
+  /// How a new Annotation of `kind` looks on `picture`, at `step` and otherwise unchanged.
+  func style(
+    of kind: any Annotation.Type, on picture: Picture, step: MarkStep = .medium
+  ) -> AnnotationStyle {
+    NewAnnotationStyles(
+      color: .red, step: step, hasOutline: true,
+      scale: MarkScale(imageSize: picture.bounds.size, pixelsPerPoint: mac.screen.scale))[kind]
+  }
+
   /// The text that a click at `point` starts: its first line has its middle there.
-  init(_ text: String, clickedAt point: CGPoint) {
-    let style = AnnotationStyle(
-      color: AnnotationStyle().color, thickness: Self.ownSize ?? AnnotationStyle().thickness)
-    let height = Self.lineHeight(of: Lettering.font(size: style.thickness))
-    self.init(
+  func text(_ text: String, clickedAt point: CGPoint, on picture: Picture) -> TextAnnotation {
+    let style = style(of: TextAnnotation.self, on: picture)
+    let height = TextAnnotation.lineHeight(of: Lettering.font(size: style.thickness))
+    return TextAnnotation(
       text: text, origin: CGPoint(x: point.x, y: (point.y - height / 2).rounded()), style: style)
   }
 }

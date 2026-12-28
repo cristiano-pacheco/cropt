@@ -13,11 +13,10 @@ struct CounterAnnotation: ScaledFromCorners {
   var style: AnnotationStyle
 
   static let sizeLimits: ClosedRange<CGFloat> = 12...512
-  static var ownSize: CGFloat? { 48 }
+  static var usualSize: CGFloat { 4.4 }
+  static var sharesColor: Bool { false }
   static var controls: StyleControls {
-    StyleControls(
-      hasColor: true,
-      sizes: StyleControls.Sizes(title: "Size", values: [24, 32, 48, 64, 96, 128]))
+    StyleControls(hasColor: true, sizes: StyleControls.Sizes(title: "Size"))
   }
 
   var box: CGRect {
@@ -67,9 +66,7 @@ struct CounterAnnotation: ScaledFromCorners {
 extension AnnotationColor {
   /// Black or white, whichever is easier to read on this colour.
   fileprivate var contrasting: AnnotationColor {
-    // How bright the eye finds each part.
-    let brightness = 0.299 * red + 0.587 * green + 0.114 * blue
-    return brightness > 0.6 ? .black : Self(red: 1, green: 1, blue: 1)
+    brightness > 0.6 ? .black : Self(red: 1, green: 1, blue: 1)
   }
 }
 
