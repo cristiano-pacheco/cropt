@@ -7,6 +7,8 @@ public enum EditorAction: Equatable, Sendable {
   case copy
   /// Write the edited image to a new file in the user's folder.
   case save
+  /// Keep the edited image on `Display`, in front of all windows.
+  case pin(on: Display)
   /// Close the window. The Thumbnail keeps what the user did.
   case close
 }
@@ -107,7 +109,8 @@ final class OpenEditors {
   var menuItems: [AppMenuItem] {
     items.filter(\.hasWindow).map {
       AppMenuItem(
-        title: "Show \($0.editor.title)", shortcut: nil, command: .showEditor($0.editor.id))
+        title: "Show \($0.editor.title)", symbol: "pencil.and.outline",
+        command: .showEditor($0.editor.id))
     }
   }
 

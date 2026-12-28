@@ -427,7 +427,7 @@ struct ScrollingCaptureTests {
   @Test("The menu and Option+Shift+6 start it")
   func start() async throws {
     let item = try #require(
-      cropt.controller.menuItems.first { $0.title == "Capture Scrolling Content" })
+      cropt.controller.menuGroups.joined().first { $0.title == "Capture Scrolling Content" })
     #expect(item.command == .captureScrolling)
     #expect(item.shortcut?.key == "6")
     #expect(item.shortcut?.modifiers == [.option, .shift])

@@ -8,16 +8,20 @@ public struct SelectionAids {
   public let showsCrosshair: Bool
   /// Whether a `Magnifier` follows the pointer.
   public let showsMagnifier: Bool
+  /// How to select, for a user who has not done it often, or `nil`.
+  public let hint: String?
 
   /// What each display showed when the selection started, or `nil` without Frozen Screen.
   private let frozenImages: [Display.ID: CGImage]?
   private let screen: any ScreenCapturing
 
   init(
-    settings: AppSettings, screen: any ScreenCapturing, frozenImages: [Display.ID: CGImage]?
+    settings: AppSettings, screen: any ScreenCapturing, frozenImages: [Display.ID: CGImage]?,
+    showsHint: Bool
   ) {
     showsCrosshair = settings[.showsCrosshair]
     showsMagnifier = settings[.showsMagnifier]
+    hint = showsHint ? "Drag to capture – Esc to cancel" : nil
     self.frozenImages = frozenImages
     self.screen = screen
   }

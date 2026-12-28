@@ -10,7 +10,10 @@ final class AreaSelectionView: NSView {
   private let display: Display
   /// Called with the chosen area, or with `nil` when the user cancels.
   private let finish: (AreaSelection?) -> Void
-  private var drag: AreaDrag?
+  private var drag: AreaDrag? {
+    didSet { hint?.isHidden = drag != nil }
+  }
+  private let hint: SelectionHintView?
 
   private let crosshair: [CrosshairLineView]
   private let magnifier: Magnifier
@@ -27,9 +30,17 @@ final class AreaSelectionView: NSView {
     crosshair =
       aids.showsCrosshair
       ? [true, false].map { CrosshairLineView(isVertical: $0, size: display.size) } : []
+    hint = aids.hint.map(SelectionHintView.init)
     magnifier = Magnifier(on: display)
     magnifierView = aids.showsMagnifier ? MagnifierView() : nil
     super.init(frame: CGRect(origin: .zero, size: display.size))
+    if let hint {
+      hint.setFrameOrigin(
+        CGPoint(
+          x: (display.size.width - hint.frame.width) / 2, y: (display.size.height * 0.75).rounded())
+      )
+      addSubview(hint)
+    }
     for view in crosshair { addSubview(view) }
     if let magnifierView {
       addSubview(magnifierView)
@@ -94,11 +105,13 @@ final class AreaSelectionView: NSView {
 
   override func mouseDown(with event: NSEvent) {
     drag = AreaDrag(on: display, from: location(of: event))
+    drag?.keepsSquare = event.modifierFlags.contains(.shift)
     movePointer(to: location(of: event))
     needsDisplay = true
   }
 
   override func mouseDragged(with event: NSEvent) {
+    drag?.keepsSquare = event.modifierFlags.contains(.shift)
     drag?.move(to: location(of: event))
     movePointer(to: location(of: event))
     needsDisplay = true
@@ -121,8 +134,24 @@ final class AreaSelectionView: NSView {
   }
 
   override func keyDown(with event: NSEvent) {
+    if event.charactersIgnoringModifiers == " " {
+      drag?.movesArea = true
+      return
+    }
     // Turns Escape into `cancelOperation`. Other keys do nothing, not even beep.
     interpretKeyEvents([event])
+  }
+
+  override func keyUp(with event: NSEvent) {
+    guard event.charactersIgnoringModifiers == " " else { return }
+    drag?.movesArea = false
+  }
+
+  /// ⇧ counts at once, also while the pointer rests.
+  override func flagsChanged(with event: NSEvent) {
+    guard drag != nil else { return }
+    drag?.keepsSquare = event.modifierFlags.contains(.shift)
+    needsDisplay = true
   }
 
   override func doCommand(by selector: Selector) {
@@ -168,38 +197,42 @@ final class AreaSelectionView: NSView {
       shade.append(NSBezierPath(rect: area))
       shade.windingRule = .evenOdd
     }
-    NSColor.black.withAlphaComponent(0.25).setFill()
+    DesignColor.screenShade.nsColor.setFill()
     shade.fill()
 
     guard let selection = drag?.selection else { return }
-    let border = NSBezierPath(rect: selection.rect.insetBy(dx: -0.5, dy: -0.5))
-    NSColor.white.setStroke()
-    border.stroke()
-    drawDimensions(of: selection)
+    // Outside the area, so nothing covers what will be captured.
+    for (distance, color) in [(1.5, DesignColor.selectionShadow), (0.5, .surface)] {
+      color.nsColor.setStroke()
+      NSBezierPath(rect: selection.rect.insetBy(dx: -distance, dy: -distance)).stroke()
+    }
+    OverlayLabel(selection.dimensions).draw(beside: selection.rect, within: bounds, in: self)
+  }
+}
+
+/// Says how to select, until the user drags.
+private final class SelectionHintView: NSView {
+  private let label: OverlayLabel
+
+  init(_ text: String) {
+    label = OverlayLabel(text)
+    // Room for the shadow.
+    super.init(frame: CGRect(origin: .zero, size: label.size).insetBy(dx: -8, dy: -8))
+    setAccessibilityElement(true)
+    setAccessibilityRole(.staticText)
+    setAccessibilityLabel(text)
   }
 
-  private func drawDimensions(of selection: AreaSelection) {
-    let text = NSAttributedString(
-      string: selection.dimensions,
-      attributes: [
-        .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium),
-        .foregroundColor: NSColor.black,
-      ])
-    let textSize = text.size()
-    let size = CGSize(width: ceil(textSize.width) + 12, height: ceil(textSize.height) + 6)
-    let gap: CGFloat = 6
+  @available(*, unavailable)
+  required init?(coder: NSCoder) {
+    fatalError("SelectionHintView is only created in code")
+  }
 
-    // Below the area, or inside it when the area reaches the bottom of the display.
-    var origin = CGPoint(x: selection.rect.maxX - size.width, y: selection.rect.maxY + gap)
-    if origin.y + size.height > bounds.maxY {
-      origin.y = selection.rect.maxY - size.height - gap
-    }
-    origin.x = min(max(origin.x, gap), bounds.maxX - size.width - gap)
-    origin.y = min(max(origin.y, gap), bounds.maxY - size.height - gap)
+  override var isFlipped: Bool { true }
+  // A drag can start on it.
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    let label = CGRect(origin: origin, size: size)
-    NSColor.white.setFill()
-    NSBezierPath(roundedRect: label, xRadius: 4, yRadius: 4).fill()
-    text.draw(at: CGPoint(x: label.minX + 6, y: label.minY + 3))
+  override func draw(_ dirtyRect: NSRect) {
+    label.draw(at: CGPoint(x: 8, y: 8), in: self)
   }
 }

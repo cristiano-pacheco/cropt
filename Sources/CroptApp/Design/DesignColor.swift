@@ -1,4 +1,5 @@
 import AppKit
+import CroptCore
 import SwiftUI
 
 /// Every colour of Cropt's own interface, in sRGB. `docs/design/design.md`, section 2, says what
@@ -23,6 +24,10 @@ struct DesignColor: ShapeStyle, Equatable {
   }
   var nsColor: NSColor {
     NSColor(srgbRed: part(16), green: part(8), blue: part(0), alpha: opacity)
+  }
+  /// The same colour for a drawing of CroptCore.
+  var annotationColor: AnnotationColor {
+    AnnotationColor(red: part(16), green: part(8), blue: part(0))
   }
   func resolve(in environment: EnvironmentValues) -> Color.Resolved {
     color.resolve(in: environment)
@@ -87,6 +92,15 @@ struct DesignColor: ShapeStyle, Equatable {
   static let pressed = Self(0x000000, opacity: 0.12)
   static let toolHover = Self(0x000000, opacity: 0.08)
   static let toolPressed = Self(0x000000, opacity: 0.14)
+
+  // MARK: Over the screen
+
+  /// What the user does not select.
+  static let screenShade = Self(0x000000, opacity: 0.35)
+  /// Beside the white edge of an area, so it shows on a white screen.
+  static let selectionShadow = Self(0x000000, opacity: 0.4)
+  /// Over the window that a click would capture.
+  static let windowTint = Self(0x0B63E5, opacity: 0.2)
 
   static func shadow(_ opacity: Double) -> Self { Self(0x000000, opacity: opacity) }
 }

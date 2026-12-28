@@ -31,8 +31,8 @@ final class SystemMenuBar: MenuBarPlacing {
 /// The Cropt icon in the menu bar and the menu it opens.
 @MainActor
 final class MenuBarIcon: NSObject, MenuBarPresenting, NSMenuDelegate {
-  /// Gives the lines of the menu, each time it opens. Set it before the icon shows.
-  var items: () -> [AppMenuItem] = { [] }
+  /// Gives the groups of the menu, each time it opens. Set it before the icon shows.
+  var groups: () -> [[AppMenuItem]] = { [] }
   /// Called with the command of the line the user chooses.
   var perform: (AppCommand) -> Void = { _ in }
 
@@ -60,7 +60,8 @@ final class MenuBarIcon: NSObject, MenuBarPresenting, NSMenuDelegate {
   /// macOS calls this before the menu opens. The user may have changed a shortcut or the keyboard
   /// layout since the last time.
   func menuNeedsUpdate(_ menu: NSMenu) {
-    menu.items = items().map(makeMenuItem)
+    // A new separator for each place, because an item can be in a menu only once.
+    menu.items = Array(groups().map { [.separator()] + $0.map(makeMenuItem) }.joined().dropFirst())
   }
 
   /// A picture that fits beside a title, with its own proportions.
@@ -80,7 +81,9 @@ final class MenuBarIcon: NSObject, MenuBarPresenting, NSMenuDelegate {
     if let shortcut = item.shortcut {
       menuItem.keyEquivalentModifierMask = shortcut.modifiers.appKitFlags
     }
-    menuItem.image = item.picture.map(Self.picture)
+    menuItem.image =
+      item.picture.map(Self.picture)
+      ?? item.symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
     if !item.submenu.isEmpty {
       let submenu = NSMenu()
       submenu.appearance = NSAppearance(named: .aqua)

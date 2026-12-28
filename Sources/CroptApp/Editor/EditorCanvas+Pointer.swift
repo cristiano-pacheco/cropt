@@ -6,6 +6,7 @@ extension EditorCanvas {
   override func mouseDown(with event: NSEvent) {
     let point = location(of: event)
     defer { showTextView() }
+    if isSpaceDown { return startPan(with: event) }
     if applyCrop(with: event) { return }
     if event.clickCount == 2, editor.tool == .select,
       editor.editText(at: imagePoint(at: point), tolerance: toleranceInPixels)
@@ -16,9 +17,13 @@ extension EditorCanvas {
       press = .tool
       if editor.isCropping { updateCropCursor(at: imagePoint(at: point)) }
     } else {
-      press = .pan(from: event.locationInWindow)
-      NSCursor.closedHand.set()
+      startPan(with: event)
     }
+  }
+
+  private func startPan(with event: NSEvent) {
+    press = .pan(from: event.locationInWindow)
+    NSCursor.closedHand.set()
   }
 
   override func mouseDragged(with event: NSEvent) {
@@ -65,6 +70,7 @@ extension EditorCanvas {
   }
 
   private func updateCursor(at point: CGPoint) {
+    if isSpaceDown { return NSCursor.openHand.set() }
     if let textView, textView.frame.contains(point) { return NSCursor.iBeam.set() }
     let point = imagePoint(at: point)
     guard editor.tool != .crop else { return updateCropCursor(at: point) }

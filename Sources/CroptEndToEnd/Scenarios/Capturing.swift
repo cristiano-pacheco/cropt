@@ -25,6 +25,53 @@ extension Scenario {
       _ = try await user.thumbnail()
     },
 
+    Scenario("Move the area with Space and keep a square with ⇧") { user in
+      try await user.chooseFromMenuBar("Capture Area")
+      let panel = try await user.selectionPanel()
+      user.press(at: user.place(CGPoint(x: 200, y: 150)), in: panel)
+      user.move(to: user.place(CGPoint(x: 400, y: 250)))
+      await user.holdSpace(true)
+      user.move(to: user.place(CGPoint(x: 500, y: 300)))
+      await user.holdSpace(false)
+      user.modifiers = .shift
+      user.move(to: user.place(CGPoint(x: 540, y: 300)))
+      user.release()
+      user.modifiers = []
+      await user.settle()
+
+      try await user.click("Copy", in: user.thumbnail())
+      try await user.wait(for: "an image on the clipboard") { user.mac.clipboard.picture != nil }
+      let square = CGRect(x: 300, y: 200, width: 240, height: 240)
+      try check(
+        user.mac.clipboard.picture, is: user.mac.screen.picture(at: square), "the copied image")
+    },
+
+    Scenario("The first three selections say how to select") { user in
+      let hint = "Drag to capture – Esc to cancel"
+      for number in 1...4 {
+        try await user.chooseFromMenuBar("Capture Area")
+        let panel = try await user.selectionPanel()
+        try check(
+          panel.controls.contains { $0.isCalled(hint) }, is: number < 4,
+          "whether selection \(number) has the hint")
+        user.press(at: user.place(CGPoint(x: 200, y: 150)), in: panel)
+        user.move(to: user.place(CGPoint(x: 400, y: 250)))
+        await user.settle()
+        try check(
+          !panel.controls.contains { $0.isCalled(hint) }, "the hint leaves when the drag starts")
+        await user.press(.escape)
+        user.release()
+        await user.settle()
+      }
+    },
+
+    Scenario("The menu bar menu has groups and symbols") { user in
+      try check(user.mac.menuBar.titles.filter(\.isEmpty).count, is: 3, "the number of lines")
+      let items = user.mac.menuBar.menu?.items.filter { !$0.isSeparatorItem } ?? []
+      try check(items.count, is: 7, "the number of items")
+      for item in items { try check(item.image != nil, "“\(item.title)” has a symbol") }
+    },
+
     Scenario("Capture a window") { user in
       let frame = CGRect(x: 300, y: 200, width: 500, height: 320)
       user.mac.screen.windows = [

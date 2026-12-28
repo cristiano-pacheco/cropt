@@ -31,7 +31,7 @@ struct SelfTimerTests {
   }
 
   private func choose(_ title: String, in cropt: InMemoryCropt) async throws {
-    let item = try #require(cropt.controller.menuItems.first { $0.title == title })
+    let item = try #require(cropt.controller.menuGroups.joined().first { $0.title == title })
     await cropt.controller.perform(try #require(item.command))
   }
 

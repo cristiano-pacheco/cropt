@@ -10,13 +10,16 @@ final class DraggableImage: NSImageView, NSDraggingSource {
   var clicked: (() -> Void)?
   /// What follows the pointer during a drag, and where it is in this view. Without it, the image.
   var dragged: (image: NSImage, frame: CGRect)?
+  /// Whether it shows its image. The image always follows the pointer during a drag.
+  private let isVisible: Bool
   /// Where the pointer went down, until a drag starts or the pointer goes up.
   private var press: NSEvent?
 
   init(
-    _ image: NSImage, label: String, fileForDragging: @escaping () -> URL?,
+    _ image: NSImage, label: String, isVisible: Bool = true, fileForDragging: @escaping () -> URL?,
     fileWasDropped: @escaping () -> Void = {}
   ) {
+    self.isVisible = isVisible
     self.fileForDragging = fileForDragging
     self.fileWasDropped = fileWasDropped
     super.init(frame: .zero)
@@ -28,6 +31,10 @@ final class DraggableImage: NSImageView, NSDraggingSource {
   @available(*, unavailable)
   required init?(coder: NSCoder) {
     fatalError("DraggableImage is only created in code")
+  }
+
+  override func draw(_ dirtyRect: NSRect) {
+    if isVisible { super.draw(dirtyRect) }
   }
 
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }

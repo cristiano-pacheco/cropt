@@ -1,10 +1,12 @@
 import CoreGraphics
 
-/// A rectangle, with round corners when it is only a line. Filled, it has square ones, and is the safest way to hide something.
+/// The outline of a rectangle, with round corners. `FilledRectangleAnnotation` is a kind of its own.
 struct RectangleAnnotation: ClosedShape {
   let id = AnnotationID()
   var box: CGRect
   var style: AnnotationStyle
+
+  static var controls: StyleControls { .colorAndThickness }
 
   static func add(_ box: CGRect, to path: CGMutablePath) { path.addRect(box) }
 

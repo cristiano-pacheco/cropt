@@ -80,6 +80,7 @@ struct IconPill: View {
   let title: String
   let symbol: String
   var isChosen = false
+  var symbolColor: DesignColor?
   let action: () -> Void
 
   var body: some View {
@@ -89,7 +90,8 @@ struct IconPill: View {
           label
             .font(.design(Typeface.barIcon))
             .foregroundStyle(
-              isChosen ? DesignColor.onAccent : state == .disabled ? .disabled : .text
+              isChosen
+                ? DesignColor.onAccent : state == .disabled ? .disabled : symbolColor ?? .text
             )
             .frame(width: Metrics.iconPillWidth, height: Metrics.pillHeight)
             .background {

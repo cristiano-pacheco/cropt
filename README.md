@@ -17,7 +17,7 @@ It is native, open source and works offline. It takes still images only and does
 
 | What | Default shortcut |
 | --- | --- |
-| Area: drag a rectangle | ⌥⇧4 |
+| Area: drag a rectangle. Space moves it, ⇧ keeps it square | ⌥⇧4 |
 | Window: click a window to capture it without what covers it | ⌥⇧5 |
 | Scrolling content: choose an area and scroll down slowly while Cropt joins the image | ⌥⇧6 |
 
@@ -30,7 +30,7 @@ Scrolling captures only join content from top to bottom, and you do the scrollin
 
 ### After a capture
 
-- Thumbnails stack in the corner you choose, in one of three sizes.
+- Thumbnails stack in the corner you choose, in one of three sizes. Click one to edit it, drag it into another app, or point at it to copy, save, pin or close it.
 - After each capture, Cropt can show the thumbnail, copy, save, open the editor or pin the image. Only the thumbnail is on at first.
 - Saving takes one click and never replaces an existing file. The first time, Cropt asks you to confirm the folder, starting at the Desktop.
 - A pin keeps an image above other windows. You can move it, resize it and change its opacity. A tall scrolling capture opens at a size you can read, and you scroll over the pin to see the rest.
@@ -44,7 +44,7 @@ Cropt keeps no history on disk. Before it quits, Cropt asks about captures and e
 - Crop freely, to a fixed ratio or to an exact size in pixels.
 - Add arrows, lines, rectangles, ellipses, text, numbered counters, pencil and highlighter strokes, and spotlights that darken everything else.
 - Hide an area by pixelating or blurring it. Read [Hide sensitive data](#hide-sensitive-data) first.
-- Click outside the editor and its thumbnail comes back with your changes. Click Edit on it to go on where you were. Closing the editor keeps your changes too, and you can still move or change every mark later.
+- Click outside the editor and its thumbnail comes back with your changes. Click it to go on where you were. Closing the editor keeps your changes too, and you can still move or change every mark later.
 - Move, change, delete, undo and redo until you close the editor. After that, you cannot edit the annotations.
 
 ### Export

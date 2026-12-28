@@ -180,7 +180,7 @@ final class QuickAccess {
     _ action: ThumbnailAction, on id: Thumbnail.ID, invertsClosing: Bool = false
   ) async {
     // The stack is on the display where the user clicked.
-    guard let thumbnail = thumbnail(id), isOnScreen(id), let display else { return }
+    guard thumbnail(id) != nil, isOnScreen(id), let display else { return }
     switch action {
     case .copy:
       await copy(id, invertsClosing: invertsClosing)
@@ -189,8 +189,7 @@ final class QuickAccess {
     case .edit:
       await edit(id, on: display)
     case .pin:
-      _ = await pin(
-        currentImage(of: thumbnail), of: id, sizeOnScreen: sizeOnScreen(of: thumbnail), on: display)
+      _ = await pin(id, on: display)
     case .close:
       // Closing now would lose the Capture if something fails.
       if running.isRunning(from: .thumbnail(id)) {
@@ -285,6 +284,13 @@ final class QuickAccess {
       editor?.confirmed = nil
       show()
     }
+  }
+
+  /// Pins the current image, from the Thumbnail or its Editor. Returns whether it worked.
+  func pin(_ id: Thumbnail.ID, on display: Display) async -> Bool {
+    guard let thumbnail = thumbnail(id) else { return false }
+    return await pin(
+      currentImage(of: thumbnail), of: id, sizeOnScreen: sizeOnScreen(of: thumbnail), on: display)
   }
 
   // The three below return whether it worked. The Thumbnail does not have to be in the stack.
@@ -392,7 +398,7 @@ final class QuickAccess {
     }
     return [
       AppMenuItem(
-        title: "Recently Closed",
+        title: "Recently Closed", symbol: "clock.arrow.circlepath",
         submenu: items + [
           AppMenuItem(title: "Clear Recently Closed", command: .clearRecentlyClosed)
         ]

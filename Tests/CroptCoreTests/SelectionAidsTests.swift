@@ -48,6 +48,18 @@ struct SelectionAidsTests {
     #expect(shown == [isOn, !isOn])
   }
 
+  @Test("The first three selections say how to select, also after Cropt restarts")
+  func hint() async {
+    let disk = InMemorySettings()
+    var hints: [Bool] = []
+    for command in [AppCommand.captureArea, .captureScrolling, .captureArea, .captureArea] {
+      let cropt = InMemoryCropt(screen: screen, settings: disk)
+      cropt.user.whileSelecting = { [user = cropt.user] in hints.append(user.aids?.hint != nil) }
+      await cropt.controller.perform(command)
+    }
+    #expect(hints == [true, true, true, false])
+  }
+
   // MARK: What the magnifier shows
 
   /// The colour the magnifier gets for the first pixel, after the screen changed.
