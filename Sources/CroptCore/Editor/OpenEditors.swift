@@ -7,6 +7,8 @@ public enum EditorAction: Equatable, Sendable {
   case copy
   /// Write the edited image to a new file in the user's folder.
   case save
+  /// Keep the edited image on `Display`, in front of all windows.
+  case pin(on: Display)
   /// Close the window.
   case close
 }
@@ -94,6 +96,15 @@ final class OpenEditors {
       editor.didExport(export)
       return true
     }
+  }
+
+  /// Gives what `editor` shows now, to pin it. `nil` when it cannot be drawn.
+  func exportForPin(from editor: Editor) async -> (export: Export, sizeOnScreen: CGSize)? {
+    let snapshot = editor.makeSnapshot()
+    guard let export = await snapshot.exportInBackground() else { return nil }
+    let size = snapshot.content.crop.size
+    let scale = editor.info.pixelsPerPoint
+    return (export.export, CGSize(width: size.width / scale, height: size.height / scale))
   }
 
   /// Saves what `editor` shows now, even if the user goes on editing.

@@ -1,6 +1,6 @@
 import CoreGraphics
 
-/// A box with an outline, which can be filled.
+/// A box with an outline, which can be filled when its `controls` offer that.
 protocol ClosedShape: BoxShaped {
   /// Adds the outline of the shape that fills `box` to `path`.
   static func add(_ box: CGRect, to path: CGMutablePath)
@@ -27,13 +27,19 @@ extension ClosedShape {
 
   static var controls: StyleControls { .colorAndThickness.with(.fill) }
 
-  private var isFilled: Bool { style[.fill] == .filled }
+  private var isFilled: Bool {
+    Self.controls.choices.contains(.fill) && style[.fill] == .filled
+  }
 
   /// The outline lies inside the box, so both styles cover the same place. In a small box it is
   /// thinner, or it would not fit.
   private var lineWidth: CGFloat { min(style.thickness, min(box.width, box.height) / 2) }
   private var outline: CGPath {
     Self.path(in: box.insetBy(dx: lineWidth / 2, dy: lineWidth / 2))
+  }
+
+  static func example(in box: CGRect, style: AnnotationStyle) -> (any Annotation)? {
+    Self(box: box, style: style)
   }
 
   func contains(_ point: CGPoint, tolerance: CGFloat) -> Bool {
