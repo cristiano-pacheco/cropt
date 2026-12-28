@@ -144,7 +144,8 @@ final class EditorCanvas: NSView {
     area = newArea
     showAtOpeningZoom()
     let new = viewRect(of: common)
-    guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, new.width > 0 else { return }
+    let motion = Motion.cropZoom.following(.current)
+    guard motion.moves, new.width > 0 else { return }
     let start = convert(old, from: nil)
     let scale = start.width / new.width
     let animation = CABasicAnimation(keyPath: "transform")
@@ -152,8 +153,8 @@ final class EditorCanvas: NSView {
       CGAffineTransform(
         a: scale, b: 0, c: 0, d: scale, tx: start.minX - scale * new.minX,
         ty: start.minY - scale * new.minY))
-    animation.duration = 0.2
-    animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+    animation.duration = motion.duration
+    animation.timingFunction = CAMediaTimingFunction(name: motion.timing)
     layer?.add(animation, forKey: "zoom")
   }
 

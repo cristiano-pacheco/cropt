@@ -11,68 +11,67 @@ struct CropControls: View {
   var body: some View {
     HStack(spacing: 8) {
       ratioMenu
-      Button {
+      IconPill(title: "Swap width and height", symbol: "rectangle.portrait.rotate") {
         editor.swapCropRatio()
-      } label: {
-        Image(systemName: "rectangle.portrait.rotate")
-          .font(.system(size: 14, weight: .medium))
-          .frame(width: 40)
       }
-      .buttonStyle(CropPill())
       .disabled(editor.content.cropRatio.swapped == nil)
-      .help("Swap width and height")
-      .accessibilityLabel("Swap width and height")
       HStack(spacing: 6) {
         side("W", name: "Width", \.width) { editor.resizeCrop(toWidth: $0) }
         side("H", name: "Height", \.height) { editor.resizeCrop(toHeight: $0) }
           .padding(.leading, 6)
-        Text("px").font(.system(size: 12)).foregroundStyle(CropColors.secondary)
+        Text("px").font(.design(Typeface.secondary)).foregroundStyle(DesignColor.textSecondary)
       }
       .padding(.leading, 12)
-      if let problem {
-        Text(problem)
-          .font(.system(size: 12, weight: .medium))
-          .foregroundStyle(CropColors.danger)
-          .padding(.leading, 10)
-      } else {
-        Button("Reset") { editor.resetCrop() }
-          .buttonStyle(CropLink())
-          .disabled(
-            editor.content.crop == editor.renderer.imageBounds && editor.content.cropRatio == .free
-          )
-          .help("Show the whole image again")
-          .padding(.leading, 2)
-      }
+      Button("Reset") { editor.resetCrop() }
+        .buttonStyle(linkStyle)
+        .disabled(
+          editor.content.crop == editor.renderer.imageBounds && editor.content.cropRatio == .free
+        )
+        .help("Show the whole image again")
+        .padding(.leading, 2)
+        .opacity(problem == nil ? 1 : 0)
+        .accessibilityHidden(problem != nil)
+        // In its place but not in its layout, so a long text moves nothing.
+        .overlay(alignment: .leading) {
+          if let problem {
+            Text(problem)
+              .font(.system(size: 12, weight: .medium))
+              .foregroundStyle(DesignColor.danger)
+              .fixedSize()
+              .padding(.leading, 12)
+              .frame(height: Metrics.pillHeight)
+
+          }
+        }
     }
     .fixedSize()
   }
 
   private var ratioMenu: some View {
-    Menu {
-      ForEach(CropRatio.allCases) { ratio in
-        Toggle(
-          ratio.title,
-          isOn: Binding(
-            get: { editor.content.cropRatio == ratio }, set: { _ in editor.chooseCropRatio(ratio) })
-        )
-      }
-    } label: {
-      HStack(spacing: 6) {
-        Text(editor.content.cropRatio.title)
-        Spacer(minLength: 0)
-        Image(systemName: "chevron.down")
-          .font(.system(size: 9, weight: .semibold))
-          .foregroundStyle(CropColors.secondary)
-      }
-      .padding(.horizontal, 14)
-      .frame(width: 96)
+    let chosen = editor.content.cropRatio
+    return Slot(
+      title: "Proportions", value: chosen.title, width: 92,
+      menu: PopoverMenu(
+        layout: .list(width: 124),
+        options: CropRatio.allCases.map { ratio in
+          PopoverMenu.Option(title: ratio.title, isChosen: ratio == chosen) {
+            editor.chooseCropRatio(ratio)
+          }
+        })
+    ) {
+      Text(chosen.title).monospacedDigit()
     }
-    .menuStyle(.button)
-    .menuIndicator(.hidden)
-    .buttonStyle(CropPill())
-    .help("Proportions of the crop")
-    .accessibilityLabel("Proportions")
-    .accessibilityValue(editor.content.cropRatio.title)
+  }
+
+  private var linkStyle: some ButtonStyle {
+    StatefulButtonStyle { label, state in
+      label
+        .font(.design(Typeface.pill))
+        .foregroundStyle(state == .disabled ? DesignColor.disabled : .accent)
+        .padding(.horizontal, 10)
+        .frame(height: Metrics.pillHeight)
+        .background { Capsule(style: .circular).fill(state.overlay) }
+    }
   }
 
   private func side(
@@ -82,7 +81,7 @@ struct CropControls: View {
     HStack(spacing: 6) {
       Text(letter)
         .font(.system(size: 12, weight: .medium))
-        .foregroundStyle(CropColors.secondary)
+        .foregroundStyle(DesignColor.textSecondary)
         .accessibilityHidden(true)
       CropSizeField(
         name: name, value: Int(editor.content.crop.size[keyPath: length]),
@@ -100,91 +99,16 @@ struct CropFinish: View {
 
   var body: some View {
     HStack(spacing: 8) {
-      Button {
+      PillButton(title: "Cancel", help: "Cancel (Esc)") {
         editor.cancelCrop()
         focusImage()
-      } label: {
-        Text("Cancel").padding(.horizontal, 14)
       }
-      .buttonStyle(CropPill())
-      .help("Cancel (Esc)")
-      .accessibilityLabel("Cancel")
-      Button {
+      PillButton(title: "Apply", help: "Apply (Return)", isPrimary: true) {
         focusImage()
         editor.applyCrop()
-      } label: {
-        Text("Apply").padding(.horizontal, 15)
       }
-      .buttonStyle(CropPill(isPrimary: true))
-      .help("Apply (Return)")
-      .accessibilityLabel("Apply")
     }
     .fixedSize()
-  }
-}
-
-/// The colours of section D2 of the design that cropping needs.
-private enum CropColors {
-  static let text = Color(red: 0.114, green: 0.114, blue: 0.122)
-  static let secondary = Color(red: 0.361, green: 0.361, blue: 0.388)
-  static let accent = Color(red: 0.043, green: 0.388, blue: 0.898)
-  static let accentHover = Color(red: 0.039, green: 0.345, blue: 0.8)
-  static let accentPressed = Color(red: 0.031, green: 0.29, blue: 0.675)
-  static let disabled = Color(red: 0.663, green: 0.671, blue: 0.698)
-  static let fieldEdge = Color(red: 0.725, green: 0.737, blue: 0.769)
-  static let danger = Color(red: 0.776, green: 0.157, blue: 0.157)
-}
-
-/// A round button of 28 points.
-private struct CropPill: ButtonStyle {
-  var isPrimary = false
-  @Environment(\.isEnabled) private var isEnabled
-  @State private var isHovered = false
-
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label
-      .font(.system(size: 13, weight: isPrimary ? .semibold : .medium))
-      .foregroundStyle(
-        isPrimary ? .white : (isEnabled ? CropColors.text : CropColors.disabled)
-      )
-      .frame(height: 28)
-      .background {
-        Capsule()
-          .fill(fill(isPressed: configuration.isPressed))
-          .strokeBorder(.black.opacity(isPrimary ? 0 : 0.09), lineWidth: 0.5)
-          .shadow(color: .black.opacity(0.13), radius: 2, y: 1)
-      }
-      .contentShape(Capsule())
-      .onHover { isHovered = $0 }
-  }
-
-  private func fill(isPressed: Bool) -> Color {
-    guard isEnabled else { return isPrimary ? CropColors.accent.opacity(0.4) : .white }
-    if isPrimary {
-      return isPressed
-        ? CropColors.accentPressed : (isHovered ? CropColors.accentHover : CropColors.accent)
-    }
-    return Color(white: isPressed ? 0.88 : (isHovered ? 0.94 : 1))
-  }
-}
-
-/// A button that is only a word.
-private struct CropLink: ButtonStyle {
-  @Environment(\.isEnabled) private var isEnabled
-  @State private var isHovered = false
-
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label
-      .font(.system(size: 13, weight: .medium))
-      .foregroundStyle(isEnabled ? CropColors.accent : CropColors.disabled)
-      .padding(.horizontal, 10)
-      .frame(height: 28)
-      .background(
-        .black.opacity(isEnabled ? (configuration.isPressed ? 0.12 : (isHovered ? 0.06 : 0)) : 0),
-        in: Capsule()
-      )
-      .contentShape(Capsule())
-      .onHover { isHovered = $0 }
   }
 }
 
@@ -198,29 +122,12 @@ private struct CropSizeField: View {
   let focusImage: () -> Void
   @State private var isWrong = false
   @State private var isFocused = false
-  @State private var isHovered = false
 
   var body: some View {
     NumberField(name: name, value: value, isFocused: $isFocused, finish: finish)
-      .padding(.horizontal, 8)
-      .frame(width: 64, height: 28)
-      .background(.white, in: shape)
-      .overlay {
-        shape.strokeBorder(
-          isWrong ? CropColors.danger : (isHovered ? CropColors.secondary : CropColors.fieldEdge),
-          lineWidth: isWrong ? 1.5 : 1)
-      }
-      .overlay {
-        if isFocused, !isWrong {
-          RoundedRectangle(cornerRadius: 10)
-            .strokeBorder(CropColors.accent, lineWidth: 2)
-            .padding(-3)
-        }
-      }
-      .onHover { isHovered = $0 }
+      .designField(isWrong: isWrong, isFocused: isFocused)
+      .frame(width: 72)
   }
-
-  private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 7) }
 
   private func finish(_ end: NumberField.End) -> Bool {
     let isRight =
@@ -240,7 +147,7 @@ private struct CropSizeField: View {
 
   private func show(isWrong: Bool) {
     if isWrong {
-      problem = "Only whole numbers, 1 to \(largest)"
+      problem = "Only numbers, 1 to \(largest)"
     } else if self.isWrong {
       problem = nil
     }
@@ -278,7 +185,7 @@ private struct NumberField: NSViewRepresentable {
     field.usesSingleLineMode = true
     field.cell?.isScrollable = true
     field.font = .monospacedDigitSystemFont(ofSize: 13, weight: .regular)
-    field.textColor = NSColor(CropColors.text)
+    field.textColor = DesignColor.text.nsColor
     field.setAccessibilityLabel(name)
     field.delegate = context.coordinator
     return field
@@ -295,17 +202,20 @@ private struct NumberField: NSViewRepresentable {
   func makeCoordinator() -> Coordinator { Coordinator(self) }
 
   final class Field: NSTextField {
+    /// Whether the click that comes now is the one that gave it the keyboard.
+    private var isFirstClick = false
+
     override func becomeFirstResponder() -> Bool {
       let hasBecome = super.becomeFirstResponder()
       if hasBecome { (delegate as? Coordinator)?.focus(true) }
+      isFirstClick = hasBecome
       return hasBecome
     }
 
     /// A click selects all of it, so the user can type at once.
     override func mouseDown(with event: NSEvent) {
-      let wasEditing = currentEditor() != nil
-      super.mouseDown(with: event)
-      if !wasEditing { currentEditor()?.selectAll(nil) }
+      if isFirstClick { currentEditor()?.selectAll(nil) } else { super.mouseDown(with: event) }
+      isFirstClick = false
     }
   }
 
