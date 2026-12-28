@@ -34,8 +34,8 @@ final class SettingsWindow: SettingsPresenting {
   private func limitHeight(of window: NSWindow) {
     let heights = NSScreen.screens.map(\.visibleFrame.height)
     guard let smallest = heights.min() else { return }
-    let titleAndTabs = window.frame.height - window.contentLayoutRect.height
-    height.limit = max(200, smallest - titleAndTabs)
+    let title = window.frame.height - window.contentLayoutRect.height
+    height.limit = max(200, smallest - title - SettingsTabBar.height)
   }
 
   /// Another tab can be taller, and the window grows downwards.
@@ -49,18 +49,17 @@ final class SettingsWindow: SettingsPresenting {
   private func makeWindow() -> NSWindow {
     // Stops debug builds only: `AppDelegate` sets the tabs when the app starts.
     assert(makeTabs != nil, "The settings window has no tabs")
-    let tabs = NSTabViewController()
-    tabs.tabStyle = .toolbar
-    tabs.tabViewItems = (makeTabs?() ?? []).map { tab in
-      let item = NSTabViewItem(viewController: tab.makeViewController(height: height))
-      item.label = tab.title
-      item.image = NSImage(systemSymbolName: tab.symbol, accessibilityDescription: nil)
-      return item
-    }
+    let tabs = SettingsTabs(all: makeTabs?() ?? [])
+    let content = NSHostingController(rootView: SettingsView(tabs: tabs, height: height))
+    // The window follows the height of the open tab.
+    content.sizingOptions = .preferredContentSize
 
-    let window = NSWindow(contentViewController: tabs)
+    let window = NSWindow(contentViewController: content)
     window.styleMask = [.titled, .closable, .miniaturizable]
-    window.toolbarStyle = .preference
+    window.titlebarAppearsTransparent = true
+    window.backgroundColor = DesignColor.bar.nsColor
+    window.title = tabs.open?.title ?? ""
+    tabs.opened = { [weak window] in window?.title = $0.title }
     // Always light with dark text, whatever the system theme.
     window.appearance = NSAppearance(named: .aqua)
     window.isReleasedWhenClosed = false
@@ -80,24 +79,11 @@ struct SettingsTab {
   let title: String
   /// The name of the SF Symbol above the title.
   let symbol: String
-  private let content: AnyView
+  let content: AnyView
 
   init(_ title: String, symbol: String, @ViewBuilder content: () -> some View) {
     self.title = title
     self.symbol = symbol
     self.content = AnyView(content())
-  }
-
-  fileprivate func makeViewController(height: SettingsHeight) -> NSViewController {
-    let controller = NSHostingController(
-      rootView:
-        content
-        .formStyle(.grouped)
-        .modifier(HeightLimited(height: height))
-        .frame(width: 500))
-    // The window follows the height of the open tab.
-    controller.sizingOptions = .preferredContentSize
-    controller.title = title
-    return controller
   }
 }

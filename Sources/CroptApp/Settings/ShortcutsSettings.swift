@@ -10,19 +10,19 @@ struct ShortcutsSettings: View {
   @State private var layoutChanges = 0
 
   var body: some View {
-    Form {
-      Section("Capture") {
+    SettingsPage {
+      SettingsSection("Capture") {
         rows(CaptureStart.allCases.filter { !$0.usesSelfTimer })
       }
-      Section("Self-Timer") {
+      SettingsSection("Self-Timer") {
         rows(CaptureStart.allCases.filter(\.usesSelfTimer))
       }
-      Section {
+      SettingsSection {
         HStack {
           SettingsNote(
             "These work while any app is in front. The menu of the menu bar icon does the same.")
           Spacer()
-          Button("Restore Defaults") { shortcuts.restoreDefaults() }
+          PillButton(title: "Restore Defaults") { shortcuts.restoreDefaults() }
         }
       }
     }
@@ -69,14 +69,16 @@ private struct ShortcutRow: View {
     let name = shortcuts.name(for: start)
     VStack(alignment: .leading, spacing: 6) {
       LabeledContent(start.title) {
-        HStack {
+        HStack(spacing: Metrics.Space.small) {
           Button(isRecording ? "Cancel" : name ?? "Add Shortcut") {
             if isRecording { shortcuts.stopRecording() } else { shortcuts.startRecording(start) }
           }
+          .buttonStyle(PillButtonStyle())
           .accessibilityLabel(
             isRecording ? "Cancel" : "Shortcut for \(start.title): \(name ?? "none")")
           if name != nil {
             Button("Remove") { shortcuts.remove(start) }
+              .buttonStyle(PillButtonStyle())
               .accessibilityLabel("Remove the shortcut for \(start.title)")
           }
         }
@@ -85,8 +87,7 @@ private struct ShortcutRow: View {
         SettingsNote("Press the new keys now, or Escape to keep things as they are.")
       }
       if let note = shortcuts.note(for: start) {
-        Label(note, systemImage: "exclamationmark.triangle")
-          .foregroundStyle(Color(red: 0.6, green: 0.1, blue: 0.05))
+        SettingsWarning(note)
       }
     }
   }

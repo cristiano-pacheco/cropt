@@ -6,23 +6,34 @@ struct AnnotateSettings: View {
   let settings: AppSettings
 
   var body: some View {
-    Form {
-      Section("When the Editor Opens") {
-        Picker("Start with", selection: startingTool) {
-          Text("Last used").tag(EditorTool?.none)
-          ForEach(EditorTool.startingGroups, id: \.first?.id) { group in
-            Section {
-              ForEach(group) { tool in
-                Label(tool.title, systemImage: tool.symbol).tag(EditorTool?.some(tool))
+    SettingsPage {
+      SettingsSection("When the Editor Opens") {
+        SettingsMenu(
+          title: "Start with", value: settings.editorFixedTool?.title ?? "Last used",
+          symbol: settings.editorFixedTool?.symbol
+        ) {
+          Picker("Start with", selection: startingTool) {
+            Text("Last used").tag(EditorTool?.none)
+            ForEach(EditorTool.startingGroups, id: \.first?.id) { group in
+              Section {
+                ForEach(group) { tool in
+                  Label(tool.title, systemImage: tool.symbol).tag(EditorTool?.some(tool))
+                }
               }
             }
           }
+          .pickerStyle(.inline)
+          .labelsHidden()
         }
         LabeledContent("Colour") {
           PaletteButtons(chosen: settings[.editorColor]) { settings.chooseEditorColor($0) }
         }
-        Picker("Size of marks", selection: step) {
-          ForEach(MarkStep.allCases, id: \.self) { Text($0.title) }
+        SettingsMenu(title: "Size of marks", value: settings[.editorStep].title) {
+          Picker("Size of marks", selection: step) {
+            ForEach(MarkStep.allCases, id: \.self) { Text($0.title) }
+          }
+          .pickerStyle(.inline)
+          .labelsHidden()
         }
         Toggle("Outline and shadow on marks", isOn: settings.binding(.outlinesMarks))
         SettingsNote(

@@ -145,11 +145,36 @@ struct EditorTextTests {
     #expect(try await desk.inkArea().minX >= 185)
   }
 
-  @Test("Text wider than the image begins at its left edge")
+  @Test("A long text goes on in the next line at the right edge of the image")
+  func longText() async throws {
+    let desk = try await WritingDesk(width: 300, height: 300)
+    write("One", at: CGPoint(x: 100, y: 40), on: desk)
+    let first = try await desk.inkArea()
+    let height = try #require(desk.editor.typingField).lineHeight
+    desk.editor.write("One two three four five six")
+    let all = try await desk.inkArea()
+    #expect(all.maxX <= 300)
+    #expect(abs(all.minX - first.minX) <= 1 && abs(all.minY - first.minY) <= 1)
+    #expect(all.height > height, "It has more than one line")
+    #expect(try #require(desk.editor.typingField).text == "One two three four five six")
+
+    // The lines stay when the text moves, grows or is written on again.
+    desk.editor.finishTyping()
+    let shape = try #require(desk.editor.selectedAnnotation).bounds.size
+    desk.editor.chooseTool(withKey: "v")
+    desk.editor.drag(from: CGPoint(x: 110, y: 45), to: CGPoint(x: 60, y: 45))
+    #expect(try #require(desk.editor.selectedAnnotation).bounds.size == shape)
+    #expect(desk.editor.editSelectedText())
+    #expect(try #require(desk.editor.selectedAnnotation).bounds.size == shape)
+  }
+
+  @Test("A word that is wider than the image is divided")
   func tooWide() async throws {
     let desk = try await WritingDesk()
-    write(String(repeating: "W", count: 50), on: desk)
-    #expect(try await desk.inkArea().minX <= 3)
+    write(String(repeating: "W", count: 12), on: desk)
+    let ink = try await desk.inkArea()
+    #expect(ink.minX >= 0 && ink.maxX <= 200)
+    #expect(ink.height > 24)
   }
 
   // MARK: One session, one step

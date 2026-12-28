@@ -6,21 +6,25 @@ struct GeneralSettings: View {
   let controller: AppController
 
   var body: some View {
-    Form {
+    SettingsPage {
       BehaviorSection(controller: controller)
       AfterCaptureSection(settings: controller.settings)
-      Section("Saving") {
+      SettingsSection("Saving") {
         LabeledContent("Save captures in") {
-          Button("Choose…") {
+          PillButton(title: "Choose…") {
             Task { await controller.chooseSaveFolder() }
           }
         }
         SettingsNote(folderDescription)
           .textSelection(.enabled)
       }
-      Section("Copying") {
-        Picker("Copy as", selection: controller.settings.binding(.copyMode)) {
-          ForEach(CopyMode.allCases, id: \.self) { Text($0.title) }
+      SettingsSection("Copying") {
+        SettingsMenu(title: "Copy as", value: controller.settings[.copyMode].title) {
+          Picker("Copy as", selection: controller.settings.binding(.copyMode)) {
+            ForEach(CopyMode.allCases, id: \.self) { Text($0.title) }
+          }
+          .pickerStyle(.inline)
+          .labelsHidden()
         }
         SettingsNote(
           "Some apps take only images, and others, such as Finder, only files. A copied file can "
