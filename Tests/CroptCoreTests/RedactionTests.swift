@@ -183,8 +183,10 @@ struct RedactionTests {
     #expect(try await tileWidth(in: made.cropt.exportedRows(of: made.editor), of: low) == least)
   }
 
-  @Test("The starting style and tool from Settings make it no weaker", arguments: [0.01, 24])
-  func startingStyle(thickness: CGFloat) async throws {
+  @Test(
+    "The starting style and tool from Settings make it no weaker",
+    arguments: [MarkStep.extraSmall, .extraLarge])
+  func startingStyle(step: MarkStep) async throws {
     let usual = try await open(secret())
     hide(low, in: usual.editor, by: .pixelate)
     let least = try await tileWidth(in: usual.cropt.exportedRows(of: usual.editor), of: low)
@@ -192,7 +194,7 @@ struct RedactionTests {
     let store = InMemorySettings()
     let settings = InMemoryCropt(settings: store).controller.settings
     settings.editorStartingTool = try #require(EditorTool.all.first { $0.key == "b" })
-    settings[.editorThickness] = thickness
+    settings[.editorStep] = step
     settings[.editorColor] = .black
     let made = try await open(secret(), settings: store)
     #expect(made.editor.tool.key == "b")

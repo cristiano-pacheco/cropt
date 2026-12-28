@@ -28,12 +28,14 @@ public protocol Annotation: Equatable, Sendable {
 
   /// What the toolbar offers for this kind.
   static var controls: StyleControls { get }
-  /// The style of a new one, for a kind that does not share the style of the shapes. A highlighter
-  /// is yellow even when arrows are red. `nil` shares it.
-  static var ownStyle: AnnotationStyle? { get }
-  /// The size of a new one, for a kind whose size is not a thickness, such as text. Its colour
-  /// starts as that of the shapes. `nil` shares the thickness, unless there is an `ownStyle`.
-  static var ownSize: CGFloat? { get }
+  /// The size of a new one at the step Medium, as a multiple of `MarkScale.unit`, which follows the
+  /// size of the image.
+  static var usualSize: CGFloat { get }
+  /// The colour of a new one, for a kind that does not start with the colour of the settings. A
+  /// highlighter is yellow even when arrows are red.
+  static var ownColor: AnnotationColor? { get }
+  /// Whether a new colour for another kind is also meant for this one, and the other way round.
+  static var sharesColor: Bool { get }
   /// How it looks. The toolbar changes only what `controls` offers.
   var style: AnnotationStyle { get set }
 
@@ -43,6 +45,8 @@ public protocol Annotation: Equatable, Sendable {
   var handles: [AnnotationHandle] { get }
   /// Resizes it so that the handle of this kind is at `point`.
   mutating func resize(with handle: AnnotationHandle.Kind, to point: CGPoint)
+  /// Called after the middle handle was dragged. Straightens what is bent by at most `distance`.
+  mutating func settle(within distance: CGFloat)
   /// The frame to show around it while it is selected, or `nil` when its handles are enough.
   var selectionFrame: CGRect? { get }
 }
@@ -55,6 +59,8 @@ public struct AnnotationHandle: Equatable, Sendable {
     case box(BoxHandle)
     /// One of the points that make the Annotation, such as the end of a line.
     case point(Int)
+    /// The point halfway along a line, which bends it.
+    case middle
   }
 
   /// Which one it is.
@@ -70,10 +76,14 @@ public struct AnnotationHandle: Equatable, Sendable {
 }
 
 extension Annotation {
-  /// Most kinds share one style.
-  public static var ownStyle: AnnotationStyle? { nil }
-  /// Most kinds share the thickness too.
-  public static var ownSize: CGFloat? { nil }
+  /// The thickness of most lines.
+  public static var usualSize: CGFloat { 0.6 }
+  /// Most kinds start with the colour of the settings.
+  public static var ownColor: AnnotationColor? { nil }
+  /// Most kinds share one colour.
+  public static var sharesColor: Bool { ownColor == nil }
+  /// Most kinds cannot be bent.
+  public mutating func settle(within distance: CGFloat) {}
   /// Most kinds cover what is beneath them.
   public var isSeeThrough: Bool { false }
   /// Most kinds show all they draw in their frame.

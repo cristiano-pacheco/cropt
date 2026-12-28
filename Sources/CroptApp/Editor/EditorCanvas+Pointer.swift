@@ -71,7 +71,7 @@ extension EditorCanvas {
     switch editor.annotationPart(at: point, tolerance: toleranceInPixels) {
     case .handle(.box(let handle)):
       NSCursor.frameResize(position: handle.cursorPosition, directions: .all).set()
-    case .handle(.point), .body:
+    case .handle(.point), .handle(.middle), .body:
       NSCursor.pointingHand.set()
     case nil where editor.tool == .select:
       NSCursor.openHand.set()
