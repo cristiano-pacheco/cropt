@@ -32,14 +32,13 @@ public struct EditorRenderer: Sendable {
   }
 
   /// A small picture of the same image, for the Thumbnail. It never needs the flat image, so it is
-  /// quick even for a large one.
-  func preview(of content: EditorContent, fitting limit: CGSize) -> CGImage? {
+  /// quick even for a large one, and it is made away from the main thread.
+  @concurrent
+  func preview(of content: EditorContent, fitting limit: CGSize) async -> CGImage? {
     let scale = min(1, limit.width / content.crop.width, limit.height / content.crop.height)
     let width = max(1, Int((content.crop.width * scale).rounded()))
     let height = max(1, Int((content.crop.height * scale).rounded()))
-    guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-      let context = levels.makeCanvas(width: width, height: height, in: space)
-    else { return nil }
+    guard let context = levels.makeSmallCanvas(width: width, height: height) else { return nil }
     context.translateBy(x: 0, y: CGFloat(height))
     context.scaleBy(
       x: CGFloat(width) / content.crop.width, y: -CGFloat(height) / content.crop.height)

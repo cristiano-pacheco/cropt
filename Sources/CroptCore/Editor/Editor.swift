@@ -32,19 +32,15 @@ public final class Editor: Identifiable {
 
   /// What Cropt remembers about the Capture. Its Exports keep it.
   let info: CaptureInfo
-  /// The Thumbnail the Capture came from, or `nil` when the Editor was opened another way.
-  let thumbnail: Thumbnail.ID?
-  /// The newest Export, which replaces the Capture in its Thumbnail.
-  private(set) var lastExport: EditorExport?
+  /// The Thumbnail of the same Capture. It is on screen whenever this Editor does not have the
+  /// keyboard.
+  let thumbnail: Thumbnail.ID
 
   private let original: EditorContent
   /// The original and every version that was exported, or was about to be.
   private var images: [(content: EditorContent, id: Export.ID)]
-  private var exported: [EditorContent] = []
-  private var saved: EditorContent?
-  /// Whether the newest copy or save did not work.
-  private var lastExportFailed = false
-  private var nextExportNumber = 1
+  private var savedImages: Set<Export.ID>
+  private let redactionKey: RedactionKey
   private var history = EditHistory()
   /// The drag in progress, with the content before it.
   private var running: (drag: any EditorDrag, before: EditorContent, selection: AnnotationID?)?
@@ -56,21 +52,26 @@ public final class Editor: Identifiable {
   /// The style of new Annotations.
   private var styles: NewAnnotationStyles
 
-  /// Opens `capture`, whose pixels are in `image`, with `tool`, and draws with `style` until the
-  /// user changes them.
+  /// Opens the Capture of `thumbnail`, whose original pixels are in `image`, as the user left it.
+  /// It starts with `tool`, and draws with `style` until the user changes them.
   init(
-    id: ID, image: ImageLevels, capture: Export, thumbnail: Thumbnail.ID?, tool: EditorTool,
-    style: AnnotationStyle
+    id: ID, image: ImageLevels, of thumbnail: Thumbnail, tool: EditorTool, style: AnnotationStyle
   ) {
     self.id = id
     self.tool = tool
     styles = NewAnnotationStyles(shared: style)
-    self.renderer = EditorRenderer(image, pixelsPerPoint: capture.info.pixelsPerPoint)
-    info = capture.info
-    self.thumbnail = thumbnail
-    original = EditorContent(crop: CGRect(origin: .zero, size: image.size))
-    content = original
-    images = [(original, capture.id)]
+    info = thumbnail.original.info
+    self.thumbnail = thumbnail.id
+    let edits = thumbnail.edits
+    let redactionKey = edits?.redactionKey ?? RedactionKey()
+    self.redactionKey = redactionKey
+    renderer = EditorRenderer(
+      image, pixelsPerPoint: thumbnail.original.info.pixelsPerPoint, key: redactionKey)
+    let original = EditorContent(crop: CGRect(origin: .zero, size: image.size))
+    self.original = original
+    content = edits?.content ?? original
+    images = edits?.images ?? [(original, thumbnail.original.id)]
+    savedImages = thumbnail.savedImages
   }
 
   // MARK: Tools
@@ -308,61 +309,36 @@ public final class Editor: Identifiable {
 
   // MARK: Export
 
-  /// Whether closing now would lose changes: they have never left Cropt.
-  public var hasUnexportedChanges: Bool {
-    !isUnchanged && !hasExportedContent
-  }
-
-  /// Whether the image is as it was when the Editor opened.
+  /// Whether the image is as it was captured.
   var isUnchanged: Bool { content.looksSame(as: original) }
 
-  /// Whether the user tried to export the image and it did not work, and no Thumbnail has it.
-  var isLastChanceToExport: Bool { thumbnail == nil && lastExportFailed }
+  /// How large the image is on screen without enlarging it, in points.
+  var sizeOnScreen: CGSize {
+    CGSize(
+      width: content.crop.width / info.pixelsPerPoint,
+      height: content.crop.height / info.pixelsPerPoint)
+  }
 
-  /// Tells what the window shows from other images, or `nil` when nobody
-  /// started to export it.
+  /// Tells what the window shows from other images, or `nil` when nobody started to export it.
   var imageID: Export.ID? { images.first { $0.content.looksSame(as: content) }?.id }
 
-  private var hasExportedContent: Bool {
-    exported.contains { $0.looksSame(as: content) }
-  }
+  /// Whether the user saved what the window shows.
+  public var isSaved: Bool { imageID.map(savedImages.contains) ?? false }
 
-  /// Whether what the window shows is what the user saved last.
-  public var isSaved: Bool {
-    saved?.looksSame(as: content) == true
-  }
-
-  /// Remembers that `export` left Cropt.
-  func didExport(_ export: EditorExport, asFile isSaved: Bool = false) {
-    lastExportFailed = false
-    exported.append(export.content)
-    if isSaved { saved = export.content }
-    // A slow save can end after a newer version was copied.
-    if export.number > (lastExport?.number ?? 0) { lastExport = export }
-  }
-
-  /// Remembers that a copy or save did not work, so closing does not lose the only copy.
-  func exportFailed() {
-    lastExportFailed = true
+  /// Remembers that the user saved this version.
+  func didSave(_ image: Export.ID) {
+    savedImages.insert(image)
   }
 
   /// What the Editor shows now, ready to be exported even if the user goes on editing.
   func makeSnapshot() -> EditorSnapshot {
     let id = imageID ?? Export.ID()
     if imageID == nil { images.append((content, id)) }
-    return EditorSnapshot(
-      content: content, renderer: renderer, info: info, imageID: id, number: takeExportNumber())
+    return EditorSnapshot(content: content, renderer: renderer, info: info, imageID: id)
   }
 
-  /// A number higher than all before, for the image that the user exports now.
-  func takeExportNumber() -> Int {
-    defer { nextExportNumber += 1 }
-    return nextExportNumber
-  }
-
-  /// Whether the newest Export is also the one saved last.
-  var isLastExportSaved: Bool {
-    guard let saved, let lastExport else { return false }
-    return saved.looksSame(as: lastExport.content)
+  /// What opens the same Annotations again after this Editor closed.
+  var edits: EditedCapture {
+    EditedCapture(content: content, images: images, redactionKey: redactionKey)
   }
 }

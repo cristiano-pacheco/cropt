@@ -143,7 +143,6 @@ final class EditorCanvas: NSView {
     }
     showTextView()
     overlay.needsDisplay = true
-    unsafe window?.isDocumentEdited = editor.hasUnexportedChanges
   }
 
   override func resize(withOldSuperviewSize oldSize: NSSize) {

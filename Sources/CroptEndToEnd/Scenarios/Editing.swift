@@ -158,16 +158,11 @@ extension Scenario {
 
       user.mac.drops.areAccepted = false
       try await user.dragOut("Edited image", of: editor.window)
-      // Nobody took it, so the changes are still only here.
-      await user.pressCommand("w")
-      try await user.answer("Close without exporting your changes?", .no)
-
       user.mac.drops.areAccepted = true
       try await user.dragOut("Edited image", of: editor.window)
       try check(user.mac.drops.pictures.first, is: wanted, "the dropped file")
       await user.pressCommand("w")
-      try await user.wait(for: "the Editor to close") { user.editorWindows.isEmpty }
-      try check(user.mac.questions.current == nil, "no question after a drop")
+      _ = try await user.thumbnail()
       try check(user.mac.temporaryFiles.count, is: 1, "the number of temporary files")
     },
 

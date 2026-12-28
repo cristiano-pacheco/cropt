@@ -527,16 +527,16 @@ struct RedactionTests {
     #expect(cropt.user.messages.isEmpty)
 
     let thumbnail = try #require(cropt.quickAccess.thumbnails.last)
-    try expectHidden(box, in: KnownImage.rows(of: thumbnail.preview), "The preview")
+    try expectHidden(box, in: KnownImage.rows(of: #require(thumbnail.preview)), "The preview")
     for wayOut in [WayOut.copyThumbnail, .saveThumbnail, .dragThumbnail] {
       try await expectHidden(inFile: wayOut.data(from: cropt, disk: disk), "\(wayOut)")
     }
     await cropt.controller.perform(.pin, on: thumbnail.id)
     let pin = try #require(cropt.pins.pins.last)
     try expectHidden(box, in: KnownImage.rows(of: pin.image), "The Pin")
-    // Opened again, the image has no Redaction to take away.
+    // Opened again, the Redaction is still an object, and still hides.
     let again = try await cropt.editNewestThumbnail()
-    #expect(again.content.annotations.isEmpty)
+    #expect(again.content.annotations.count == 1)
     try expectHidden(box, in: KnownImage.rows(of: again.windowImage()), "Edited again")
   }
 
