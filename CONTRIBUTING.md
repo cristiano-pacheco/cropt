@@ -36,7 +36,7 @@ Inside CroptCore, `AppController` receives what the user asks for in menus, butt
 | Type | What it looks after |
 | --- | --- |
 | `QuickAccess` | The Thumbnails, what the user does with them, and the After-Capture Actions |
-| `OpenEditors` | The open Editors, and how their images leave |
+| `OpenEditors` | The open Editors, and what each one shows now |
 | `PinBoard` | The Pins |
 | `RunningWork` | Every copy, save, Pin and After-Capture Action that has not ended. Closing and quitting wait for them here. |
 | `KeptImages` | Which images are still somewhere after Cropt quits. Quitting asks about the others. |
@@ -105,7 +105,7 @@ An Annotation is a value the Editor keeps in order, from bottom to top. Undo kee
    | `Freehand` | What follows the pointer, such as the pencil | `controls`, `draw` |
    | `Annotation` | Anything else | Everything, including moving and resizing |
 
-2. In `draw(on:)`, draw in `canvas.context`. `canvas.fill` adds the outline and the shadow that keep a mark visible on any image; then `bounds` must include them, with `MarkOutline.bounds(around:)`. The window and the Export both use it. `canvas.pixelsBeneath(in:)` gives what is under it, and `canvas.annotations` gives all the others. A kind that draws from what is beneath it can give hidden things away; read [docs/redaction.md](docs/redaction.md) first.
+2. In `draw(on:)`, draw in `canvas.context`. `canvas.fill` and `canvas.stroke` add the outline and the shadow that keep a mark visible on any image; then `bounds` must include them, with `MarkOutline.bounds(around:)`. The window and the Export both use it. `canvas.pixelsBeneath(in:)` gives what is under it, and `canvas.annotations` gives all the others. A kind that draws from what is beneath it can give hidden things away; read [docs/redaction.md](docs/redaction.md) first.
 3. In `controls`, say what the toolbar offers: colour, sizes, and any `AnnotationChoice`, such as outlined or filled. `advice` is one sentence the user should read first. The toolbar shows them without any change to it. Sizes follow the image: `usualSize` says how large a kind is at the step Medium. A kind that should not start with the colour of the others gives an `ownColor`.
 4. In the same file, add its tool in an extension of `EditorTool`:
 

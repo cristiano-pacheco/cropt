@@ -3,11 +3,20 @@ import CryptoKit
 import Foundation
 import Synchronization
 
+/// Decides the randomness of the Redactions of one Capture.
+///
+/// It is new for each Capture, from the system's generator, and stays the same as long as Cropt has
+/// that Capture, also when its Editor closes and opens again. A new one each time would let someone
+/// average several Exports. It is never written anywhere.
+struct RedactionKey: Sendable {
+  fileprivate let value = SymmetricKey(size: .bits256)
+}
+
 /// The only thing a Redaction may know about what it hides: one inexact colour for each large cell.
 ///
 /// The cells are a fixed grid over the whole image. The colour of one is the average of all of it,
 /// changed at random. Whatever is drawn from these colours can give away no more than they do. The
-/// grid and the randomness belong to the Editor, not to a Redaction, so moving, resizing or
+/// grid and the randomness belong to the Capture, not to a Redaction, so moving, resizing or
 /// repeating one does not measure the same place again in another way.
 final class RedactionColors: Sendable {
   /// One cell of the grid, counted from the top left corner of the image.
@@ -29,8 +38,7 @@ final class RedactionColors: Sendable {
   static let unknown = Color(repeating: 128)
 
   private let pixelsPerPoint: CGFloat
-  /// New for each Editor, from the system's generator. It is never written anywhere.
-  private let key = SymmetricKey(size: .bits256)
+  private let key: SymmetricKey
   /// Averaging takes long, and the window draws at every scroll step.
   private let cache = Mutex<[AnnotationID: CachedColors]>([:])
 
@@ -62,7 +70,8 @@ final class RedactionColors: Sendable {
   }
 
   /// Prepares for an image with this many pixels for each point of its display.
-  init(pixelsPerPoint: CGFloat) {
+  init(pixelsPerPoint: CGFloat, key: RedactionKey) {
+    self.key = key.value
     self.pixelsPerPoint = max(1, pixelsPerPoint)
   }
 
@@ -157,8 +166,8 @@ final class RedactionColors: Sendable {
   /// How many numbers `random` gives.
   static let randomCount = SHA256.byteCount / 2
 
-  /// Random numbers from -1 to 1. The same `input` gives the same ones in this Editor, and nobody
-  /// can calculate them without its key.
+  /// Random numbers from -1 to 1. The same `input` gives the same ones for this Capture, and
+  /// nobody can calculate them without its key.
   func random(for use: RandomUse, _ input: [Int]) -> [Float] {
     var message = Data(capacity: (input.count + 1) * 8)
     for number in [use.rawValue] + input {

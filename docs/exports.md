@@ -8,15 +8,22 @@ The user turns on any of: show the Thumbnail, copy, save, open the Editor, pin. 
 
 They run in this order: Thumbnail, copy, pin, save, Editor. The quick ones come before saving, which can wait for a disk or a question. The Editor comes last, so its window ends in front.
 
-- **Thumbnail and Editor together** work like a click on Edit. The Thumbnail stays hidden while the Editor is open, because it would give away the unedited image. It returns when the Editor closes, with the last exported image.
+- **The Editor**, with or without the Thumbnail, works like a click on Edit: the Thumbnail exists from the start and is hidden while the user works in the Editor. The next section says when it returns.
 - **An action that fails** does not stop the others. The user is told, and the Thumbnail appears even when it is off, so the Capture is not lost. This also happens when the user cancels the question about the folder.
 - **Closing the Thumbnail or quitting** while the actions run waits for them. When one failed, the Thumbnail and Cropt stay.
 - **Quitting** asks once about every image that would be gone afterwards, each Capture counted once. macOS makes logging out wait for the answer too.
   - An image is safe once it was saved, dropped into another app, or copied as an image or as both forms. The clipboard keeps the image itself after Cropt quits.
   - A copied file and a Pin are not safe, because quitting deletes the one and closes the other. Neither is a Scrolling Capture that has its first image, or a Capture that Cropt still prepares.
-  - An exported crop is another image than the original. When the original is what a Thumbnail, an Editor or a Pin shows, it needs its own way out. While the Editor shows the exported crop, Cropt does not ask, just as closing it then keeps only the crop.
+  - Every edited version is another image than the original. What counts is the one that the Thumbnail and its Editor show now. So a saved Capture that was edited afterwards counts again.
 - **No action**: Cropt warns in Settings, and again instead of capturing.
-- **The Editor alone**: closing it without exporting discards the Capture, like closing a Thumbnail. After a copy or save that failed, Cropt asks first.
+
+## Thumbnail and Editor
+
+A Capture has one Thumbnail and at most one Editor. While the Editor has the keyboard, its Thumbnail is hidden. In every other case the Thumbnail is on screen with the image as edited so far. Each of several Editors follows this by itself.
+
+- **What counts as leaving:** another app, the wallpaper, Settings, another Editor, minimising and another Space. A popover, question or panel of Cropt and a running selection only borrow the keyboard. `EditorFocus` waits 150 ms before it decides, because macOS takes the keyboard from one window before it gives it to the next.
+- **Copy, save, pin and drag** always use the current content, in both places. The original may show what a Redaction hides, so it does not leave once there are edits. While the picture of an edited image is not ready, the Thumbnail shows a pencil and never the earlier image.
+- **Closing the Editor never asks.** The Thumbnail keeps the original, the Annotations and the key of the Redactions, and Edit opens them again as objects. The undo history ends. For a moment after the window closed, until the edited image is ready, the Editor stays without a window and the Thumbnail still takes the image from it.
 
 ## Export options
 
@@ -43,9 +50,9 @@ They hold Captures, so none stays longer than needed:
 
 | File | Deleted |
 | --- | --- |
-| Dragged, but not dropped into an app | When its Thumbnail or Editor closes |
-| Dropped into another app | 10 minutes after the drop, whether its Thumbnail or Editor is open or not. Cropt cannot know when the other app has read it. |
-| Copied | When its Thumbnail or Editor is closed and the clipboard no longer offers it |
+| Dragged, but not dropped into an app | When its Thumbnail closes |
+| Dropped into another app | 10 minutes after the drop, whether its Thumbnail is open or not. Cropt cannot know when the other app has read it. |
+| Copied | When its Thumbnail is closed and the clipboard no longer offers it |
 | Copied and dropped | 10 minutes after the drop, or up to 10 minutes after the clipboard stops offering it |
 | Any of them, when Cropt quits | At once, except a file dropped less than 10 minutes ago |
 | Whatever is left, also after a forced quit | When Cropt starts again |
