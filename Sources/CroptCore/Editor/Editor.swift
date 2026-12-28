@@ -433,6 +433,10 @@ public final class Editor: Identifiable {
   /// Whether the image is as it was captured.
   var isUnchanged: Bool { content.looksSame(as: original) }
 
+  /// What the user just did with success, for a moment, when the Editor stays open after it. Its
+  /// button says "Copied" or "Saved" meanwhile.
+  public internal(set) var confirmed: EditorAction?
+
   /// How large the image is on screen without enlarging it, in points.
   var sizeOnScreen: CGSize {
     CGSize(

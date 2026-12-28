@@ -192,8 +192,16 @@ final class TestMenus {
 }
 
 extension NSMenu {
-  /// Does what a click on the item called `title` does. Returns what is wrong, or `nil`.
+  /// Does what a click on the item called `title` does. Returns what is wrong, or `nil`. An item in
+  /// the menu beside another one is called "Recently Closed ▸ Clear Recently Closed".
   func choose(_ title: String) -> String? {
+    let path = title.components(separatedBy: " ▸ ")
+    if path.count == 2 {
+      guard let submenu = items.first(where: { $0.title == path[0] })?.submenu else {
+        return "the menu has no menu “\(path[0])”, only \(items.map(\.title))"
+      }
+      return submenu.choose(path[1])
+    }
     guard let index = items.firstIndex(where: { $0.title == title }) else {
       return "the menu has no “\(title)”, only \(items.map(\.title).filter { !$0.isEmpty })"
     }

@@ -12,7 +12,7 @@ struct AppMenuTests {
     let quit = try #require(cropt.controller.menuItems.first { $0.title == "Quit Cropt" })
     #expect(cropt.application.isRunning)
 
-    await cropt.controller.perform(quit.command)
+    await cropt.controller.perform(try #require(quit.command))
 
     #expect(!cropt.application.isRunning)
   }
@@ -44,7 +44,7 @@ struct AppMenuTests {
       ])
     #expect(first.title == "Editor 1 (40 × 30)", "The window has the same name")
 
-    await cropt.controller.perform(try #require(editorItems(in: cropt).first).command)
+    await cropt.controller.perform(try #require(editorItems(in: cropt).first?.command))
 
     #expect(cropt.editorWindows.open.last?.id == first.id)
 

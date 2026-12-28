@@ -74,7 +74,7 @@ struct QuittingTests {
     case .drop:
       _ = try #require(controller.fileForDragging(id))
       #expect(controller.needsTimeToQuit, "The user has not dropped it anywhere yet")
-      controller.fileWasDropped(id)
+      await controller.fileWasDropped(id)
     case .editor:
       let editor = try await cropt.editNewestThumbnail()
       await controller.perform(.copy, in: editor)
@@ -168,7 +168,7 @@ struct QuittingTests {
     _ = try #require(controller.fileForDragging(id))
     _ = try await cropt.editNewestThumbnail()
 
-    controller.fileWasDropped(id)
+    await controller.fileWasDropped(id)
 
     #expect(!controller.needsTimeToQuit)
   }
