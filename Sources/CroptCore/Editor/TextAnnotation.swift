@@ -15,7 +15,8 @@ struct TextAnnotation: ScaledFromCorners {
 
   static let sizeLimits: ClosedRange<CGFloat> = 8...512
   static var usualSize: CGFloat { 3.6 }
-  static var sharesColor: Bool { false }
+  /// Black on a white box can be read on any image.
+  static var ownColor: AnnotationColor? { .black }
   static var controls: StyleControls {
     StyleControls(hasColor: true, sizes: StyleControls.Sizes(title: "Font size", isText: true))
       .with(.textStyle)
@@ -45,11 +46,21 @@ struct TextAnnotation: ScaledFromCorners {
       ? Lettering.codeFont(size: style.thickness) : Lettering.font(size: style.thickness)
   }
 
-  /// Whether the letters lie on a box in the colour of the style.
-  private var hasBox: Bool { [.label, .codeLabel].contains(style[.textStyle]) }
+  /// The colour of the box that the letters lie on, or `nil` without a box.
+  private var boxColor: AnnotationColor? {
+    switch style[.textStyle] {
+    case .whiteLabel: .white
+    case .label, .codeLabel: style.color
+    default: nil
+    }
+  }
+
+  private var hasBox: Bool { boxColor != nil }
 
   /// The colour of the letters.
-  var letterColor: AnnotationColor { hasBox ? style.color.contrasting : style.color }
+  var letterColor: AnnotationColor {
+    [.label, .codeLabel].contains(style[.textStyle]) ? style.color.contrasting : style.color
+  }
 
   /// What is around the letters: a shadow below a box, an edge around outlined letters, or `nil`.
   private var outline: MarkOutline? {
@@ -145,9 +156,9 @@ struct TextAnnotation: ScaledFromCorners {
     let context = canvas.context
     context.saveGState()
     outline?.prepare(canvas)
-    if hasBox {
+    if let boxColor {
       let radius = 0.25 * style.thickness
-      context.setFillColor(style.color.cgColor)
+      context.setFillColor(boxColor.cgColor)
       let path = CGMutablePath()
       path.addRoundedRect(in: box, cornerWidth: radius, cornerHeight: radius)
       context.addPath(path)
@@ -168,10 +179,13 @@ struct TextAnnotation: ScaledFromCorners {
 extension AnnotationChoice {
   /// What makes a text stand out.
   public static let textStyle = AnnotationChoice(
-    title: "Text style", standard: .label, others: [.outlinedLetters, .plainLetters, .codeLabel])
+    title: "Text style", standard: .whiteLabel,
+    others: [.label, .outlinedLetters, .plainLetters, .codeLabel])
 }
 
 extension AnnotationChoice.Option {
+  /// Letters of the colour on a white box.
+  public static let whiteLabel = Self(title: "White label", symbol: "character.textbox")
   /// Black or white letters on a box of the colour.
   public static let label = Self(title: "Label", symbol: "a.square.fill")
   /// Letters of the colour with a thin edge.

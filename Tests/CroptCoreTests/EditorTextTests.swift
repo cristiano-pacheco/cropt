@@ -428,7 +428,7 @@ struct EditorTextTests {
   // MARK: How it stands out
 
   private nonisolated static let styles: [AnnotationChoice.Option] = [
-    .label, .outlinedLetters, .plainLetters, .codeLabel,
+    .whiteLabel, .label, .outlinedLetters, .plainLetters, .codeLabel,
   ]
 
   /// Clicks and types in `style`, without finishing.
@@ -437,6 +437,7 @@ struct EditorTextTests {
   ) {
     desk.editor.chooseTool(withKey: "t")
     desk.editor.restyle {
+      $0.color = .red
       $0.thickness = 24
       $0[.textStyle] = style
     }
@@ -459,6 +460,31 @@ struct EditorTextTests {
     #expect(try await desk.export() == typing)
     let bounds = try #require(desk.editor.selectedAnnotation).bounds
     #expect(bounds.insetBy(dx: 0.5, dy: 0.5).contains(try await desk.inkArea()))
+  }
+
+  @Test("A new text is black on a white box, whatever colour the other marks have")
+  func whiteLabel() async throws {
+    let desk = try await WritingDesk()
+    desk.editor.chooseTool(withKey: "a")
+    desk.editor.restyle { $0.color = .red }
+    desk.editor.chooseTool(withKey: "t")
+    #expect(desk.editor.style[.textStyle] == .whiteLabel)
+    desk.editor.restyle { $0.thickness = 24 }
+    desk.click(50, 60)
+    desk.editor.write("Hi")
+    let box = try #require(desk.editor.selectedAnnotation?.selectionFrame)
+    let white = KnownImage.Pixel(red: 255, green: 255, blue: 255)
+
+    #expect(desk.editor.typingField?.color == .black)
+    var rows = try await desk.export()
+    #expect(rows[Int(box.midY)][Int(box.minX) + 1] == white)
+    #expect(rows.joined().contains { $0.red < 20 && $0.green < 20 && $0.blue < 20 })
+
+    // The colour is for the letters. The box stays white.
+    desk.editor.restyle { $0.color = .red }
+    #expect(desk.editor.typingField?.color == .red)
+    rows = try await desk.export()
+    #expect(rows[Int(box.midY)][Int(box.minX) + 1] == white)
   }
 
   @Test("A label is a box in the colour, with room around the letters and round corners")

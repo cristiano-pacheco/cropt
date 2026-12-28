@@ -107,10 +107,12 @@ extension Scenario {
       try await editor.choose("Counter")
       for x in [270, 310, 350] { try await editor.click(at: user.pixels(x, 380)) }
       try await editor.choose("Text")
-      for (index, style) in ["Label", "Outlined", "Plain", "Code label"].enumerated() {
+      for (index, style) in ["White label", "Label", "Outlined", "Plain", "Code label"]
+        .enumerated()
+      {
         try await user.click("Text style", in: editor)
         try await user.click(style, in: editor)
-        try await editor.click(at: user.pixels(250, 424 + index * 32))
+        try await editor.click(at: user.pixels(250, 414 + index * 27))
         await user.type(style)
         // Leaves the typing, then the text, so the next style is not for this one.
         for _ in 1...2 { await user.press(.escape) }

@@ -57,6 +57,8 @@ public struct AnnotationColor: Hashable, Codable, Sendable {
   static let yellow = Self(hex: 0xFFCC00)
   /// The usual colour to hide something with.
   public static let black = Self(red: 0, green: 0, blue: 0)
+  /// The colour of the box behind a text.
+  public static let white = Self(hex: 0xFFFFFF)
 
   /// The colours the toolbar offers, with the names the user reads.
   public static let palette: [(name: String, color: Self)] = [
@@ -69,7 +71,7 @@ public struct AnnotationColor: Hashable, Codable, Sendable {
     ("Pink", Self(hex: 0xF0468F)),
     ("Black", .black),
     ("Gray", Self(hex: 0x8E8E93)),
-    ("White", Self(hex: 0xFFFFFF)),
+    ("White", .white),
   ]
 }
 

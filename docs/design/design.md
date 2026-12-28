@@ -215,7 +215,7 @@ Symbols: `cursorarrow`, `rectangle`, `rectangle.fill`, `circle`, `line.diagonal`
 | Tool | Slot 1 | Slot 2 | Slot 3 |
 |---|---|---|---|
 | Arrow | Colour | Thickness | Tapered, Straight, Double |
-| Text | Colour | Font size, shown as "18 pt" | Label, Outlined, Plain, Code label |
+| Text | Colour | Font size, shown as "18 pt" | White label, Label, Outlined, Plain, Code label |
 | Line, Rectangle, Pencil | Colour | Thickness | – |
 | Ellipse | Colour | Thickness | Outlined, Filled |
 | Filled Rectangle | Colour | – | – |
@@ -365,7 +365,7 @@ A thin outline and a soft shadow, on every mark drawn as a line, and on Outlined
 |---|---|
 | Rectangle | Corner radius min(2 × stroke, a quarter of the shorter side) |
 | Filled Rectangle | Its own tool, not a choice of Rectangle. **Square corners, opaque, whole pixels, no outline or shadow**: it hides passwords |
-| Text | **Label** (default): rounded box in the colour, letters black or white, whichever reads better; padding 0.35 × and 0.12 × the font size, radius 0.25 ×. **Outlined**: coloured letters with outline. **Plain**. **Code label**: a Label in the monospaced system font |
+| Text | Starts black, not with the colour of the other marks. **White label** (default): letters in the colour on a white rounded box. **Label**: rounded box in the colour, letters black or white, whichever reads better; padding 0.35 × and 0.12 × the font size, radius 0.25 ×. **Outlined**: coloured letters with outline. **Plain**. **Code label**: a Label in the monospaced system font |
 | Counter | Outline and shadow |
 | Highlighter | On dark: strength 0.30 instead of 0.20. #E0E0E0 on #1D1D24 then keeps a contrast of 6.9 |
 | Pencil, Line, Ellipse | Outline and shadow |
