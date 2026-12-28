@@ -71,9 +71,15 @@ final class PinView: NSView {
 
   func show(_ pin: Pin) {
     opacity = pin.opacity
-    let isCopied = pin.confirmed == .copy
-    copyButton.title = isCopied ? "Copied" : PinAction.copy.title
-    copyButton.showIcon(isCopied ? "checkmark" : Self.copySymbol)
+    // Save is only in the menu, so this button also says that a save worked.
+    let title =
+      switch pin.confirmed {
+      case .copy: "Copied"
+      case .save: "Saved"
+      default: PinAction.copy.title
+      }
+    copyButton.title = title
+    copyButton.showIcon(pin.confirmed == nil ? Self.copySymbol : "checkmark")
   }
 
   // MARK: Drawing
