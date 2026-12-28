@@ -76,12 +76,21 @@ final class QuickAccessStack: QuickAccessPresenting {
   }
 }
 
+/// A view that looks or acts differently under the pointer.
+@MainActor
+protocol PointerFollowing: NSView {
+  var isUnderPointer: Bool { get set }
+}
+
 /// A floating window that never takes the keyboard, so the app in use stays in front.
 private class QuickAccessPanel: FloatingPanel {
-  /// When the panel last moved, in seconds since the Mac started, as in `NSEvent.timestamp`.
+  /// When the panel appeared or last moved, in seconds since the Mac started, as in `NSEvent.timestamp`.
   private var lastMove: TimeInterval?
 
-  init(content: NSView, in frame: CGRect, title: String) {
+  private let content: any PointerFollowing
+
+  init(content: any PointerFollowing, in frame: CGRect, title: String) {
+    self.content = content
     super.init(frame: frame)
     hasShadow = true
     level = .floating
@@ -94,17 +103,36 @@ private class QuickAccessPanel: FloatingPanel {
     contentView = content
   }
 
-  /// Fades in, also over the panel it replaces.
+  /// Fades in, also over the panel it replaces. A new one also travels a little.
   func appear(isReplacing: Bool) {
+    let place = frame
+    let motion = isReplacing ? Motion.thumbnailToReceipt : .thumbnailAppears
+    lastMove = ProcessInfo.processInfo.systemUptime
     alphaValue = 0
+    if motion.following(.current).moves {
+      setFrame(place.offsetBy(dx: 0, dy: -Motion.thumbnailTravel), display: false)
+      destination = place
+    }
     orderFrontRegardless()
-    animate(isReplacing ? .thumbnailToReceipt : .thumbnailAppears) { $0.alphaValue = 1 }
+    animate(motion) {
+      $0.alphaValue = 1
+      if destination != nil { $0.setFrame(place, display: true) }
+    } whenDone: {
+      self.followPointer()
+    }
+  }
+
+  /// macOS tells a view about the pointer only when the pointer moves, not when the view does.
+  private func followPointer() {
+    guard isVisible, !isLeaving else { return }
+    content.isUnderPointer = frame.contains(NSEvent.mouseLocation)
   }
 
   /// Fades out and closes. It takes no clicks meanwhile.
   func leave() {
     // It is gone for the user and for VoiceOver already.
     title = ""
+    isLeaving = true
     ignoresMouseEvents = true
     animate(.thumbnailToReceipt) {
       $0.alphaValue = 0
@@ -120,11 +148,17 @@ private class QuickAccessPanel: FloatingPanel {
     let motion = Motion.stackClosesGap.following(.current)
     guard motion.moves else {
       setFrame(frame, display: true)
+      followPointer()
       return
     }
-    animate(motion) { $0.setFrame(frame, display: true) }
+    animate(motion) {
+      $0.setFrame(frame, display: true)
+    } whenDone: {
+      self.followPointer()
+    }
   }
 
+  private var isLeaving = false
   /// Where the panel is on its way to.
   private var destination: CGRect?
 
@@ -144,7 +178,7 @@ private class QuickAccessPanel: FloatingPanel {
 
   override func sendEvent(_ event: NSEvent) {
     // A Thumbnail that leaves moves the next one under the pointer. Without this, a double click on
-    // Close would close a second one.
+    // Close would close a second one. A new one can also appear where the user is about to click.
     if event.type == .leftMouseDown, let lastMove,
       event.timestamp - lastMove < NSEvent.doubleClickInterval
     {
@@ -164,6 +198,15 @@ private final class ThumbnailPanel: QuickAccessPanel {
 
   func show(_ thumbnail: Thumbnail) {
     thumbnailView.show(thumbnail)
+  }
+
+  override func sendEvent(_ event: NSEvent) {
+    // Here, because the picture and the buttons do not pass on what they have no menu for.
+    let opensMenu =
+      event.type == .rightMouseDown
+      || event.type == .leftMouseDown && event.modifierFlags.contains(.control)
+    guard opensMenu else { return super.sendEvent(event) }
+    NSMenu.popUpContextMenu(thumbnailView.makeMenu(), with: event, for: thumbnailView)
   }
 }
 
