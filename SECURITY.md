@@ -35,7 +35,7 @@ Examples of what to report:
 
 These are known limits, not vulnerabilities:
 
-- Cropt is self-signed and not notarized, so macOS blocks it the first time. The [README](README.md#install) explains how to check a download.
+- Cropt is self-signed and not notarized, so macOS blocks it the first time. The [install guide](docs/installing.md#check-a-download) explains how to check a download.
 - Pixelating and blurring have the limits listed in [docs/redaction.md](docs/redaction.md#what-it-does-not-protect-against). For passwords, use a filled rectangle.
 - A file dropped less than 10 minutes before Cropt quits, and any temporary file after a crash, stays in Cropt's private folder [until the next start](docs/exports.md#files-for-other-apps).
 - Other apps can read what you copy to the clipboard.
