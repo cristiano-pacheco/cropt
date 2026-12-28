@@ -208,7 +208,7 @@ extension Scenario {
     },
 
     Scenario("Pictures of huge images", showing: .light) { user in
-      user.capturesToLose = 2
+      user.capturesToLose = 1
       _ = try await user.captureArea(CGRect(origin: .zero, size: ExampleScreen.size))
       try await user.checkPicture(of: user.thumbnail(), as: "thumbnail/huge")
       var editor = try await user.edit()
@@ -248,18 +248,18 @@ extension Scenario {
         }
       }
       try await editor.drag(from: CGPoint(x: 20, y: 20), to: CGPoint(x: 60, y: 60))
-      try await user.hover(over: "Edited image", in: editor.window)
-      try await user.waitUntilBackgroundRests()
-      user.mac.drops.areAccepted = false
-      try await user.dragOut("Edited image", of: editor.window)
-      times.append("Start a prepared drag: \(user.mac.drops.secondsToStart) s")
+      try user.mac.settings.set(.closesAfterExport, to: false)
       try await measure("Copy") {
         try await user.click("Copy", in: editor)
         try await user.wait(for: "the image") {
           user.mac.clipboard.pasteboard.types?.contains(.png) == true
         }
       }
-      user.capturesToLose = 1
+      try await user.hover(over: "Edited image", in: editor.window)
+      try await user.waitUntilBackgroundRests()
+      user.mac.drops.areAccepted = false
+      try await user.dragOut("Edited image", of: editor.window)
+      times.append("Start a prepared drag: \(user.mac.drops.secondsToStart) s")
       Evidence.save(times.joined(separator: "\n"), as: "times")
     },
 
