@@ -31,6 +31,8 @@ Copying, saving and dropping close the Thumbnail and its Editor, unless the user
 
 A **Receipt** takes the place of a Thumbnail that left, for 6 seconds, and longer while the pointer is over it. The other Thumbnails move only after it left, so nothing moves under the pointer.
 
+**Save All** gives a Capture that is saved already no second file, and stops at the first failure, so a full disk is reported once. **Close All** leaves one Receipt, whose Undo brings back the last five. With more than five it asks first, because the others are lost.
+
 **Recently Closed** keeps the last five closed Captures for an hour, only in memory. Each has the original, the Annotations as objects and the key of its Redactions, so nothing is measured twice. Quitting does not ask about them, because the user closed them.
 
 ## Export options

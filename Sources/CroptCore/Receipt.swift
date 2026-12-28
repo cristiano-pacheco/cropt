@@ -8,21 +8,33 @@ public struct Receipt: Identifiable, Equatable, Sendable {
     case copied, saved, dropped, closed
   }
 
-  /// The Thumbnail that was here.
-  public let id: Thumbnail.ID
+  /// The Thumbnail that was here. Of several, the newest.
+  public var id: Thumbnail.ID { newest }
+  private let newest: Thumbnail.ID
+  /// The Captures that the action brings back, oldest first.
+  public let captures: [Thumbnail.ID]
+  /// How many Captures left, also those that cannot come back.
+  let count: Int
   let reason: Reason
 
-  /// What happened, in one word.
+  init(newest: Thumbnail.ID, captures: [Thumbnail.ID], count: Int, reason: Reason) {
+    self.newest = newest
+    self.captures = captures
+    self.count = count
+    self.reason = reason
+  }
+
+  /// What happened, in one or two words.
   public var title: String {
     switch reason {
     case .copied: "Copied"
     case .saved: "Saved"
     case .dropped: "Dropped"
-    case .closed: "Closed"
+    case .closed: count == 1 ? "Closed" : "Closed \(count)"
     }
   }
 
-  /// The title of the button that brings the Capture back.
+  /// The title of the button that brings the Captures back.
   public var actionTitle: String { reason == .closed ? "Undo" : "Bring Back" }
 
   /// Whether the image left Cropt, which deserves a green tick.
