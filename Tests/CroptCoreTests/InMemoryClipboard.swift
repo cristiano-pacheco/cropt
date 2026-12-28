@@ -6,6 +6,7 @@ import Foundation
 final class InMemoryClipboard: ClipboardWriting {
   private(set) var png: Data?
   private(set) var file: URL?
+  private(set) var isOfferedToOtherDevices = false
   var refusesWrites = false
   /// Runs when Cropt writes, just before the content changes.
   var whileWriting: (() -> Void)?
@@ -19,6 +20,7 @@ final class InMemoryClipboard: ClipboardWriting {
     guard !refusesWrites else { return false }
     png = content.png
     file = content.file
+    isOfferedToOtherDevices = content.isOfferedToOtherDevices
     return true
   }
 

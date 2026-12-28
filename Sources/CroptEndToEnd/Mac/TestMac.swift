@@ -67,6 +67,14 @@ final class TestMac {
 }
 
 extension URL {
+  /// Whether Cropt itself keeps the file out of backups. The folder it is in counts, but not that
+  /// macOS skips the place where the scenarios run.
+  var isExcludedFromBackup: Bool {
+    get throws {
+      try resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true
+    }
+  }
+
   fileprivate var isFolder: Bool {
     var isFolder: ObjCBool = false
     _ = unsafe FileManager.default.fileExists(

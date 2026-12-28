@@ -8,6 +8,7 @@ You need an Apple Silicon Mac with macOS 26 or newer and the Command Line Tools 
 | `scripts/e2e.sh` | Uses the real app from [end to end](docs/end-to-end.md). |
 | `swift format --in-place --recursive Package.swift Sources Tests` | Fixes formatting. |
 | `scripts/test.sh --filter AppMenuTests` | Runs some of the tests. Without Xcode, plain `swift test` cannot find the Testing framework. |
+| `scripts/audit.sh` | Looks for mistakes in the scripts and workflows, and for secrets in the git history. |
 | `scripts/verify-sanitizers.sh` | Looks for thread and memory errors. |
 | `scripts/bundle.sh` | Builds, [signs](docs/signing.md) and verifies `dist/Cropt.app`. |
 
@@ -47,6 +48,8 @@ func cancel() async {
 ```
 
 `CroptCoreTests` does not use `@testable`. A few declarations are `public` only for it: `Editor.finishTyping`, `Editor.change(_:)`, the setter of `EditorContent.annotations`, and the named choices such as `.filled`. Add another only when a test cannot do the same as the user, and list it here.
+
+`CroptAppTests` is only for the parts of CroptApp that work on real files, such as `NewFile`. It uses `@testable`, writes in a temporary folder of its own and never opens a window.
 
 Each new screen and each repaired bug also needs an [end-to-end scenario](docs/end-to-end.md).
 

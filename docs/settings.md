@@ -25,6 +25,7 @@ When something already on screen must follow the setting, do that in `AppControl
 | Sound after each capture | On | macOS does the same. With a Self-Timer, it says when the capture happened. |
 | Corner of the thumbnails | Bottom left | Chosen by the maintainer. |
 | Close after copying, saving or dropping | On | The user is done then, and can bring it back for an hour. |
+| Offer copies to your other Apple devices | Off | A Capture can hold passwords, so it leaves the Mac only when the user says so. |
 | Tool, colour and size in the Editor | The last ones used, first Arrow, red, Medium | Choosing the tool again would cost a click in every edit. |
 | Outline and shadow on marks | On | They keep a red arrow visible on red. |
 

@@ -55,8 +55,9 @@ Copies made before you edited the image do not change. If Cropt copies or saves 
 - Cropt asks for one permission, Screen Recording, which macOS needs for any app that captures the screen.
 - It has no network access. It runs in the App Sandbox without the network entitlement, so macOS blocks connections.
 - It uses only Apple frameworks, with no third-party packages.
-- Cropt keeps temporary copies in its private folder. It deletes a file 10 minutes after you drop it into another app, and [the others](docs/exports.md#files-for-other-apps) when you no longer need them or when you quit.
-- With Universal Clipboard, macOS may offer an image you copy to your other Apple devices nearby.
+- Cropt keeps temporary copies in its private folder, and asks macOS to leave them out of Time Machine backups. It deletes a file 10 minutes after you drop it into another app, and [the others](docs/exports.md#files-for-other-apps) when you no longer need them or when you quit.
+- If you quit less than 10 minutes after a drop, or Cropt crashes, temporary copies stay on your Mac until you open Cropt again. Before you remove Cropt, open it and quit it once to delete them.
+- An image you copy stays on this Mac. In Settings you can let macOS offer it to your other Apple devices nearby, with Universal Clipboard. Text you copy while you write on an image follows macOS, which may offer it to them.
 
 To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
@@ -123,9 +124,9 @@ scripts/bundle.sh
 open dist/Cropt.app
 ```
 
-While the repository is private, only people with access can clone it.
-
 Without a [signing certificate](docs/signing.md), macOS asks for Screen Recording again after you change the code and rebuild.
+
+macOS treats your build and a release as two apps. Each has its own settings and its own Screen Recording permission.
 
 To change the code, read [CONTRIBUTING.md](CONTRIBUTING.md). It has the commands and the rules for changes.
 

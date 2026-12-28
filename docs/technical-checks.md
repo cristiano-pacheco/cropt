@@ -46,5 +46,5 @@ macOS sends up to 60 frames a second, so a frame has 16.7 ms. Joining one took a
 ## Not observed yet
 
 - A global shortcut firing, and Frozen Screen on real displays.
-- The Screen Recording permission surviving a rebuild that is signed with the certificate.
+- The Screen Recording permission surviving a rebuild that is signed with the development certificate.
 - Real frames from ScreenCaptureKit in a Scrolling Capture, compared pixel by pixel.

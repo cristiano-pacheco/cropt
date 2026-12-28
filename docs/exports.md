@@ -49,6 +49,15 @@ To add one: [add a setting](settings.md#add-a-setting), a property of `ExportOpt
 
 The image on the clipboard is always PNG, and the file is what saving would give. With both, they are two forms of one clipboard item, so an app pastes one.
 
+Every copy starts with `prepareForNewContents`. Unless the user chose to offer copies to other devices, it gets `.currentHostOnly`, which keeps the image and the file from Universal Clipboard. A changed setting counts from the next copy. Text copied while writing on an image goes through the text view of macOS, and the setting does not cover it.
+
+## Writing in the save folder
+
+Other people may be able to write in the folder the user chose, such as a shared one. So Cropt creates the file and writes it through one descriptor, and never opens it again by name. A link put in its place then leads nowhere.
+
+- After a failed write, Cropt empties the file through the descriptor. It then removes the file only if its name still leads to it.
+- Everyone who can open the folder may read the file, as with other files on a Mac. Only the user may write in it.
+
 ## Files for other apps
 
 Cropt never changes a file after a drag or a copy, because the other app may read it much later. Each version of an image gets a folder with a random name, so no app can find an earlier version that still shows what the user hid.
@@ -63,5 +72,9 @@ These files hold Captures, so Cropt deletes each one as early as it can:
 | Copied and dropped | At the later of the two, up to 10 minutes after the clipboard stops offering it |
 | Any, when Cropt quits | At once, except those dropped less than 10 minutes ago |
 | Whatever is left, also after a forced quit | At the next start |
+
+The last two rows mean that an image can stay on disk for as long as nobody opens Cropt. Cropt accepts this at quit, because deleting a file that another app is still reading would break the drop, and waiting would hold up a logout for 10 minutes. A crash runs no code at all.
+
+So that such an image does not live on in a backup, `TemporaryFolder` excludes its folder from Time Machine. It does so before every write, because the mark goes when the folder is deleted. A failure to set it never stops a drag or a copy. Local snapshots of the disk ignore the mark, and other backup apps may too.
 
 Cropt does not watch the clipboard. It checks when a Thumbnail or Editor closes, and after every copy and Capture.

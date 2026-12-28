@@ -10,6 +10,9 @@ final class TestClipboard {
   private let real = NSPasteboard.general
   private let realCount: Int
   private var wroteToReal = false
+  /// Whether macOS may offer what Cropt copied last to other devices, or `nil` before that. macOS
+  /// has no way to ask a pasteboard.
+  private(set) var isOfferedToOtherDevices: Bool?
   /// Whether macOS takes no image now.
   var refusesImages = false
 
@@ -43,6 +46,25 @@ final class TestClipboard {
     original = MethodReplacement.replace("clearContents", of: NSPasteboard.self, with: clear)
       .function(Clear.self)
 
+    // It does not call `clearContents`, so it needs a guard of its own.
+    typealias Prepare = @convention(c) (NSPasteboard, Selector, UInt) -> Int
+    let prepareName = "prepareForNewContentsWithOptions:"
+    var originalPrepare: Prepare?
+    let prepare: @MainActor @convention(block) (NSPasteboard, UInt) -> Int = {
+      [weak self] pasteboard, options in
+      guard pasteboard.name != .general else {
+        self?.wroteToReal = true
+        return pasteboard.changeCount
+      }
+      if pasteboard.name == self?.pasteboard.name {
+        self?.isOfferedToOtherDevices =
+          !NSPasteboard.ContentsOptions(rawValue: options).contains(.currentHostOnly)
+      }
+      return originalPrepare?(pasteboard, NSSelectorFromString(prepareName), options) ?? 0
+    }
+    originalPrepare = MethodReplacement.replace(prepareName, of: NSPasteboard.self, with: prepare)
+      .function(Prepare.self)
+
     typealias SetData = @convention(c) (NSPasteboard, Selector, NSData, NSString) -> Bool
     let setName = "setData:forType:"
     var originalSet: SetData?
@@ -54,7 +76,7 @@ final class TestClipboard {
     originalSet = MethodReplacement.replace(setName, of: NSPasteboard.self, with: set)
       .function(SetData.self)
 
-    // The older way to start a write. Nothing can be written without one of the two.
+    // The older way to start a write. Nothing can be written without one of the three.
     typealias Declare = @convention(c) (NSPasteboard, Selector, NSArray, AnyObject?) -> Int
     let name = "declareTypes:owner:"
     var originalDeclare: Declare?
@@ -70,14 +92,20 @@ final class TestClipboard {
       .function(Declare.self)
   }
 
-  /// Tries to write to the clipboard of this Mac. Returns whether it stayed as it was.
+  /// Tries each way to write to the clipboard of this Mac. Returns whether it stayed as it was.
   func refusesRealWrites() -> Bool {
     let before = real.changeCount
-    real.clearContents()
-    real.declareTypes([.string], owner: nil)
-    let isRefused = wroteToReal && real.changeCount == before
-    wroteToReal = false
-    return isRefused
+    let ways: [() -> Void] = [
+      { [real] in real.clearContents() },
+      { [real] in real.prepareForNewContents(with: .currentHostOnly) },
+      { [real] in real.declareTypes([.string], owner: nil) },
+    ]
+    return ways.allSatisfy { write in
+      wroteToReal = false
+      write()
+      defer { wroteToReal = false }
+      return wroteToReal && real.changeCount == before
+    }
   }
 
   enum RealClipboard {

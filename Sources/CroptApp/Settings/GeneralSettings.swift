@@ -26,6 +26,9 @@ struct GeneralSettings: View {
         SettingsNote(
           "Some apps take only images, and others, such as Finder, only files. A copied file can "
             + "be pasted until you copy something else or quit Cropt.")
+        Toggle(
+          "Offer copies to your other Apple devices",
+          isOn: controller.settings.binding(.offersCopiesToOtherDevices))
       }
     }
   }

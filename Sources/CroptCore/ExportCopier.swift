@@ -42,7 +42,9 @@ struct ExportCopier {
       file = try? await files.fileInBackground(with: export, from: source)
       if file == nil { return false }
     }
-    guard clipboard.write(ClipboardContent(png: png, file: file)) else { return false }
+    let content = ClipboardContent(
+      png: png, file: file, isOfferedToOtherDevices: settings[.offersCopiesToOtherDevices])
+    guard clipboard.write(content) else { return false }
     // The clipboard has the image itself then, and keeps it after Cropt quits.
     if png != nil { kept.insert(export.id) }
     return true

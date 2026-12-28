@@ -1,0 +1,18 @@
+# Proposes new versions of the pinned actions, with their SHA. See docs/releasing.md.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    # Malicious versions are often found within days. The Audit workflow reports known flaws in the
+    # versions we use, and those updates should not wait: make them by hand.
+    cooldown:
+      default-days: 7
+    # One pull request for all of them.
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci

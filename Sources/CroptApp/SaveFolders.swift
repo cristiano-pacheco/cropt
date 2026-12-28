@@ -88,27 +88,6 @@ final class SaveFolders: SaveFolderAccessing {
   private nonisolated static func writeNewFile(
     _ data: Data, at file: URL
   ) async throws(SaveFolderError) {
-    do {
-      // Creates the file only if the name is free, in one step, so nothing is ever replaced.
-      try Data().write(to: file, options: .withoutOverwriting)
-    } catch CocoaError.fileWriteFileExists {
-      throw .nameTaken
-    } catch CocoaError.fileNoSuchFile, CocoaError.fileWriteNoPermission,
-      CocoaError.fileWriteVolumeReadOnly
-    {
-      throw .unavailable
-    } catch {
-      throw .failed
-    }
-    do {
-      let handle = try FileHandle(forWritingTo: file)
-      try handle.write(contentsOf: data)
-      // A network folder may report a failed write only here.
-      try handle.close()
-    } catch {
-      // Half an image is worse than none. This file is the one created above.
-      try? FileManager.default.removeItem(at: file)
-      throw .failed
-    }
+    try NewFile(at: file).write(data)
   }
 }

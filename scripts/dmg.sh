@@ -40,6 +40,16 @@ scripts/verify-bundle.sh "$staging/mount/Cropt.app"
   echo "error: the DMG has no link to the Applications folder" >&2
   exit 1
 }
+# Another certificate can have the same name, so a release is checked by fingerprint.
+if [[ "${CROPT_SIGNING_IDENTITY:-}" == "Cropt Signing" ]]; then
+  requirement="identifier \"io.github.cristiano-pacheco.cropt\""
+  requirement+=" and certificate leaf = H\"$(<Support/release-certificate.sha1)\""
+  codesign --verify --strict -R="$requirement" "$staging/mount/Cropt.app" || {
+    echo "error: the app does not have the identifier and certificate of a release" >&2
+    exit 1
+  }
+  echo "ok: signed with the release certificate"
+fi
 # This line must stay the same between releases, or macOS forgets the Screen Recording permission.
 codesign --display --requirements - "$staging/mount/Cropt.app"
 # Spotlight can hold a new volume for a moment, so a busy one is detached by force.

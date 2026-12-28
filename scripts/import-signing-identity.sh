@@ -4,10 +4,15 @@
 #
 # Reads CROPT_SIGNING_P12_BASE64 and CROPT_SIGNING_P12_PASSWORD. Never add `set -x` here.
 set -euo pipefail
+cd "$(dirname "$0")/.."
 
 # The public SHA-1 fingerprint of the release certificate. macOS ties the Screen Recording
 # permission to it, so another certificate with the same name must not sign a release.
-expected="2A541369EDDE2264589D4248987B8D59055FB50C"
+expected="$(<Support/release-certificate.sha1)"
+[[ "$expected" =~ ^[0-9A-F]{40}$ ]] || {
+  echo "error: Support/release-certificate.sha1 does not hold a SHA-1 fingerprint" >&2
+  exit 1
+}
 
 if [[ "${GITHUB_ACTIONS:-}" != "true" || "${RUNNER_ENVIRONMENT:-}" != "github-hosted" ]]; then
   echo "error: this script only runs on a GitHub-hosted runner" >&2

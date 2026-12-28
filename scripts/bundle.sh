@@ -4,8 +4,9 @@
 #   scripts/bundle.sh              the app
 #   scripts/bundle.sh CroptProbe   the technical checks, signed exactly like the app
 #
-# CROPT_SIGNING_IDENTITY picks the signing identity. Without it the build uses "Cropt Signing"
-# when that identity exists, and ad-hoc signing otherwise. See docs/signing.md.
+# CROPT_SIGNING_IDENTITY picks the signing identity. Without it the build uses "Cropt Development"
+# when that identity exists, and ad-hoc signing otherwise. Only a build signed with the release
+# identity, "Cropt Signing", gets the bundle identifier of a release. See docs/signing.md.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -18,7 +19,8 @@ case "$product" in
     ;;
 esac
 
-default_identity="Cropt Signing"
+release_identity="Cropt Signing"
+default_identity="Cropt Development"
 if [[ -n "${CROPT_SIGNING_IDENTITY:-}" ]]; then
   identity="$CROPT_SIGNING_IDENTITY"
 elif grep -qF "\"$default_identity\"" <<<"$(security find-identity -p codesigning)"; then
@@ -45,6 +47,11 @@ if [[ "$product" != "Cropt" ]]; then
   plutil -replace CFBundleName -string "$product" "$app/Contents/Info.plist"
   plutil -replace CFBundleIdentifier -string "io.github.cristiano-pacheco.cropt.probe" \
     "$app/Contents/Info.plist"
+elif [[ "$identity" != "$release_identity" ]]; then
+  # A development build is another app for macOS: its own permission, settings and login item.
+  plutil -replace CFBundleName -string "Cropt Development" "$app/Contents/Info.plist"
+  plutil -replace CFBundleIdentifier -string "io.github.cristiano-pacheco.cropt.dev" \
+    "$app/Contents/Info.plist"
 fi
 
 codesign --force --options runtime --timestamp=none \
@@ -54,4 +61,4 @@ scripts/verify-bundle.sh "$app"
 mkdir -p dist
 rm -rf "dist/$product.app"
 mv "$app" "dist/$product.app"
-echo "ok: dist/$product.app"
+echo "ok: dist/$product.app is $(plutil -extract CFBundleIdentifier raw "dist/$product.app/Contents/Info.plist")"

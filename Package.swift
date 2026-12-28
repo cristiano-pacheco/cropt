@@ -26,5 +26,9 @@ let package = Package(
     .executableTarget(name: "CroptProbe", swiftSettings: strictSettings),
     .testTarget(
       name: "CroptCoreTests", dependencies: ["CroptCore"], swiftSettings: strictSettings),
+    // Only for the parts of CroptApp that work on real files. Never opens a window.
+    .testTarget(
+      name: "CroptAppTests", dependencies: ["CroptApp", "CroptCore"],
+      swiftSettings: strictSettings),
   ]
 )

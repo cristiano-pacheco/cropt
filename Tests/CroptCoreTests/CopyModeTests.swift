@@ -81,6 +81,24 @@ struct CopyModeTests {
     #expect(cropt.user.messages.map(\.title) == ["Cropt could not copy the capture"])
   }
 
+  @Test("Copies stay on this Mac until the user chooses otherwise", arguments: CopyMode.allCases)
+  func otherDevices(mode: CopyMode) async throws {
+    settings[.copyMode] = mode
+    await cropt.capture()
+
+    try await copyNewest()
+    #expect(!cropt.clipboard.isOfferedToOtherDevices)
+
+    settings[.offersCopiesToOtherDevices] = true
+    try await copyNewest()
+    #expect(cropt.clipboard.isOfferedToOtherDevices)
+
+    settings[.offersCopiesToOtherDevices] = false
+    let editor = try await cropt.editNewestThumbnail()
+    await cropt.controller.perform(.copy, in: editor)
+    #expect(!cropt.clipboard.isOfferedToOtherDevices)
+  }
+
   // MARK: How long the file exists
 
   @Test("The file can be pasted after its Thumbnail closed, until something else is copied")
