@@ -140,17 +140,25 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
     }
   }
 
+  /// How much of the window a scroll bar takes: nothing where it lies over the image.
+  private static var scrollBarWidth: CGFloat {
+    NSScroller.preferredScrollerStyle == .legacy
+      ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0
+  }
+
   /// In the middle of `screen`, and large enough for the image when the display allows it.
   private static func contentFrame(for editor: Editor, on screen: NSScreen?) -> CGRect {
     let scale = screen?.backingScaleFactor ?? 1
     let image = editor.renderer.imageBounds.size
     let room = screen?.visibleFrame ?? CGRect(origin: .zero, size: smallestSize)
     let margins = 2 * EditorCanvas.margin
-    let size = CGSize(
-      width: min(max(image.width / scale + margins, smallestSize.width), room.width * 0.85),
-      height: min(
-        max(image.height / scale + margins + 2 * Metrics.barHeight, smallestSize.height),
-        room.height * 0.85))
+    let wanted = image.height / scale + margins + 2 * Metrics.barHeight
+    let height = min(max(wanted, smallestSize.height), room.height * 0.85)
+    // With a mouse, macOS shows a scroll bar beside a tall image. Without room for it, a second one
+    // would appear below.
+    let scrollBar = wanted > height ? scrollBarWidth : 0
+    let width = max(image.width / scale + margins + scrollBar, smallestSize.width)
+    let size = CGSize(width: min(width, room.width * 0.85), height: height)
     return CGRect(
       x: (room.midX - size.width / 2).rounded(), y: (room.midY - size.height / 2).rounded(),
       width: size.width, height: size.height)

@@ -44,6 +44,13 @@ enum QuietMac {
     replacePointer()
     replaceMonitors()
     refuseMenuBarIcons()
+    showScrollBars()
+  }
+
+  /// As with a mouse, whatever this Mac has: they take room, so more can go wrong.
+  private static func showScrollBars() {
+    let style: @convention(block) (AnyClass) -> Int = { _ in NSScroller.Style.legacy.rawValue }
+    MethodReplacement.replaceStatic("preferredScrollerStyle", of: NSScroller.self, with: style)
   }
 
   /// `TestMenuBar` takes the place of the menu bar, so nothing should ask for a real icon.

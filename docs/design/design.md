@@ -519,35 +519,41 @@ Ten times fewer clicks is impossible: the shortest path already needs a capture,
 
 A step is a click, a drag or a key. "Clean" means nothing of Cropt is left on screen.
 
-| Path | Before | After |
-|---|---|---|
-| Capture, copy, clean | 4 | 3 |
-| Capture, arrow, copy, clean | 7 | 5 |
-| Capture, crop, save, clean | 8 | 7 |
-| Capture, redact, drop, clean | 7 | 6, or 5 with Redaction remembered |
-| Back to an Editor after a click outside | 2, hidden in the menu | 1, in view |
-| Undo a wrong × | Impossible | 1 |
-| Change a mark after closing the Editor | Impossible | 1 to reopen |
-| Crop to exactly 1200 × 630 | By luck | 4: Crop, W, H, Apply |
-| Cancel a crop | 1 undo for each drag | 1 |
-| Change the colour | 1 | **2**: the price of the single row. Remembering the colour makes it rarer |
+| Path | Before | After | Counted |
+|---|---|---|---|
+| Capture, copy, clean | 4 | 3 | 3 |
+| Capture, arrow, copy, clean | 7 | 5 | 5 |
+| Capture, crop, save, clean | 8 | 7 | 7 |
+| Capture, redact, drop, clean | 7 | 6, or 5 with Redaction remembered | 6, and 5 with Redaction remembered |
+| Back to an Editor after a click outside | 2, hidden in the menu | 1, in view | 1 |
+| Undo a wrong × | Impossible | 1 | 1 |
+| Change a mark after closing the Editor | Impossible | 1 to reopen | 1 |
+| Crop to exactly 1200 × 630 | By luck | 4: Crop, W, H, Apply | 4 |
+| Cancel a crop | 1 undo for each drag | 1 | 1 |
+| Change the colour | 1 | **2**: the price of the single row. Remembering the colour makes it rarer | 2 |
+
+The scenario "The usual paths take as few steps as the design says" clicks, drags and presses each path in the app and counts. Typing a number counts with the click on its field.
 
 ### Scorecard
 
-| # | Measure | Before | Target |
-|---|---|---|---|
-| 1 | Ways to lose sight of an open Editor with no visible way back | Every loss of focus | 0 |
-| 2 | One-click ways to lose a Capture for good | 2 (× on Thumbnail and Pin) | 0 |
-| 3 | Questions when closing an edited Editor | 1 | 0 |
-| 4 | Copy and Save, in Thumbnail and Editor, with visible confirmation | 2 of 4 | 4 of 4 |
-| 5 | First crop drags from the 4 corners and 4 edges that give the drawn area | 0 of 8 | 8 of 8 |
-| 6 | Visible ways to finish a crop | 0 | 2 |
-| 7 | Head length of the default arrow at the opening zoom, on 360 × 160, 1900 × 1100 and 3456 × 2000 | 12, 12, 9 pt | 18 to 36 pt |
-| 8 | Arrows of 30 px that keep a shaft, over all sizes | 3 of 6 | 5 of 5 |
-| 9 | Colours whose arrow has an outline and a shadow on white, #1C1D24 and red | 0 of 10 | 10 of 10 |
-| 10 | Share of the canvas height used by a 360 × 160 image | About 19% | At least 50% |
+| # | Measure | Before | Target | Measured |
+|---|---|---|---|---|
+| 1 | Ways to lose sight of an open Editor with no visible way back | Every loss of focus | 0 | 0 of those a test can try: another app, Settings, another Editor, ⌘W |
+| 2 | One-click ways to lose a Capture for good | 2 (× on Thumbnail and Pin) | 0 | 0 |
+| 3 | Questions when closing an edited Editor | 1 | 0 | 0 |
+| 4 | Copy and Save, in Thumbnail and Editor, with visible confirmation | 2 of 4 | 4 of 4 | 4 of 4 |
+| 5 | First crop drags from the 4 corners and 4 edges that give the drawn area | 0 of 8 | 8 of 8 | 8 of 8 |
+| 6 | Visible ways to finish a crop | 0 | 2 | 2: Apply and the Crop button. A double click and Return also work |
+| 7 | Head length of the default arrow at the opening zoom, on 360 × 160, 1900 × 1100 and 3456 × 2000 | 12, 12, 9 pt | 18 to 36 pt | 32.6, 21.7 and 21.9 pt. Without Retina 12.4, 19.9 and 10.9 pt |
+| 8 | Arrows of 30 px that keep a shaft, over all sizes | 3 of 6 | 5 of 5 | 5 of 5 |
+| 9 | Colours whose arrow has an outline and a shadow on white, #1C1D24 and red | 0 of 10 | 10 of 10 | 10 of 10 on each |
+| 10 | Share of the canvas height used by a 360 × 160 image | About 19% | At least 50% | 61%. **Without Retina 40%** |
 
-All ten are tests: 1 to 6 end to end, 7 to 10 in CroptCore or as pictures (section 8).
+The numbers are from 2026-12-27, on a display of 1728 × 1117 pt for 7 and on the smallest window for 10. Numbers 7 and 10 miss their target on a display without Retina: an image there has half the pixels for the same place, its marks are about as many points as on Retina at 100%, and 300% would be too wide for the window.
+
+An image of 1000 × 64,000 px, release build: opens in 0.56 s (0.75 s before), draws in 2 to 12 ms from 2% to 800% (1 to 23 ms), copies in 0.68 s (0.7 s) and starts a prepared drag in 2 ms (3 ms).
+
+All ten are tests: 1 to 7 and 10 end to end, 8 and 9 in CroptCore (section 8).
 
 ---
 
@@ -586,7 +592,7 @@ It took 1.5 to 2.5 s. **40 runs, alternating 1x and 2x, passed all 20 checks**, 
 
 Only these are replaced, through one `SystemAccess` value given to `AppDelegate`: screen, pasteboard, temporary folder, save folder, settings, clock, messages, name prompt, global shortcuts, menu bar icon, login item, sounds, quitting. The replacement of methods lives in the test executable, so the shipped app has no test code.
 
-**Not proven yet**, and the first work of the test ticket: GitHub's runner; hover on SwiftUI views; popovers in quiet mode. Menus run a loop of their own, so tests choose an item through the menu, not with the pointer.
+Hover on SwiftUI views and popovers work in quiet mode. **Not proven yet:** GitHub's runner, since no run was paid for. Menus run a loop of their own, so tests choose an item through the menu, not with the pointer.
 
 ### Scenarios
 
@@ -600,8 +606,9 @@ Each starts a fresh app and ends by checking that no question was asked unexpect
 6. Quitting with unkept Captures: cancel, then confirm.
 7. Every crop handle and corner, ratio, typed size, Apply, Cancel, undo.
 8. Every tool, by mouse only.
-9. Save with no folder, a missing folder, a full disk.
-10. Restart: tool, colour and settings are remembered.
+9. Save with a missing folder, and a save and a copy that fail.
+10. The next Editor has the tool, colour and size used last.
+11. The steps and measures of section 7, and the motion of section 2 frame by frame, also with Reduce Motion.
 
 Check window state (visible, key, order) where no file results.
 
@@ -609,17 +616,17 @@ Check window state (visible, key, order) where no file results.
 
 - One reference for each surface and state of the mockups and for each mark, at 1x and 2x, in `Tests/Pictures/`, as PNG with fixed content.
 - Drawn by the view itself with `cacheDisplay`. The screen is never captured. Window shadows and the system's glass are not in them.
-- A pixel differs when a channel is more than 8 of 255 away. A picture fails above 0.1% different pixels, or any 12 × 12 block with more than half of them different. The block rule catches a missing icon in a large window.
+- A pixel is wrong when a channel is more than 8 of 255 outside what the 3 × 3 pixels around it have in the reference. A picture fails with more than 4 wrong pixels in any block of 12 × 12. That catches an icon that is missing or moved 2 points.
 - Text can look different on another macOS version. References therefore belong to the version in CI. If the runner and this Mac differ beyond the tolerance, keep one set for each major version, not a larger tolerance.
 - A failure writes the wanted, the actual and the difference picture. CI keeps them as an artifact.
-- `scripts/e2e.sh --approve [name]` accepts new pictures. The commit then shows them, and the reviewer looks at each. CI never approves.
+- `scripts/e2e.sh --approve <name>` accepts new pictures. The commit then shows them, and the reviewer looks at each. CI never approves.
 
 ### Running
 
 - `scripts/e2e.sh [filter]`, and as its own step in the Check workflow after `scripts/check.sh`.
 - Scenarios run in separate processes, as many as there are cores.
-- Target: **60 s on this Mac and 3 minutes in CI**, without the build. A scenario may take 5 s and is stopped after 20.
-- No fixed waits. A test waits until the event queue is empty, or for a condition with a limit. Animations have no duration, and time is moved by the test.
+- Target: **60 s on this Mac and 3 minutes in CI**, without the build. All 210 runs took 49 s here. CI was not measured. A scenario is stopped after 20 s.
+- No fixed waits. A test waits until the event queue is empty, or for a condition with a limit. Time is moved by the test. Only the scenarios about motion watch real animations.
 - No automatic retries: a test that passes on the second try is a bug. Before a merge of the foundation: 50 runs in a row without a failure, and 10 in CI.
 - **Real focus mode**, `--real-focus`: a few scenarios with visible windows and real activation beside a small second app. CI only, or by hand when nobody uses the Mac.
 
@@ -635,8 +642,10 @@ Check window state (visible, key, order) where no file results.
 | Drops into real apps, pasting into them | By hand: Finder, Mail, Slack, a browser |
 | Clicks on the real wallpaper, Show Desktop, Spaces, full screen, several displays | Partly real focus mode; the rest by hand |
 | Signing, sandbox, notarization, updates | The checks in `scripts/bundle.sh` and `scripts/dmg.sh`, and the first start of the finished DMG. **The test executable runs without the sandbox**, so saving is also tried by hand in the bundle |
-| The macOS folder panel and alerts | Replaced in the tests; by hand |
-| Whether it looks and feels right | The polish ticket, and the user |
+| The macOS folder panel and alerts | Replaced in the tests; by hand. Pictures of the alerts were looked at once |
+| VoiceOver itself, and Tab with "Keyboard navigation" turned on in macOS | The tests read only the names VoiceOver would say; by hand |
+| A quit and a start with the real settings and clipboard | Replaced in the tests; by hand |
+| Whether it looks and feels right | Pictures a person looked at, and the user |
 
 The manual part is one list in `docs/releasing.md`, at most 15 steps, done before each release.
 
