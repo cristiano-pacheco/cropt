@@ -44,6 +44,7 @@ struct EditorSelectionTests {
     editor.restyle {
       $0[.fill] = .filled
       $0.thickness = 6
+      $0.leastOutline = nil
     }
     editor.drag(from: start, to: end)
     editor.chooseTool(withKey: key)  // Clears the selection.
@@ -196,7 +197,7 @@ struct EditorSelectionTests {
 
     editor.chooseTool(withKey: "a")
     #expect(editor.styleControls.hasColor)
-    #expect(editor.styleControls.choices.isEmpty)
+    #expect(editor.styleControls.choices == [.arrow])
     editor.choose(.crop)
     #expect(!editor.styleControls.hasColor)
   }
