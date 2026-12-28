@@ -2,9 +2,6 @@ import Foundation
 
 /// Runs scenarios, each in its own process and several at once, and says how it went.
 struct Runner {
-  /// How long one scenario may take, in seconds.
-  static let limit: TimeInterval = 20
-
   struct Job: Sendable {
     let scenario: Scenario
     let scale: Int

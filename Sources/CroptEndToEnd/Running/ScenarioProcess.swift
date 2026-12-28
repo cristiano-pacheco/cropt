@@ -47,7 +47,7 @@ enum ScenarioProcess {
     }
     let user = User(mac: mac, application: application)
     user.approval = approval
-    stopWhenStuck()
+    stopWhenStuck(after: scenario.limit - 3)
     Task {
       do {
         try await user.wait(for: "Cropt to start") { mac.menuBar.menu != nil }
@@ -90,10 +90,10 @@ enum ScenarioProcess {
   }
 
   /// The runner also stops a process that takes too long, but only this one knows the last step.
-  private static func stopWhenStuck() {
+  private static func stopWhenStuck(after seconds: TimeInterval) {
     let evidence = Evidence.folder
     Thread.detachNewThread {
-      Thread.sleep(forTimeInterval: Runner.limit - 3)
+      Thread.sleep(forTimeInterval: seconds)
       // What every thread is doing now.
       let sample = Process()
       sample.executableURL = URL(filePath: "/usr/bin/sample")

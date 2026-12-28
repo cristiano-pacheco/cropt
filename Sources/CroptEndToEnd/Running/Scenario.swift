@@ -17,15 +17,21 @@ struct Scenario: Sendable {
   let focus: Focus
   /// What is on the display at the start, when the scenario takes pictures of Cropt.
   let example: ExampleScreen?
+  /// Whether it runs only when somebody gives a part of its name, because it checks nothing new.
+  let isOnlyByName: Bool
+  /// How long it may take, in seconds. A film draws the whole screen for every frame.
+  var limit: TimeInterval { isOnlyByName ? 60 : 20 }
   let body: @MainActor @Sendable (User) async throws -> Void
 
   init(
     _ name: String, focus: Focus = .quiet, showing example: ExampleScreen? = nil,
+    onlyByName isOnlyByName: Bool = false,
     body: @escaping @MainActor @Sendable (User) async throws -> Void
   ) {
     self.name = name
     self.focus = focus
     self.example = example
+    self.isOnlyByName = isOnlyByName
     self.body = body
   }
 

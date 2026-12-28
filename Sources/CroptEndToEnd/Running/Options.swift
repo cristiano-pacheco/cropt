@@ -48,9 +48,9 @@ struct Options {
   var chosen: [Scenario] {
     Scenario.all.filter {
       // Only those that show an example take pictures.
-      if approval != nil { return $0.example != nil }
+      if approval != nil { return $0.example != nil && !$0.isOnlyByName }
       return $0.focus == focus
-        && (filter.isEmpty || $0.name.localizedCaseInsensitiveContains(filter))
+        && (filter.isEmpty ? !$0.isOnlyByName : $0.name.localizedCaseInsensitiveContains(filter))
     }
   }
 
