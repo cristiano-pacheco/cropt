@@ -22,6 +22,11 @@ final class WindowButtons {
       NotificationCenter.default.addObserver(
         self, selector: #selector(place), name: NSView.frameDidChangeNotification, object: button)
     }
+    // It does not always tell, such as at the end of a resize.
+    for name in [NSWindow.didResizeNotification, NSWindow.didUpdateNotification] {
+      NotificationCenter.default.addObserver(
+        self, selector: #selector(place), name: name, object: window)
+    }
     place()
   }
 

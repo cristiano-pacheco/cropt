@@ -104,8 +104,44 @@ struct Picture {
   }
 
   subscript(x: Int, y: Int) -> Pixel {
-    let start = (y * width + x) * 4
-    return Pixel(bytes[start], bytes[start + 1], bytes[start + 2], alpha: bytes[start + 3])
+    get {
+      let start = (y * width + x) * 4
+      return Pixel(bytes[start], bytes[start + 1], bytes[start + 2], alpha: bytes[start + 3])
+    }
+    set {
+      let start = (y * width + x) * 4
+      bytes[start] = newValue.red
+      bytes[start + 1] = newValue.green
+      bytes[start + 2] = newValue.blue
+      bytes[start + 3] = newValue.alpha
+    }
+  }
+
+  func hasSameRow(_ y: Int, as other: Picture) -> Bool { row(y) == other.row(y) }
+
+  /// The same with `color` and `picture` behind it, for a window that is clear in parts.
+  func over(_ color: CGColor, and picture: Picture? = nil) -> Picture? {
+    guard let image, let context = Self.makeContext(width: width, height: height) else {
+      return nil
+    }
+    context.setFillColor(color)
+    context.fill(bounds)
+    if let behind = picture?.image { context.draw(behind, in: bounds) }
+    context.draw(image, in: bounds)
+    return context.makeImage().flatMap(Picture.init)
+  }
+
+  /// The same, mostly white.
+  func paled() -> Picture {
+    let pale = over(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)) ?? self
+    guard let image = pale.image,
+      let context = Self.makeContext(width: width, height: height)
+    else { return self }
+    context.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
+    context.fill(bounds)
+    context.setAlpha(0.3)
+    context.draw(image, in: bounds)
+    return context.makeImage().flatMap(Picture.init) ?? self
   }
 
   /// This picture with black at `rect`, to compare only the rest.

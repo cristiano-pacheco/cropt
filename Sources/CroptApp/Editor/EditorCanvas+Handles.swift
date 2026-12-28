@@ -8,7 +8,12 @@ extension EditorCanvas {
       drawCrop()
     } else if let annotation = editor.selectedAnnotation {
       if let frame = annotation.selectionFrame {
-        drawFrame(viewRect(of: frame))
+        if editor.isTyping {
+          // Around the label, whose corners are round too.
+          drawFrame(viewRect(of: frame).insetBy(dx: -2.5, dy: -2.5), radius: 7)
+        } else {
+          drawFrame(viewRect(of: frame))
+        }
       }
       // While typing, the pointer places the insertion point.
       guard !editor.isTyping else { return }
@@ -23,8 +28,8 @@ extension EditorCanvas {
   }
 
   /// The edge of a box. `rect` is in this view. White beside the line keeps it visible on any image.
-  private func drawFrame(_ rect: CGRect) {
-    let border = NSBezierPath(rect: rect)
+  private func drawFrame(_ rect: CGRect, radius: CGFloat = 0) {
+    let border = NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
     NSColor.white.withAlphaComponent(0.8).setStroke()
     border.lineWidth = 2
     border.stroke()

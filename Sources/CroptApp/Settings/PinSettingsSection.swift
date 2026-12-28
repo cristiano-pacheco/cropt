@@ -6,15 +6,16 @@ struct PinSettingsSection: View {
   let settings: AppSettings
 
   var body: some View {
-    Section("Pins") {
+    SettingsSection("Pins") {
       LabeledContent("Rounded corners") {
         HStack {
           Slider(value: settings.binding(.pinCornerRadius), in: 0...32, step: 4) {
             Text("Rounded corners")
           }
           .labelsHidden()
+          .frame(width: 180)
           Text(cornerDescription)
-            .foregroundStyle(.black)
+            .foregroundStyle(DesignColor.textSecondary)
             .monospacedDigit()
             .frame(width: 50, alignment: .trailing)
         }
