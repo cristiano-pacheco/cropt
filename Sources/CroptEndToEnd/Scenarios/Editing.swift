@@ -80,6 +80,26 @@ extension Scenario {
       try check(saved, is: try await picture.with([text]), "the file")
     },
 
+    Scenario("Change the look and the size of a text while typing it") { user in
+      let picture = try await user.captureArea()
+      let editor = try await user.edit()
+      try await editor.choose("Text")
+      try await editor.click(at: CGPoint(x: 100, y: 120))
+      await user.type("let")
+      try await user.click("Code label", in: editor)
+      try await user.click("Font size: 24 pt", in: editor)
+      try await user.click("Yellow", in: editor)
+      await user.type(" x")
+      await user.press(.escape)
+
+      try await user.click("Save", in: editor)
+      var text = user.text("let x", clickedAt: CGPoint(x: 100, y: 120), on: picture)
+      text.style[.textStyle] = .codeLabel
+      text.style.color = try color("Yellow")
+      text.style.thickness = 24 * user.mac.screen.scale
+      try check(await user.savedPicture(), is: try await picture.with([text]), "the file")
+    },
+
     Scenario("Draw on an enlarged image") { user in
       let picture = try await user.captureArea()
       let editor = try await user.edit()
@@ -181,16 +201,11 @@ extension Scenario {
 
       user.mac.drops.areAccepted = false
       try await user.dragOut("Edited image", of: editor.window)
-      // Nobody took it, so the changes are still only here.
-      await user.pressCommand("w")
-      try await user.answer("Close without exporting your changes?", .no)
-
       user.mac.drops.areAccepted = true
       try await user.dragOut("Edited image", of: editor.window)
       try check(user.mac.drops.pictures.first, is: wanted, "the dropped file")
       await user.pressCommand("w")
-      try await user.wait(for: "the Editor to close") { user.editorWindows.isEmpty }
-      try check(user.mac.questions.current == nil, "no question after a drop")
+      _ = try await user.thumbnail()
       try check(user.mac.temporaryFiles.count, is: 1, "the number of temporary files")
     },
 

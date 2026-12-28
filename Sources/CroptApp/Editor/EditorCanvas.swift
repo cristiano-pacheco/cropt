@@ -133,7 +133,6 @@ final class EditorCanvas: NSView {
     if newArea != area { showNewArea(newArea) }
     showTextView()
     overlay.needsDisplay = true
-    unsafe window?.isDocumentEdited = editor.hasUnexportedChanges
   }
 
   /// Shows another part of the image, as large as an Editor that opens would show it. The part that
