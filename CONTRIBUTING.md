@@ -106,7 +106,7 @@ An Annotation is a value the Editor keeps in order, from bottom to top. Undo kee
    | `Annotation` | Anything else | Everything, including moving and resizing |
 
 2. In `draw(on:)`, draw in `canvas.context`. `canvas.fill` adds the outline and the shadow that keep a mark visible on any image; then `bounds` must include them, with `MarkOutline.bounds(around:)`. The window and the Export both use it. `canvas.pixelsBeneath(in:)` gives what is under it, and `canvas.annotations` gives all the others. A kind that draws from what is beneath it can give hidden things away; read [docs/redaction.md](docs/redaction.md) first.
-3. In `controls`, say what the toolbar offers: colour, sizes, and any `AnnotationChoice`, such as outlined or filled. `advice` is one sentence the user should read first. The toolbar shows them without any change to it. Sizes follow the image: `usualSize` says how large a kind is at the step Medium. A kind that should not start with the colour of the others gives an `ownColor`.
+3. In `controls`, say what the bar offers. It has three places: a colour, a size, and one more `AnnotationChoice`, such as outlined or filled. A choice that takes the place of the size sets `isSize`. `advice` is one sentence that lies over the image and leads to a better tool. The bar shows all of them without any change to it. When a choice changes the drawing, `example(in:style:)` gives a small mark for its menu, so the menu shows the real drawing. Sizes follow the image: `usualSize` says how large a kind is at the step Medium. A kind that should not start with the colour of the others gives an `ownColor`.
 4. In the same file, add its tool in an extension of `EditorTool`:
 
    ```swift
@@ -117,7 +117,7 @@ An Annotation is a value the Editor keeps in order, from bottom to top. Undo kee
    ```
 
    `drawing` is for kinds that one drag draws from corner to corner or end to end, and `freehand` for kinds that follow the pointer. Another kind gives its own `EditorDrag`.
-5. Add the tool to its group in `EditorToolGroups.swift`. Its button, tooltip and key come from there. The Annotate tab then offers it as the tool an Editor opens with, unless it sets `canStart` to `false`.
+5. Add the tool to `marking` in `EditorToolGroups.swift`. Its button, tooltip and key come from there. The Annotate tab then offers it as the tool an Editor opens with, unless it sets `canStart` to `false`.
 
 Selecting, moving, resizing, changing the style, deleting and undo then work by themselves. When one drag draws it and it changes only its own place, add the tool's key to its group in `EditorSelectionTests` to prove it. Otherwise, as for a Spotlight, test the same things in a file of its own. Test the drawing through the Export, as `EditorShapeTests` does.
 

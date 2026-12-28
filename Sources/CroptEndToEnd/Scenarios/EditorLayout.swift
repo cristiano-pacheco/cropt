@@ -22,6 +22,7 @@ extension Scenario {
         try await editor.choose(tool)
         let shown = editor.window.controls.filter { slots.contains($0.name) }
         try check(Set(shown.map(\.name)), is: Set(wanted), "the slots of \(tool)")
+        try check(editor.window.namelessControls, is: [], "the controls without a name")
         // The second place is the size of every tool, wherever the first one is empty.
         places += shown.filter { ["Thickness", "Size", "Strength"].contains($0.name) }
           .map(\.frame.minX)
