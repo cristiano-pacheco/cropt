@@ -6,6 +6,10 @@ import CroptCore
 struct ThumbnailHandlers {
   /// Called when the user clicks a button.
   let perform: (ThumbnailAction, Thumbnail.ID) -> Void
+  /// Called when the user wants a closed Capture back.
+  let bringBack: (Thumbnail.ID) -> Void
+  /// Called when the pointer comes over a Receipt, and when it leaves.
+  let holdReceipt: (Thumbnail.ID, Bool) -> Void
   /// Called when the user is likely to drag the image out.
   let prepareForDragging: (Thumbnail.ID) -> Void
   /// Gives the file to drag into another app, or `nil` when there is none.

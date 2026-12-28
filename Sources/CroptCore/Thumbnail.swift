@@ -27,6 +27,8 @@ public struct Thumbnail: Identifiable, Sendable {
   var savedImages: Set<Export.ID> = []
   /// Whether the user has saved what the Thumbnail shows.
   var isSaved = false
+  /// What the user just did with success, for a moment. Its button says so.
+  public internal(set) var confirmed: ThumbnailAction?
 
   /// The whole image as edited so far. This is what leaves the app. While the Capture is in an
   /// Editor, `OpenEditors` has a newer one.
@@ -48,7 +50,9 @@ public struct Thumbnail: Identifiable, Sendable {
   /// The buttons to show, in reading order.
   public var buttons: [ThumbnailButton] {
     [
-      ThumbnailButton(title: "Copy", symbol: "doc.on.doc", action: .copy),
+      confirmed == .copy
+        ? ThumbnailButton(title: "Copied", symbol: "checkmark.circle.fill", action: .copy)
+        : ThumbnailButton(title: "Copy", symbol: "doc.on.doc", action: .copy),
       ThumbnailButton(title: "Edit", symbol: "pencil", action: .edit),
       isSaved
         ? ThumbnailButton(title: "Saved", symbol: "checkmark.circle.fill", action: .save)
@@ -61,7 +65,8 @@ public struct Thumbnail: Identifiable, Sendable {
 
 /// Something the user can do with a Thumbnail.
 public enum ThumbnailAction: Equatable, Sendable {
-  /// Put the whole image on the clipboard.
+  /// Put the whole image on the clipboard. The Thumbnail then closes, unless the user chose
+  /// otherwise in the settings. The same is true after saving.
   case copy
   /// Write the whole image to a new file in the user's folder.
   case save
@@ -69,7 +74,7 @@ public enum ThumbnailAction: Equatable, Sendable {
   case edit
   /// Keep the image floating above other windows. The Thumbnail stays, as after Copy and Save.
   case pin
-  /// Take the Thumbnail off the screen and discard its Capture.
+  /// Take the Thumbnail and its Editor off the screen. The Capture stays in Recently Closed.
   case close
 }
 
@@ -86,7 +91,8 @@ public struct ThumbnailButton: Equatable, Sendable {
 /// What Cropt needs to show Quick Access, the stack of Thumbnails in a corner of the screen.
 @MainActor
 public protocol QuickAccessPresenting: AnyObject {
-  /// Shows exactly these Thumbnails, oldest first, on `display`, where `layout` puts them. The ones
-  /// that are no longer in the list disappear, and the others may have changed.
-  func show(_ thumbnails: [Thumbnail], on display: Display, layout: QuickAccessLayout)
+  /// Shows exactly these, oldest first, on `display`, where `layout` puts them. The ones that are
+  /// no longer in the list disappear, and the others may have changed. A Receipt takes the place of
+  /// the Thumbnail with the same `id`.
+  func show(_ items: [QuickAccessItem], on display: Display, layout: QuickAccessLayout)
 }

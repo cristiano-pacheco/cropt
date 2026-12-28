@@ -59,7 +59,8 @@ struct QuickAccessTests {
 
     _ = try await cropt.copyNewestThumbnail()
 
-    #expect(cropt.quickAccess.thumbnails.count == 1, "Copying keeps the Thumbnail")
+    #expect(
+      cropt.quickAccess.thumbnails.count == 1, "The user chose that copying keeps the Thumbnail")
   }
 
   @Test("Copying gives the capture of that Thumbnail, not of another one")
@@ -89,7 +90,7 @@ struct QuickAccessTests {
 
   // MARK: Closing
 
-  @Test("Closing discards that Capture and keeps the others")
+  @Test("Closing takes that Capture away and keeps the others")
   func close() async throws {
     await cropt.capture(CGRect(x: 0, y: 0, width: 10, height: 20))
     await cropt.capture(CGRect(x: 0, y: 0, width: 30, height: 40))
