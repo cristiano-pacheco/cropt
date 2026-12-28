@@ -6,6 +6,15 @@ import CroptCore
 final class WindowSelectionOverlay: WindowSelecting {
   private let panels = SelectionPanels<WindowSelection>()
   private var views: [WindowSelectionView] = []
+  private let windows: () -> [ScreenWindow]
+  private let pointer: () -> CGPoint?
+
+  /// `windows` gives those on screen, from front to back. `pointer` is measured from the top left
+  /// corner of the main display.
+  init(windows: @escaping () -> [ScreenWindow], pointer: @escaping () -> CGPoint?) {
+    self.windows = windows
+    self.pointer = pointer
+  }
 
   func selectWindow() async -> WindowSelection? {
     // Keeps the highlight right while windows open, move and close under a still pointer.
@@ -33,19 +42,22 @@ final class WindowSelectionOverlay: WindowSelecting {
   }
 
   private func highlightWindowUnderPointer() {
-    guard let pointer = CGEvent(source: nil)?.location else { return }
-    highlightWindow(at: pointer)
+    if let pointer = pointer() { highlightWindow(at: pointer) }
   }
 
   private func highlightWindow(at point: CGPoint) {
-    let selection = WindowList.makePicker().selection(at: point)
+    let selection = makePicker().selection(at: point)
     for view in views { view.highlighted = selection?.window.frame }
   }
 
   /// Chooses the window under a click. A click where there is none does nothing, so the user can
   /// try again.
   private func choose(at point: CGPoint) {
-    guard let selection = WindowList.makePicker().selection(at: point) else { return }
+    guard let selection = makePicker().selection(at: point) else { return }
     panels.finish(selection)
+  }
+
+  private func makePicker() -> WindowPicker {
+    WindowPicker(windows: windows(), displays: NSScreen.screens.compactMap(PlacedDisplay.init))
   }
 }

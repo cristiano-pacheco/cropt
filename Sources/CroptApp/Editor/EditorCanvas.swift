@@ -195,7 +195,8 @@ final class EditorCanvas: NSView {
       y: (point.y - Self.margin) / pointsPerPixel + area.minY)
   }
 
-  private func viewPoint(of point: CGPoint) -> CGPoint {
+  /// Where `point`, a position on the image, is in this view.
+  func viewPoint(of point: CGPoint) -> CGPoint {
     CGPoint(
       x: (point.x - area.minX) * pointsPerPixel + Self.margin,
       y: (point.y - area.minY) * pointsPerPixel + Self.margin)

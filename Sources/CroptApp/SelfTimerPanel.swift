@@ -12,10 +12,10 @@ final class SelfTimerPanel: SelfTimerPresenting {
 
   private var panel: NSPanel?
   private var view: SelfTimerView?
-  private let hotKeys: HotKeys
-  private var escape: HotKeys.ID?
+  private let hotKeys: any HotKeyListening
+  private var escape: HotKeyID?
 
-  init(hotKeys: HotKeys) {
+  init(hotKeys: any HotKeyListening) {
     self.hotKeys = hotKeys
   }
 
