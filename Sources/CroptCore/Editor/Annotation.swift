@@ -14,8 +14,8 @@ public struct AnnotationID: Hashable, Sendable {
 /// Each kind is a `struct` in its own file. All positions are in pixels of the original image,
 /// measured from its top left corner, so an Annotation stays in place when the crop changes.
 public protocol Annotation: Equatable, Sendable {
-  /// Stays the same when the user changes the Annotation.
-  var id: AnnotationID { get }
+  /// Stays the same when the user changes the Annotation. A copy gets another one.
+  var id: AnnotationID { get set }
   /// Contains everything `draw` draws. Outside it, `draw` may not even be called. A kind that
   /// changes the whole image, such as a Spotlight, gives `.infinite`.
   var bounds: CGRect { get }
@@ -48,6 +48,10 @@ public protocol Annotation: Equatable, Sendable {
   var handles: [AnnotationHandle] { get }
   /// Resizes it so that the handle of this kind is at `point`.
   mutating func resize(with handle: AnnotationHandle.Kind, to point: CGPoint)
+  /// The same while the user holds ⇧: a line turns in steps of 45°, and a box keeps its proportions,
+  /// or gets equal sides when it is new. What is drawn stays in `area`, if there is one.
+  mutating func resizeEvenly(
+    with handle: AnnotationHandle.Kind, to point: CGPoint, within area: CGRect?)
   /// Called after the middle handle was dragged. Straightens what is bent by at most `distance`.
   mutating func settle(within distance: CGFloat)
   /// The frame to show around it while it is selected, or `nil` when its handles are enough.
@@ -87,6 +91,12 @@ extension Annotation {
   public static var ownColor: AnnotationColor? { nil }
   /// Most kinds share one colour.
   public static var sharesColor: Bool { ownColor == nil }
+  /// Some kinds always keep their proportions.
+  public mutating func resizeEvenly(
+    with handle: AnnotationHandle.Kind, to point: CGPoint, within area: CGRect?
+  ) {
+    resize(with: handle, to: point)
+  }
   /// Most kinds cannot be bent.
   public mutating func settle(within distance: CGFloat) {}
   /// Most kinds cover what is beneath them.

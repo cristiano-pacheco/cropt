@@ -53,6 +53,36 @@ extension EditorCanvas {
       with: DragModifiers(event.modifierFlags))
   }
 
+  override func rightMouseDown(with event: NSEvent) {
+    if let menu = menu(for: event) { NSMenu.popUpContextMenu(menu, with: event, for: self) }
+  }
+
+  /// What can be done with the mark under the pointer. It is selected, so the user sees which one.
+  override func menu(for event: NSEvent) -> NSMenu? {
+    guard press == nil,
+      editor.select(at: imagePoint(at: location(of: event)), tolerance: toleranceInPixels)
+    else { return nil }
+    let menu = NSMenu()
+    menu.autoenablesItems = false
+    func add(_ title: String, _ action: Selector, isEnabled: Bool = true) {
+      let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+      item.target = self
+      item.isEnabled = isEnabled
+    }
+    add("Duplicate", #selector(duplicateSelection))
+    menu.addItem(.separator())
+    add("Bring to Front", #selector(bringToFront), isEnabled: !editor.isSelectionInFront)
+    add("Send to Back", #selector(sendToBack), isEnabled: !editor.isSelectionAtBack)
+    menu.addItem(.separator())
+    add("Delete", #selector(deleteSelection))
+    return menu
+  }
+
+  @objc private func duplicateSelection() { editor.duplicateSelection() }
+  @objc private func bringToFront() { editor.bringSelectionToFront() }
+  @objc private func sendToBack() { editor.sendSelectionToBack() }
+  @objc private func deleteSelection() { editor.deleteSelection() }
+
   override func mouseUp(with event: NSEvent) {
     if case .tool = press { editor.release() }
     press = nil

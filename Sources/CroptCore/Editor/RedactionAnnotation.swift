@@ -5,7 +5,7 @@ import CoreGraphics
 /// What it draws is made only from `RedactionColors`. docs/redaction.md explains what that protects
 /// against and what it does not.
 struct RedactionAnnotation: BoxShaped {
-  let id = AnnotationID()
+  var id = AnnotationID()
   var box: CGRect
   var style: AnnotationStyle
 

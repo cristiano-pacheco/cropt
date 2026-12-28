@@ -42,6 +42,19 @@ struct EditorPage {
     await user.click(at: place(of: point), in: window, times: times)
   }
 
+  /// Chooses from the menu that a right click at `point` opens.
+  func choose(
+    _ item: String, at point: CGPoint, file: String = #fileID, line: Int = #line
+  ) async throws {
+    user.step("choose “\(item)” from the menu at \(point)")
+    try checkVisible(point, file: file, line: line)
+    user.mac.menus.choice = item
+    await user.click(at: place(of: point), in: window, button: .right)
+    guard user.mac.menus.choice == nil else {
+      throw Failure("a right click opened no menu", file: file, line: line)
+    }
+  }
+
   /// Presses the button at `point` and holds it, until `user.release`.
   func press(at point: CGPoint, file: String = #fileID, line: Int = #line) throws {
     try checkVisible(point, file: file, line: line)

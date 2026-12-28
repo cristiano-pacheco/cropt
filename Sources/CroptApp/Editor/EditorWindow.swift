@@ -176,6 +176,7 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
 
   @objc func undo(_ sender: Any?) { canvas.undo() }
   @objc func redo(_ sender: Any?) { canvas.redo() }
+  @objc func duplicate(_ sender: Any?) { editor.duplicateSelection() }
   @objc func copy(_ sender: Any?) { handlers.perform(.copy, editor) }
   @objc func saveDocument(_ sender: Any?) {
     focusImage()
@@ -193,6 +194,7 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
   override func validateMenuItem(_ item: NSMenuItem) -> Bool {
     switch item.action {
     case #selector(undo): editor.canUndo
+    case #selector(duplicate): editor.selectedAnnotation != nil && !editor.isCropping
     case #selector(redo): canvas.viewState.canRedo(in: editor)
     default: super.validateMenuItem(item)
     }

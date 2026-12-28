@@ -8,30 +8,35 @@ struct AnnotateSettings: View {
   var body: some View {
     Form {
       Section("When the Editor Opens") {
-        Picker("Tool", selection: startingTool) {
+        Picker("Start with", selection: startingTool) {
+          Text("Last used").tag(EditorTool?.none)
           ForEach(EditorTool.startingGroups, id: \.first?.id) { group in
             Section {
               ForEach(group) { tool in
-                Label(tool.title, systemImage: tool.symbol).tag(tool)
+                Label(tool.title, systemImage: tool.symbol).tag(EditorTool?.some(tool))
               }
             }
           }
         }
         LabeledContent("Colour") {
-          PaletteButtons(chosen: settings[.editorColor]) { settings[.editorColor] = $0 }
+          PaletteButtons(chosen: settings[.editorColor]) { settings.chooseEditorColor($0) }
         }
-        Picker("Size of marks", selection: settings.binding(.editorStep)) {
+        Picker("Size of marks", selection: step) {
           ForEach(MarkStep.allCases, id: \.self) { Text($0.title) }
         }
         Toggle("Outline and shadow on marks", isOn: settings.binding(.outlinesMarks))
         SettingsNote(
           "Sizes follow the size of the image. The outline keeps marks visible on dark and "
-            + "colourful images. Changes in an open Editor last until you close it.")
+            + "colourful images. Cropt remembers the colour, size and style you used last.")
       }
     }
   }
 
-  private var startingTool: Binding<EditorTool> {
-    Binding(get: { settings.editorStartingTool }, set: { settings.editorStartingTool = $0 })
+  private var startingTool: Binding<EditorTool?> {
+    Binding(get: { settings.editorFixedTool }, set: { settings.editorFixedTool = $0 })
+  }
+
+  private var step: Binding<MarkStep> {
+    Binding(get: { settings[.editorStep] }, set: { settings.chooseEditorStep($0) })
   }
 }

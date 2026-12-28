@@ -2,11 +2,14 @@ import CoreGraphics
 
 /// The outline of a rectangle, with round corners. `FilledRectangleAnnotation` is a kind of its own.
 struct RectangleAnnotation: ClosedShape {
-  let id = AnnotationID()
+  var id = AnnotationID()
   var box: CGRect
   var style: AnnotationStyle
 
   static var controls: StyleControls { .colorAndThickness }
+
+  // The handles are enough: a frame would cover its line.
+  var selectionFrame: CGRect? { nil }
 
   static func add(_ box: CGRect, to path: CGMutablePath) { path.addRect(box) }
 

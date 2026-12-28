@@ -7,7 +7,7 @@ import CoreText
 /// So the sequence never has a gap. When one is deleted, the later ones move up, and undo, which
 /// brings the whole list back, also brings every number back.
 struct CounterAnnotation: ScaledFromCorners {
-  let id = AnnotationID()
+  var id = AnnotationID()
   var center: CGPoint
   /// `thickness` is the width of the circle.
   var style: AnnotationStyle
@@ -37,8 +37,7 @@ struct CounterAnnotation: ScaledFromCorners {
     MarkOutline(of: style, unit: outlineUnit)?.bounds(around: box) ?? box
   }
 
-  // The handles are enough, as for a rectangle.
-  var selectionFrame: CGRect? { nil }
+  var selectionFrame: CGRect? { box }
 
   func contains(_ point: CGPoint, tolerance: CGFloat) -> Bool {
     hypot(point.x - center.x, point.y - center.y) <= style.thickness / 2 + tolerance
@@ -94,6 +93,7 @@ private struct CounterDrag: EditorDrag {
 extension EditorTool {
   /// Places Counters.
   static let counter = EditorTool(
-    title: "Counter", symbol: "1.circle", key: "n", kind: CounterAnnotation.self
-  ) { SelectionDrag(handleAt: $0) ?? CounterDrag($0) }
+    title: "Counter", symbol: "1.circle", key: "n", movesSelected: true,
+    kind: CounterAnnotation.self
+  ) { SelectionDrag(selectedAt: $0) ?? CounterDrag($0) }
 }

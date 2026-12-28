@@ -18,13 +18,14 @@ struct EditorStartTests {
     return try await cropt.editNewestThumbnail()
   }
 
-  @Test("Until the user chooses otherwise, nothing is drawn by accident")
+  @Test("The first Editor ever starts with a red arrow of medium size")
   func defaults() async throws {
-    let editor = try await openEditor(in: InMemoryCropt(screen: screen))
-    #expect(editor.tool == .select)
+    let editor = try await openEditor(in: InMemoryCropt(screen: screen, settings: store))
 
-    editor.chooseTool(withKey: "r")
+    #expect(editor.tool.key == "a")
     #expect(editor.style.color == .red)
+    #expect(editor.style[.arrow] == .tapered)
+    #expect(editor.sizeTitle == "Medium")
     #expect(editor.style.leastOutline == 0.5, "Half a point")
   }
 
@@ -33,7 +34,7 @@ struct EditorStartTests {
     let rectangle = try #require(EditorTool.all.first { $0.key == "r" })
     let blue = try #require(AnnotationColor.palette.first { $0.name == "Blue" }).color
     let settings = InMemoryCropt(settings: store).controller.settings
-    settings.editorStartingTool = rectangle
+    settings.editorFixedTool = rectangle
     settings[.editorColor] = blue
     settings[.editorStep] = .extraLarge
 
@@ -70,7 +71,7 @@ struct EditorStartTests {
   func marking() async throws {
     let highlighter = try #require(EditorTool.all.first { $0.key == "h" })
     let settings = InMemoryCropt(settings: store).controller.settings
-    settings.editorStartingTool = highlighter
+    settings.editorFixedTool = highlighter
     settings[.editorColor] = .black
     settings[.editorStep] = .extraSmall
 
@@ -84,18 +85,97 @@ struct EditorStartTests {
     #expect(editor.style.thickness == 1)
   }
 
-  @Test("What the user changes in one Editor does not change how the next one starts")
-  func oneEditorOnly() async throws {
-    let cropt = InMemoryCropt(screen: screen)
+  @Test("The next Editor starts as the user left the last one, also after a restart")
+  func remembered() async throws {
+    let first = try await openEditor(in: InMemoryCropt(screen: screen, settings: store))
+    first.restyle {
+      $0.color = .black
+      $0[.arrow] = .double
+    }
+    let large = try #require(first.styleControls.sizes?.options.last)
+    first.restyle { $0.thickness = large.value }
+    first.chooseTool(withKey: "t")
+    first.restyle {
+      $0[.textStyle] = .plainLetters
+      $0.thickness = 24
+    }
+    first.chooseTool(withKey: "n")
+    first.chooseTool(withKey: "c")
+    first.applyCrop()
+
+    let next = try await openEditor(in: InMemoryCropt(screen: screen, settings: store))
+
+    #expect(next.tool.key == "n", "Crop is never the start")
+    next.chooseTool(withKey: "a")
+    #expect(next.style.color == .black)
+    #expect(next.style[.arrow] == .double)
+    #expect(next.sizeTitle == large.title)
+    next.chooseTool(withKey: "l")
+    #expect(next.style.color == .black, "It shares the colour")
+    #expect(next.sizeTitle == "Medium")
+    next.chooseTool(withKey: "t")
+    #expect(next.style[.textStyle] == .plainLetters)
+    #expect(next.sizeTitle == "24 pt")
+  }
+
+  @Test("The size is remembered as a step, so it fits an image of another size")
+  func rememberedStep() async throws {
+    let first = try await openEditor(in: InMemoryCropt(screen: screen, settings: store))
+    first.restyle { $0.thickness = first.styleControls.sizes?.options.last?.value ?? 0 }
+
+    let retina = InMemoryScreen(images: [1: try KnownImage.make(width: 200, height: 100)])
+    let cropt = InMemoryCropt(screen: retina, settings: store)
+    await cropt.capture(
+      CGRect(x: 0, y: 0, width: 100, height: 50),
+      on: Display(id: 1, size: CGSize(width: 100, height: 50), scale: 2))
+    let next = try await cropt.editNewestThumbnail()
+
+    #expect(next.sizeTitle == "Extra large")
+    #expect(next.style.thickness > 1.5 * first.style.thickness)
+  }
+
+  @Test("Escape leaves the tool, but the next Editor still starts with it")
+  func escape() async throws {
+    let cropt = InMemoryCropt(screen: screen, settings: store)
     let first = try await openEditor(in: cropt)
-    first.chooseTool(withKey: "a")
-    first.restyle { $0.color = .black }
+    first.chooseTool(withKey: "l")
+    first.stepBack()
+    #expect(first.tool == .select)
 
-    let second = try await openEditor(in: cropt)
+    #expect(try await openEditor(in: cropt).tool.key == "l")
+  }
 
-    #expect(second.tool == .select)
-    second.chooseTool(withKey: "a")
-    #expect(second.style.color == .red)
+  @Test("A fixed tool wins over the last one, and can be taken back")
+  func fixed() async throws {
+    let cropt = InMemoryCropt(screen: screen, settings: store)
+    cropt.controller.settings.editorFixedTool = EditorTool.all.first { $0.key == "r" }
+    let first = try await openEditor(in: cropt)
+    #expect(first.tool.key == "r")
+    first.chooseTool(withKey: "l")
+
+    #expect(try await openEditor(in: cropt).tool.key == "r")
+    cropt.controller.settings.editorFixedTool = nil
+    #expect(try await openEditor(in: cropt).tool.key == "l")
+  }
+
+  @Test("A colour and a size from the settings count for every kind again")
+  func settingsWin() async throws {
+    let cropt = InMemoryCropt(screen: screen, settings: store)
+    let first = try await openEditor(in: cropt)
+    first.chooseTool(withKey: "n")
+    first.restyle {
+      $0.color = .red
+      $0.thickness = first.styleControls.sizes?.options.first?.value ?? 0
+    }
+    cropt.controller.settings.chooseEditorColor(.black)
+    cropt.controller.settings.chooseEditorStep(.extraLarge)
+
+    let next = try await openEditor(in: cropt)
+
+    #expect(next.style.color == .black)
+    #expect(next.sizeTitle == "Extra large")
+    next.chooseTool(withKey: "h")
+    #expect(next.style.color != .black, "The highlighter keeps its own colour")
   }
 
   @Test("Every tool of the toolbar can be the first one, except the crop")
@@ -111,6 +191,6 @@ struct EditorStartTests {
 
     let editor = try await openEditor(in: InMemoryCropt(screen: screen, settings: store))
 
-    #expect(editor.tool == .select)
+    #expect(editor.tool.key == "a")
   }
 }

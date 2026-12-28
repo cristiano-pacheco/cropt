@@ -290,7 +290,7 @@ final class EditorCanvas: NSView {
       if press == nil { NSCursor.openHand.set() }
       return
     }
-    if nudgeCrop(with: event) { return }
+    if nudge(with: event) { return }
     // Turns Escape and Return into commands, and letters into text.
     interpretKeyEvents([event])
   }

@@ -124,10 +124,9 @@ extension EditorCanvas {
     return true
   }
 
-  /// Moves the crop when `event` is an arrow key: by 1 pixel, with ⇧ by 10, and with ⌥ only its
-  /// right and bottom edges. Returns whether it did.
-  func nudgeCrop(with event: NSEvent) -> Bool {
-    guard editor.isCropping else { return false }
+  /// Moves the crop or the selected Annotation when `event` is an arrow key: by 1 pixel, and with ⇧
+  /// by 10. With ⌥, only the right and bottom edges of the crop move. Returns whether it was one.
+  func nudge(with event: NSEvent) -> Bool {
     var distance: CGVector
     switch event.specialKey {
     case .leftArrow: distance = CGVector(dx: -1, dy: 0)
@@ -139,8 +138,12 @@ extension EditorCanvas {
     if event.modifierFlags.contains(.shift) {
       distance = CGVector(dx: distance.dx * 10, dy: distance.dy * 10)
     }
-    editor.nudgeCrop(
-      by: distance, resizing: event.modifierFlags.contains(.option), at: event.timestamp)
+    if editor.isCropping {
+      editor.nudgeCrop(
+        by: distance, resizing: event.modifierFlags.contains(.option), at: event.timestamp)
+    } else {
+      editor.nudgeSelection(by: distance, at: event.timestamp)
+    }
     return true
   }
 }
@@ -149,6 +152,7 @@ extension DragModifiers {
   init(_ flags: NSEvent.ModifierFlags) {
     self = []
     if flags.contains(.shift) { insert(.shift) }
+    if flags.contains(.option) { insert(.option) }
     if flags.contains(.command) { insert(.command) }
   }
 }

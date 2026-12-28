@@ -11,7 +11,7 @@ import CoreGraphics
 /// A clear box only leaves the darkening out. It never draws the image again, so what a Redaction
 /// or a filled rectangle hides stays hidden in it, above and below.
 struct SpotlightAnnotation: BoxShaped {
-  let id = AnnotationID()
+  var id = AnnotationID()
   var box: CGRect
   /// There is nothing to choose, because the darkening belongs to all Spotlights.
   var style: AnnotationStyle
