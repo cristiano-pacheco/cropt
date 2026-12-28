@@ -87,9 +87,18 @@ public struct AppMessage: Equatable, Sendable {
       text: """
         You have not saved \(them), copied \(them) as an image or dragged \(them) into another \
         app, or you edited \(them) afterwards. Quitting also closes pins, ends a scrolling capture and deletes copied files. Cropt \
-        keeps no history, so you cannot get \(them) back.
+        keeps nothing after it quits, so you cannot get \(them) back.
         """,
       actionTitle: "Quit and Discard", dismissTitle: "Cancel", isDestructive: true)
+  }
+
+  /// Closing all `count` Thumbnails would lose those that Recently Closed has no room for.
+  static func closingLosesCaptures(_ count: Int, kept: Int) -> AppMessage {
+    AppMessage(
+      title: "Close all \(count) captures?",
+      text:
+        "Cropt can bring back only the last \(kept). The others are lost if you did not save them.",
+      actionTitle: "Close All", dismissTitle: "Cancel", isDestructive: true)
   }
 
   static let dragFailed = AppMessage(
