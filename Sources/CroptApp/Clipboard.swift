@@ -14,7 +14,8 @@ final class Clipboard: ClipboardWriting {
   }
 
   func write(_ content: ClipboardContent) -> Bool {
-    pasteboard.clearContents()
+    // Empties the clipboard too. macOS keeps the option until something else is copied.
+    pasteboard.prepareForNewContents(with: content.isOfferedToOtherDevices ? [] : .currentHostOnly)
     written = nil
     // Written as a URL object, so macOS also lets sandboxed apps read the file they paste.
     if let file = content.file, !pasteboard.writeObjects([file as NSURL]) { return false }

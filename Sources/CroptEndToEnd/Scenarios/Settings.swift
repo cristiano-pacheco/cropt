@@ -26,6 +26,27 @@ extension Scenario {
       try check(user.mac.folder.files.first?.pathExtension, is: "jpg", "the kind of file")
     },
 
+    // On the large screen, where the General tab does not have to scroll.
+    Scenario("Copies stay on this Mac until the user offers them", showing: .light) { user in
+      try user.mac.settings.set(.closesAfterExport, to: false)
+      let picture = try await user.captureArea()
+      try await user.click("Copy", in: user.thumbnail())
+      try check(try await user.copiedPicture(), is: picture, "the copied image")
+      try check(user.mac.clipboard.isOfferedToOtherDevices, is: false, "it is offered")
+
+      try await user.chooseFromMenuBar("Settings…")
+      let settings = try await user.window("General")
+      try await user.click("Offer copies to your other Apple devices", in: settings)
+      await user.pressCommand("w")
+      // The button says "Copied" for a moment.
+      try await user.letTimePass(.seconds(2))
+      try await user.click("Copy", in: user.thumbnail())
+      try await user.wait(for: "a copy for other devices") {
+        user.mac.clipboard.isOfferedToOtherDevices == true
+      }
+      try check(try await user.copiedPicture(), is: picture, "the image copied again")
+    },
+
     Scenario("Hide the icon in the menu bar and bring it back") { user in
       try await user.chooseFromMenuBar("Settings…")
       let settings = try await user.window("General")

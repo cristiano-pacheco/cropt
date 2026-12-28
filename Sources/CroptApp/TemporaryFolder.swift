@@ -32,11 +32,15 @@ final class TemporaryFolder: TemporaryFileStoring {
   private nonisolated static func write(
     _ data: Data, named name: String, inNewFolderOf folder: URL
   ) throws -> URL {
+    // Only this user may open the folders, even if the sandbox is ever turned off.
+    let onlyThisUser: [FileAttributeKey: Any] = [.posixPermissions: 0o700]
+    try FileManager.default.createDirectory(
+      at: folder, withIntermediateDirectories: true, attributes: onlyThisUser)
+    excludeFromBackups(folder)
     // A random name that is never used twice, so no app ever finds another image in its place.
     let ownFolder = folder.appending(component: UUID().uuidString, directoryHint: .isDirectory)
-    // Only this user may open the folders, even if the sandbox is ever turned off.
     try FileManager.default.createDirectory(
-      at: ownFolder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+      at: ownFolder, withIntermediateDirectories: true, attributes: onlyThisUser)
     let file = ownFolder.appending(component: name)
     do {
       try data.write(to: file, options: .withoutOverwriting)
@@ -46,6 +50,18 @@ final class TemporaryFolder: TemporaryFileStoring {
       throw error
     }
     return file
+  }
+
+  /// Keeps `folder`, with everything in it, out of Time Machine backups. An image that a drop or a
+  /// crash leaves behind would otherwise live on in a backup after Cropt deletes it.
+  ///
+  /// `write` calls it every time, because `removeAll` deletes the folder and its mark with it.
+  private nonisolated static func excludeFromBackups(_ folder: URL) {
+    var folder = folder
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    // A drag or a copy matters more than the mark, so a failure does not stop it.
+    try? folder.setResourceValues(values)
   }
 
   func isUnchanged(_ file: URL) -> Bool {

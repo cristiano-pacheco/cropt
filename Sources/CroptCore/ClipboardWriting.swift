@@ -7,6 +7,8 @@ public struct ClipboardContent: Equatable, Sendable {
   public let png: Data?
   /// A file with the image.
   public let file: URL?
+  /// Whether macOS may offer it to the user's other Apple devices.
+  public let isOfferedToOtherDevices: Bool
 }
 
 /// What Cropt needs from the clipboard.
@@ -40,4 +42,11 @@ public enum CopyMode: String, CaseIterable, Codable, Sendable {
 extension SettingKey where Value == CopyMode {
   /// What copying puts on the clipboard.
   public static var copyMode: Self { Self("copyMode", default: .image) }
+}
+
+extension SettingKey where Value == Bool {
+  /// Whether macOS may offer copied images to the user's other Apple devices.
+  public static var offersCopiesToOtherDevices: Self {
+    Self("offersCopiesToOtherDevices", default: false)
+  }
 }

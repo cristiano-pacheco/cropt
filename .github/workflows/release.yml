@@ -27,8 +27,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # The preflight looks for the commit in main.
 
-      - name: Check the tag and the signing secrets
+      - name: Check the tag, the commit and the signing secrets
         id: preflight
         env:
           # Only whether each secret exists. The values stay out of this step.

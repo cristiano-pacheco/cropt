@@ -3,6 +3,8 @@
 #   GITHUB_REF_TYPE, GITHUB_REF_NAME            set by GitHub
 #   HAS_CERTIFICATE, HAS_CERTIFICATE_PASSWORD   "true" when each secret exists, never its value
 #
+# It also needs the history of main, so the checkout uses `fetch-depth: 0`.
+#
 # Prints `label`, `identity` and `prerelease`, one `name=value` per line. Messages go to stderr.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -28,6 +30,16 @@ if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
   [[ "$label" == *-* ]] || prerelease="false"
 fi
 
+# Only code in main may get the certificate. The full name of the ref matters: a tag called
+# "origin/main" would win over the short name.
+main="refs/remotes/origin/main"
+git rev-parse --verify --quiet "$main^{commit}" >/dev/null ||
+  fail "the checkout has no $main. It needs fetch-depth: 0"
+in_main=true
+git merge-base --is-ancestor HEAD "$main" || in_main=false
+[[ "$in_main" == "true" || "$GITHUB_REF_TYPE" != "tag" ]] ||
+  fail "tag $GITHUB_REF_NAME is on a commit that is not in main"
+
 case "$HAS_CERTIFICATE$HAS_CERTIFICATE_PASSWORD" in
   truetrue) identity="Cropt Signing" ;;
   falsefalse)
@@ -38,6 +50,12 @@ case "$HAS_CERTIFICATE$HAS_CERTIFICATE_PASSWORD" in
     ;;
   *) fail "only one of the two signing secrets is set" ;;
 esac
+
+# A rehearsal of another branch still builds, but without the certificate.
+if [[ "$in_main" != "true" && "$identity" != "-" ]]; then
+  identity="-"
+  echo "::warning::This commit is not in main. The DMG is signed ad-hoc." >&2
+fi
 
 echo "label=$label"
 echo "identity=$identity"
