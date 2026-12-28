@@ -11,17 +11,23 @@ struct MarkOutline {
   private let blur: CGFloat
   private let color: CGColor
 
-  /// `unit` is how large the parts of the mark are, such as the shaft of an arrow. Returns `nil`
-  /// when `style` has no outline.
-  init?(of style: AnnotationStyle, unit: CGFloat) {
+  /// `unit` is how large the parts of the mark are, such as the shaft of an arrow, and `edge` how
+  /// many of them the edge is wide. An edge of 0 leaves only the shadow. Returns `nil` when `style`
+  /// has no outline.
+  init?(of style: AnnotationStyle, unit: CGFloat, edge: CGFloat = 0.09) {
     guard let least = style.leastOutline else { return nil }
-    width = max(0.09 * unit, least)
+    width = edge > 0 ? max(edge * unit, least) : 0
     drop = 0.15 * unit
     blur = 0.6 * unit
     color =
       style.color.brightness > 0.75
       ? CGColor(srgbRed: 43 / 255, green: 43 / 255, blue: 48 / 255, alpha: 1)
       : CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
+  }
+
+  /// The outline of a line that is `width` thick.
+  init?(ofLine style: AnnotationStyle, width: CGFloat) {
+    self.init(of: style, unit: 1.5 * width)
   }
 
   /// What a mark that covers `area` covers with its outline and shadow.
@@ -51,6 +57,24 @@ extension AnnotationCanvas {
     hypot(context.ctm.c, context.ctm.d)
   }
 
+  /// Draws a line along `path` in the colour of `style`, with round ends.
+  func stroke(_ path: CGPath, width: CGFloat, style: AnnotationStyle) {
+    context.setLineCap(.round)
+    context.setLineJoin(.round)
+    if let outline = MarkOutline(ofLine: style, width: width) {
+      context.saveGState()
+      outline.prepare(self)
+      context.setLineWidth(width + 2 * outline.width)
+      context.addPath(path)
+      context.strokePath()
+      context.restoreGState()
+    }
+    context.setStrokeColor(style.color.cgColor)
+    context.setLineWidth(width)
+    context.addPath(path)
+    context.strokePath()
+  }
+
   /// Fills `path` with the colour of `style`. `unit` is how large its parts are.
   func fill(_ path: CGPath, unit: CGFloat, style: AnnotationStyle) {
     if let outline = MarkOutline(of: style, unit: unit) {
@@ -71,4 +95,10 @@ extension AnnotationCanvas {
 extension AnnotationColor {
   /// How bright the eye finds it, from 0 to 1.
   var brightness: Double { 0.299 * red + 0.587 * green + 0.114 * blue }
+
+  /// Black or white, whichever is easier to read on this colour. White letters win on red and blue:
+  /// the eye sees more contrast there than the formula of WCAG 2 says.
+  var contrasting: AnnotationColor {
+    brightness > 0.6 ? .black : Self(red: 1, green: 1, blue: 1)
+  }
 }

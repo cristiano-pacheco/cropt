@@ -14,7 +14,7 @@ public struct TypingField {
   public let font: CTFont
   /// How far each line is from the next, in pixels of the image.
   public let lineHeight: CGFloat
-  /// Where the text is, in pixels of the original image.
+  /// Where the letters are, in pixels of the original image. A box around them is larger.
   public let box: CGRect
   /// The colour of the letters.
   public let color: AnnotationColor
@@ -24,8 +24,8 @@ public struct TypingField {
     self.text = text.text
     font = text.font
     lineHeight = TextAnnotation.lineHeight(of: font)
-    box = text.box
-    color = text.style.color
+    box = text.letterBox
+    color = text.letterColor
   }
 
   /// Prepares text from another app: it keeps its lines, and loses what cannot be seen or placed.
@@ -56,7 +56,7 @@ struct Typing {
   init(in text: TextAnnotation, of content: EditorContent) {
     before = content
     self.text = text
-    start = text.origin
+    start = text.start
     let isNew = content.annotation(text.id) == nil
     area = isNew ? content.crop : content.crop.union(text.box)
     change { _ in }
@@ -65,10 +65,11 @@ struct Typing {
   /// Changes the text, and moves it back into the image when it grew past the edge.
   mutating func change(_ body: (inout TextAnnotation) -> Void) {
     body(&text)
-    let size = text.box.size
+    text.start = start
+    let box = text.box
     text.origin = CGPoint(
-      x: max(area.minX, min(start.x, area.maxX - size.width)),
-      y: max(area.minY, min(start.y, area.maxY - size.height)))
+      x: max(area.minX, min(box.minX, area.maxX - box.width)),
+      y: max(area.minY, min(box.minY, area.maxY - box.height)))
   }
 
   /// The content with what is written so far. A text without letters is not in it.

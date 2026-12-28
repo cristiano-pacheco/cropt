@@ -18,8 +18,8 @@ struct HighlighterAnnotation: Freehand {
 
   /// How much of the colour light places get. With more, dark grey text would be hard to read.
   private static let strengthOnLight = 0.33
-  /// The same for dark places. With more, light grey text would be.
-  private static let strengthOnDark = 0.2
+  /// The same for dark places. With less, the colour could hardly be seen there.
+  private static let strengthOnDark = 0.3
 
   func draw(on canvas: AnnotationCanvas) {
     let context = canvas.context

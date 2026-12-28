@@ -11,6 +11,9 @@ struct EditorHighlighterTests {
   struct Text: Sendable {
     let ink: UInt8
     let paper: UInt8
+    /// The blue of the paper, when it is not grey.
+    var paperBlue: UInt8?
+    var wanted = 4.5
   }
 
   /// An Editor with the highlighter, on an image of 90 x 60 pixels with vertical bars of `text`: 10
@@ -20,7 +23,8 @@ struct EditorHighlighterTests {
     for _ in 0..<60 {
       for column in 0..<90 {
         let level = column / 10 % 2 == 0 ? text.paper : text.ink
-        bytes.append(contentsOf: [level, level, level, 255])
+        let isPaper = column / 10 % 2 == 0
+        bytes.append(contentsOf: [level, level, isPaper ? text.paperBlue ?? level : level, 255])
       }
     }
     let image = try KnownImage.make(width: 90, height: 60, bytes: NSData(data: bytes))
@@ -62,7 +66,11 @@ struct EditorHighlighterTests {
 
   @Test(
     "Grey text stays legible too",
-    arguments: [Text(ink: 0x59, paper: 255), Text(ink: 0xAA, paper: 0x1E)],
+    arguments: [
+      Text(ink: 0x59, paper: 255), Text(ink: 0xE0, paper: 0x1D, paperBlue: 0x24),
+      // Dim text on dark gives way a little, so that the mark can be seen at all.
+      Text(ink: 0xAA, paper: 0x1E, wanted: 3),
+    ],
     AnnotationColor.palette.map(\.color))
   func legibleGrey(text: Text, color: AnnotationColor) async throws {
     let made = try await open(text)
@@ -72,7 +80,7 @@ struct EditorHighlighterTests {
     let row = try await made.cropt.exportedRows(of: made.editor)[30]
 
     // Black can only take light away, so it costs light text more than the other colours do.
-    #expect(contrast(row[45], row[55]) >= (color == .black ? 3 : 4.5))
+    #expect(contrast(row[45], row[55]) >= (color == .black ? 3 : text.wanted))
   }
 
   @Test(
