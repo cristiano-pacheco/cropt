@@ -80,6 +80,26 @@ extension Scenario {
       try check(saved, is: try await picture.with([text]), "the file")
     },
 
+    Scenario("Change the look and the size of a text while typing it") { user in
+      let picture = try await user.captureArea()
+      let editor = try await user.edit()
+      try await editor.choose("Text")
+      try await editor.click(at: CGPoint(x: 100, y: 120))
+      await user.type("let")
+      try await user.click("Code label", in: editor)
+      try await user.click("Font size: 24 pt", in: editor)
+      try await user.click("Yellow", in: editor)
+      await user.type(" x")
+      await user.press(.escape)
+
+      try await user.click("Save", in: editor)
+      var text = user.text("let x", clickedAt: CGPoint(x: 100, y: 120), on: picture)
+      text.style[.textStyle] = .codeLabel
+      text.style.color = try color("Yellow")
+      text.style.thickness = 24 * user.mac.screen.scale
+      try check(await user.savedPicture(), is: try await picture.with([text]), "the file")
+    },
+
     Scenario("Draw on an enlarged image") { user in
       let picture = try await user.captureArea()
       let editor = try await user.edit()

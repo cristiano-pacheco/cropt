@@ -13,7 +13,10 @@ struct EditorCounterTests {
   private func desk(at places: [(x: CGFloat, y: CGFloat)]) async throws -> WritingDesk {
     let desk = try await WritingDesk()
     #expect(desk.editor.chooseTool(withKey: "n"))
-    desk.editor.restyle { $0.thickness = 40 }
+    desk.editor.restyle {
+      $0.thickness = 40
+      $0.leastOutline = nil
+    }
     for place in places { desk.click(place.x, place.y) }
     return desk
   }

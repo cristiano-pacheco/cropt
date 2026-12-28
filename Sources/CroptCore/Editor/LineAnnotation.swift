@@ -15,6 +15,10 @@ struct LineAnnotation: LineShaped {
   }
 
   var bounds: CGRect {
+    MarkOutline(ofLine: style, width: style.thickness)?.bounds(around: drawnArea) ?? drawnArea
+  }
+
+  var drawnArea: CGRect {
     path.boundingBox.insetBy(dx: -style.thickness / 2, dy: -style.thickness / 2)
   }
 
@@ -23,11 +27,7 @@ struct LineAnnotation: LineShaped {
   }
 
   func draw(on canvas: AnnotationCanvas) {
-    canvas.context.setStrokeColor(style.color.cgColor)
-    canvas.context.setLineWidth(style.thickness)
-    canvas.context.setLineCap(.round)
-    canvas.context.addPath(path)
-    canvas.context.strokePath()
+    canvas.stroke(path, width: style.thickness, style: style)
   }
 }
 
