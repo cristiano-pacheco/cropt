@@ -8,9 +8,9 @@ You need an Apple Silicon Mac with macOS 26 or newer and the Command Line Tools 
 
 | Command | What it does |
 | --- | --- |
-| `scripts/check.sh` | Checks formatting, builds and runs the tests. It must pass before every merge. GitHub runs it on every push. |
+| `scripts/check.sh` | Checks formatting, builds and runs the tests. It must pass before every merge. |
 | `swift format --in-place --recursive Package.swift Sources Tests` | Fixes formatting. |
-| `scripts/e2e.sh` | Uses the whole app from end to end. See [Use the app from end to end](#use-the-app-from-end-to-end). GitHub runs it on every push too. |
+| `scripts/e2e.sh` | Uses the whole app from end to end. See [Use the app from end to end](#use-the-app-from-end-to-end). |
 | `scripts/bundle.sh` | Builds, signs and verifies `dist/Cropt.app`. |
 | `scripts/dmg.sh` | Does the same and packs the app in a DMG. See [releasing](docs/releasing.md). |
 | `open dist/Cropt.app` | Starts Cropt. Its icon appears in the menu bar. |
