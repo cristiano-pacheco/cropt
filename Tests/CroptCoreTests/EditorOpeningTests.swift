@@ -531,20 +531,21 @@ struct EditorOpeningTests {
     #expect(!thumbnail.buttons.contains { $0.title == "Saved" })
   }
 
-  @Test("During a save, saving the same image again does nothing, and a changed one is saved too")
+  @Test("During a save, only a changed image is saved again")
   func saveAgain() async throws {
     await cropt.capture(CGRect(x: 0, y: 0, width: 40, height: 40))
     let editor = try await cropt.editNewestThumbnail()
-    var second: Task<Void, Never>?
+    var clicks: [Task<Void, Never>] = []
     folders.whileWriting = { [weak folders] in
       folders?.whileWriting = nil
-      await cropt.controller.perform(.save, in: editor)
+      clicks.append(Task { await cropt.controller.perform(.save, in: editor) })
+      for _ in 0..<10 { await Task.yield() }
       editor.chooseCropRatio(.wide)
-      second = Task { await cropt.controller.perform(.save, in: editor) }
+      clicks.append(Task { await cropt.controller.perform(.save, in: editor) })
     }
 
     await cropt.controller.perform(.save, in: editor)
-    await second?.value
+    for click in clicks { await click.value }
 
     let heights = try folders.files.values.map { try KnownImage.decode($0).height }.sorted()
     #expect(heights == [Int(editor.content.crop.height), 40])
