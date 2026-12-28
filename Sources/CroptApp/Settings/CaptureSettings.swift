@@ -6,8 +6,8 @@ struct CaptureSettings: View {
   let settings: AppSettings
 
   var body: some View {
-    Form {
-      Section("Selecting an Area") {
+    SettingsPage {
+      SettingsSection("Selecting an Area") {
         Toggle("Show a crosshair", isOn: settings.binding(.showsCrosshair))
         Toggle("Show a magnifier", isOn: settings.binding(.showsMagnifier))
         Toggle("Freeze the screen", isOn: settings.binding(.freezesScreen))
@@ -16,18 +16,17 @@ struct CaptureSettings: View {
             + "captures without the Self-Timer. Scrolling captures use only the crosshair and the "
             + "magnifier, and window captures use none of these.")
       }
-      Section("File") {
-        Picker("Format", selection: settings.binding(.imageFormat)) {
-          ForEach(ImageFormat.allCases, id: \.self) { Text($0.title) }
-        }
-        .pickerStyle(.segmented)
+      SettingsSection("File") {
+        SettingsChoice(
+          title: "Format", options: ImageFormat.allCases.map { ($0, $0.title) },
+          chosen: settings.binding(.imageFormat))
         SettingsNote("PNG keeps every pixel exact. JPG makes smaller files.")
       }
-      Section("Window Capture") {
+      SettingsSection("Window Capture") {
         Toggle("Include the window’s shadow", isOn: settings.binding(.includesShadow))
         SettingsNote("What is outside the window is transparent in a PNG and white in a JPG.")
       }
-      Section("Self-Timer") {
+      SettingsSection("Self-Timer") {
         let seconds = settings[.selfTimerSeconds]
         Stepper(
           "Wait \(seconds) \(seconds == 1 ? "second" : "seconds")",

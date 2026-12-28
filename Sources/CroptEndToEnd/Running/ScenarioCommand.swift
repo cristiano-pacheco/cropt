@@ -5,6 +5,7 @@ struct ScenarioCommand {
   let job: Runner.Job
   let temporaryFolder: URL
   let evidence: URL
+  let approval: Approval?
 
   struct Run {
     let result: ScenarioProcess.Result
@@ -45,6 +46,7 @@ struct ScenarioCommand {
       "--scenario", job.scenario.name, "--scale", String(job.scale), "--evidence", path(evidence),
       "--folder", path(temporaryFolder),
     ]
+    if let approval { process.arguments? += ["--approve"] + approval.names }
     // A file and not a pipe, because a full pipe would stop the scenario.
     let log = temporaryFolder.appending(component: "output.txt")
     try Data().write(to: log)

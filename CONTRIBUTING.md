@@ -285,6 +285,17 @@ Scenario("Draw an arrow and save it") { user in
 - The user cannot click what another window covers. Bring the window to the front first, as a person would.
 - For a bug that another ticket will repair, put the check in `user.knownFailure`, with a part of today's message. The run names it, and fails once the bug is gone or changes, so somebody removes the mark.
 
+### Pictures of the interface
+
+The scenarios in `Pictures.swift` compare every surface with an approved picture in `Tests/Pictures`, at 1x and 2x, on the example app in `ExampleScreen.swift`. A pixel may differ as much as the smooth edge of a letter does on another Mac. An icon that moved 2 points, is missing or has another colour fails.
+
+```sh
+scripts/e2e.sh Pictures                  # Only these.
+scripts/e2e.sh --approve editor/idle     # Accepts this picture as it is now. A folder works too: editor.
+```
+
+Look at the `-actual` picture in `.build/e2e` before you approve it, at both scales. A picture is a decision about the design, so `--approve` does not run in the CI. Check a new picture with `--rounds 10`: what blinks, fades or is random must not be in it.
+
 When a scenario fails, the message says what was wrong, what was on screen and what the user had done. `.build/e2e` has the wanted and the actual image and a picture of each window. GitHub keeps the folder for a week.
 
 After every scenario, the app quits and must leave no temporary file behind. A few scenarios have `focus: .real`. They show windows and take the keyboard, to prove what the others only imitate. GitHub runs them with `scripts/e2e.sh --real-focus`. Do not use your Mac while you run them.

@@ -22,6 +22,9 @@ struct Options {
                       Mac meanwhile
       --keep          keep the pictures in .build/e2e also when nothing fails
       --list          show the names
+      --approve [picture ...]
+                      accept how Cropt looks now, for all pictures or only for those named, such
+                      as editor/arrow or editor. Look at each one before you commit it
     """
 
   private(set) var command = Command.runAll
@@ -35,6 +38,8 @@ struct Options {
   var evidence: URL {
     chosenEvidence ?? URL(filePath: focus == .real ? ".build/e2e-real-focus" : ".build/e2e")
   }
+  /// Which pictures become the new references, when the user asked for that.
+  private(set) var approval: Approval?
   private var chosenEvidence: URL?
   private var chosenScale: Int?
   private var filter = ""
@@ -42,7 +47,10 @@ struct Options {
 
   var chosen: [Scenario] {
     Scenario.all.filter {
-      $0.focus == focus && (filter.isEmpty || $0.name.localizedCaseInsensitiveContains(filter))
+      // Only those that show an example take pictures.
+      if approval != nil { return $0.example != nil }
+      return $0.focus == focus
+        && (filter.isEmpty || $0.name.localizedCaseInsensitiveContains(filter))
     }
   }
 
@@ -67,6 +75,11 @@ struct Options {
       case "--keep": keepsPictures = true
       case "--real-focus": focus = .real
       case "--another-app": command = .beAnotherApp
+      case "--approve":
+        guard ProcessInfo.processInfo.environment["CI"] == nil else {
+          throw Failure("a person has to look at each picture, so --approve does not run in CI")
+        }
+        approval = Approval(names: [])
       case "--rounds": rounds = try number(argument)
       case "--scale": chosenScale = try number(argument)
       case "--evidence": chosenEvidence = try folder(argument)
@@ -78,7 +91,12 @@ struct Options {
         }
         command = .runOne(scenario)
       case _ where argument.hasPrefix("-"): throw Failure("unknown option \(argument)")
-      default: filter = argument
+      default:
+        if let approval {
+          self.approval = Approval(names: approval.names + [argument])
+        } else {
+          filter = argument
+        }
       }
     }
     if case .runAll = command, chosen.isEmpty { throw Failure("no scenario has that in its name") }

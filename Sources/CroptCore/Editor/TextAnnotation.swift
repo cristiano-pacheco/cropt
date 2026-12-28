@@ -1,7 +1,7 @@
 import CoreGraphics
 import CoreText
 
-/// What the user wrote on the image. It has as many lines as the user made: it never breaks one.
+/// What the user wrote on the image. A line that would leave the image goes on in the next one.
 struct TextAnnotation: ScaledFromCorners {
   var id = AnnotationID()
   var text: String
@@ -10,6 +10,8 @@ struct TextAnnotation: ScaledFromCorners {
   var start: CGPoint
   /// `thickness` is the size of the font.
   var style: AnnotationStyle
+  /// How wide a line of letters can be, or `nil` when only the user ends lines.
+  var lineLimit: CGFloat?
 
   static let sizeLimits: ClosedRange<CGFloat> = 8...512
   static var usualSize: CGFloat { 3.6 }
@@ -67,14 +69,17 @@ struct TextAnnotation: ScaledFromCorners {
   private var lines: [CTLine] {
     let font = font
     return text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
-      .map { Lettering.line(String($0), font: font, color: letterColor) }
+      .flatMap {
+        Lettering.lines(String($0), font: font, color: letterColor, limit: lineLimit)
+      }
   }
 
   /// The lines of text, without the box around them.
   var letterBox: CGRect { letterBox(of: lines) }
 
   private func letterBox(of lines: [CTLine]) -> CGRect {
-    let width = lines.map(\.width).max() ?? 0
+    // The spaces at the end of a line can go beyond the limit.
+    let width = min(lines.map(\.width).max() ?? 0, lineLimit ?? .infinity)
     return CGRect(
       x: start.x, y: start.y, width: max(1, width.rounded(.up)),
       height: Self.lineHeight(of: font) * CGFloat(lines.count))
@@ -84,9 +89,11 @@ struct TextAnnotation: ScaledFromCorners {
 
   private func box(around letters: CGRect) -> CGRect {
     guard hasBox else { return letters }
-    return letters.insetBy(
-      dx: -(0.35 * style.thickness).rounded(), dy: -(0.12 * style.thickness).rounded())
+    return letters.insetBy(dx: -margin, dy: -(0.12 * style.thickness).rounded())
   }
+
+  /// From the letters to the side of their box.
+  var margin: CGFloat { hasBox ? (0.35 * style.thickness).rounded() : 0 }
 
   var origin: CGPoint {
     get { box.origin }
@@ -112,6 +119,11 @@ struct TextAnnotation: ScaledFromCorners {
   }
 
   var selectionFrame: CGRect? { box }
+
+  /// Larger letters need longer lines, so the same words stay in each line.
+  mutating func sizeChanged(from old: CGFloat) {
+    lineLimit = lineLimit.map { $0 * style.thickness / old }
+  }
 
   /// Where the baseline of each line begins.
   private func starts(of lines: [CTLine]) -> [CGPoint] {

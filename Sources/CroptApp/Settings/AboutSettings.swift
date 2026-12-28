@@ -4,8 +4,8 @@ import SwiftUI
 /// The About tab.
 struct AboutSettings: View {
   var body: some View {
-    Form {
-      Section {
+    SettingsPage {
+      SettingsSection {
         LabeledContent("Cropt") { value("Version \(version)") }
         LabeledContent("Created by") { value("Cristiano Pacheco") }
         LabeledContent("Licence") { value("Apache License 2.0") }
@@ -13,18 +13,18 @@ struct AboutSettings: View {
           LabeledContent("Source code") {
             // macOS opens it in the browser. Cropt itself has no access to the network.
             Link("github.com/cristiano-pacheco/cropt", destination: repository)
-              .foregroundStyle(Color(red: 0, green: 0.3, blue: 0.75))
+              .foregroundStyle(DesignColor.accent)
           }
         }
       }
-      Section {
+      SettingsSection {
         SettingsNote("Cropt never connects to the internet. The link opens in your browser.")
       }
     }
   }
 
   private func value(_ text: String) -> some View {
-    Text(text).foregroundStyle(.black).textSelection(.enabled)
+    Text(text).foregroundStyle(DesignColor.textSecondary).textSelection(.enabled)
   }
 
   /// From `Info.plist`, as in "1.2.0 (7)".

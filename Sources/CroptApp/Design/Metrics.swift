@@ -33,6 +33,8 @@ enum Metrics {
 
 /// The fonts of the interface. All are the system font.
 enum Typeface {
+  /// Text that is not in a control.
+  static var body: NSFont { .systemFont(ofSize: 13) }
   static var pill: NSFont { .systemFont(ofSize: 13, weight: .medium) }
   static var primaryPill: NSFont { .systemFont(ofSize: 13, weight: .semibold) }
   static var secondary: NSFont { .systemFont(ofSize: 12) }
@@ -56,6 +58,8 @@ struct Elevation {
   let opacity: Double
 
   static let pill = Self(y: 1, blur: 4, opacity: 0.13)
+  /// Under the cards of the settings.
+  static let card = Self(y: 1, blur: 3, opacity: 0.06)
   static let popover = Self(y: 6, blur: 20, opacity: 0.25)
   /// Under the image in the Editor.
   static let image = Self(y: 2, blur: 10, opacity: 0.18)
