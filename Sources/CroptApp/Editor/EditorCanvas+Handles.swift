@@ -4,9 +4,6 @@ import CroptCore
 /// What marks the selected Annotation. It is never part of the Export.
 extension EditorCanvas {
   private static let handleSize: CGFloat = 9
-  /// The colour `accent` of docs/design/design.md.
-  private static let handleColor = NSColor(
-    srgbRed: 11 / 255, green: 99 / 255, blue: 229 / 255, alpha: 1)
 
   func drawOverlay() {
     if editor.tool == .crop {
@@ -43,7 +40,7 @@ extension EditorCanvas {
     NSColor.white.setStroke()
     ring.lineWidth = 4
     ring.stroke()
-    Self.handleColor.setStroke()
+    DesignColor.accent.nsColor.setStroke()
     ring.lineWidth = 2
     ring.stroke()
   }
@@ -53,7 +50,7 @@ extension EditorCanvas {
     let disc = circle(at: position, diameter: 9)
     NSColor.white.setFill()
     disc.fill()
-    Self.handleColor.setStroke()
+    DesignColor.accent.nsColor.setStroke()
     disc.lineWidth = 2
     disc.stroke()
   }
