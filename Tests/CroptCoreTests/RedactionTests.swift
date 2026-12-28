@@ -183,16 +183,18 @@ struct RedactionTests {
     #expect(try await tileWidth(in: made.cropt.exportedRows(of: made.editor), of: low) == least)
   }
 
-  @Test("The starting style and tool from Settings make it no weaker", arguments: [0.01, 24])
-  func startingStyle(thickness: CGFloat) async throws {
+  @Test(
+    "The starting style and tool from Settings make it no weaker",
+    arguments: [MarkStep.extraSmall, .extraLarge])
+  func startingStyle(step: MarkStep) async throws {
     let usual = try await open(secret())
     hide(low, in: usual.editor, by: .pixelate)
     let least = try await tileWidth(in: usual.cropt.exportedRows(of: usual.editor), of: low)
 
     let store = InMemorySettings()
     let settings = InMemoryCropt(settings: store).controller.settings
-    settings.editorStartingTool = try #require(EditorTool.all.first { $0.key == "b" })
-    settings[.editorThickness] = thickness
+    settings.editorFixedTool = EditorTool.all.first { $0.key == "b" }
+    settings[.editorStep] = step
     settings[.editorColor] = .black
     let made = try await open(secret(), settings: store)
     #expect(made.editor.tool.key == "b")
@@ -206,13 +208,18 @@ struct RedactionTests {
 
   @Test("A higher box gets larger tiles, because it may hide large letters")
   func largeLetters() async throws {
-    let made = try await open(secret())
     for (height, width) in [(32, 8), (33, 16), (65, 32)] {
       let area = CGRect(x: 3, y: 3, width: 112, height: height)
-      hide(area, in: made.editor, by: .pixelate)
-      #expect(
-        try await tileWidth(in: made.cropt.exportedRows(of: made.editor), of: area) == width)
-      made.editor.undo()
+      // Two tiles side by side can get the same colour by chance and look like one. Each Capture has
+      // its own randomness, so that does not happen in all of them.
+      var widths: [Int] = []
+      for _ in 1...5 {
+        let made = try await open(secret())
+        hide(area, in: made.editor, by: .pixelate)
+        try await widths.append(
+          tileWidth(in: made.cropt.exportedRows(of: made.editor), of: area))
+      }
+      #expect(widths.min() == width)
     }
   }
 
@@ -221,8 +228,8 @@ struct RedactionTests {
     let made = try await open(secret())
     made.editor.chooseTool(withKey: "b")
     let advice = try #require(made.editor.styleControls.advice)
-    #expect(advice.contains("passwords"))
-    #expect(advice.contains("filled rectangle"))
+    #expect(advice.text.contains("passwords"))
+    #expect(advice.tool.title == "Filled Rectangle")
     made.editor.chooseTool(withKey: "r")
     #expect(made.editor.styleControls.advice == nil)
   }
@@ -527,16 +534,16 @@ struct RedactionTests {
     #expect(cropt.user.messages.isEmpty)
 
     let thumbnail = try #require(cropt.quickAccess.thumbnails.last)
-    try expectHidden(box, in: KnownImage.rows(of: thumbnail.preview), "The preview")
+    try expectHidden(box, in: KnownImage.rows(of: #require(thumbnail.preview)), "The preview")
     for wayOut in [WayOut.copyThumbnail, .saveThumbnail, .dragThumbnail] {
       try await expectHidden(inFile: wayOut.data(from: cropt, disk: disk), "\(wayOut)")
     }
     await cropt.controller.perform(.pin, on: thumbnail.id)
     let pin = try #require(cropt.pins.pins.last)
     try expectHidden(box, in: KnownImage.rows(of: pin.image), "The Pin")
-    // Opened again, the image has no Redaction to take away.
+    // Opened again, the Redaction is still an object, and still hides.
     let again = try await cropt.editNewestThumbnail()
-    #expect(again.content.annotations.isEmpty)
+    #expect(again.content.annotations.count == 1)
     try expectHidden(box, in: KnownImage.rows(of: again.windowImage()), "Edited again")
   }
 

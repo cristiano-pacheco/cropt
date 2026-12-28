@@ -10,6 +10,11 @@ extension SettingKey where Value == ThumbnailSize {
   public static var thumbnailSize: Self { Self("thumbnailSize", default: .medium) }
 }
 
+extension SettingKey where Value == Bool {
+  /// Whether the Thumbnail and the Editor close once the user copied, saved or dropped the image.
+  public static var closesAfterExport: Self { Self("closesAfterExport", default: true) }
+}
+
 extension AppSettings {
   /// Where the user wants the Thumbnails.
   var quickAccessLayout: QuickAccessLayout {
@@ -44,12 +49,12 @@ public enum ThumbnailSize: String, CaseIterable, Codable, Sendable {
   /// The name the user reads.
   public var title: String { rawValue.capitalized }
 
-  /// In points. Every size has room for the row of buttons.
+  /// In points. Every size has room for the buttons.
   var points: CGSize {
     switch self {
-    case .small: CGSize(width: 180, height: 144)
-    case .medium: CGSize(width: 220, height: 172)
-    case .large: CGSize(width: 300, height: 228)
+    case .small: CGSize(width: 168, height: 120)
+    case .medium: CGSize(width: 216, height: 152)
+    case .large: CGSize(width: 296, height: 208)
     }
   }
 }

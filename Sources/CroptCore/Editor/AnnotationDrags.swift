@@ -38,13 +38,18 @@ struct DrawingDrag<Kind: DrawnByDragging>: EditorDrag {
 
   var selection: AnnotationID? { new.id }
 
-  mutating func content(at point: CGPoint) -> EditorContent {
+  mutating func content(at point: CGPoint) -> EditorContent { content(at: point, with: []) }
+
+  mutating func content(at point: CGPoint, with modifiers: DragModifiers) -> EditorContent {
     var content = press.content
     guard start.isDrag(over: press.distance(to: point)) else { return content }
     var annotation = new
     // Both ends stay in what the user sees, so every handle is within reach.
-    annotation.resize(
-      with: Kind.drawingHandle, to: point.limited(to: content.crop))
+    if modifiers.contains(.shift) {
+      annotation.resizeEvenly(with: Kind.drawingHandle, to: point, within: content.crop)
+    } else {
+      annotation.resize(with: Kind.drawingHandle, to: point.limited(to: content.crop))
+    }
     guard annotation.drawnArea.intersects(content.crop) else { return content }
     content.annotations.append(annotation)
     return content
@@ -57,6 +62,11 @@ struct SelectionDrag: EditorDrag {
   private let original: any Annotation
   private let handle: AnnotationHandle?
   private var start: DragStart
+  /// Takes the place of the original in the hand of the user while ⌥ is held.
+  private let copyID = AnnotationID()
+  private var isCopying = false
+  /// Whether it was more than a click.
+  private(set) var hasMoved = false
 
   /// Takes hold of the topmost Annotation under the pointer, or of a handle of the selected one.
   /// Returns `nil` when there is neither.
@@ -65,10 +75,11 @@ struct SelectionDrag: EditorDrag {
     self.init(press, original: hit.annotation, handle: hit.handle)
   }
 
-  /// Takes hold only of a handle of the selected Annotation.
-  init?(handleAt press: EditorPress) {
-    guard let hit = press.hit, let handle = hit.handle else { return nil }
-    self.init(press, original: hit.annotation, handle: handle)
+  /// Takes hold only of the selected Annotation, or of a handle of it. So a drawing tool can correct
+  /// what was just drawn, and draws everywhere else.
+  init?(selectedAt press: EditorPress) {
+    guard let hit = press.selectedHit else { return nil }
+    self.init(press, original: hit.annotation, handle: hit.handle)
   }
 
   private init(_ press: EditorPress, original: any Annotation, handle: AnnotationHandle?) {
@@ -79,26 +90,40 @@ struct SelectionDrag: EditorDrag {
     start = DragStart(tolerance: press.tolerance / 3)
   }
 
-  var selection: AnnotationID? { original.id }
+  /// Whether it holds a handle.
+  var isResizing: Bool { handle != nil }
 
-  mutating func content(at point: CGPoint) -> EditorContent {
+  var selection: AnnotationID? { isCopying ? copyID : original.id }
+
+  mutating func content(at point: CGPoint) -> EditorContent { content(at: point, with: []) }
+
+  mutating func content(at point: CGPoint, with modifiers: DragModifiers) -> EditorContent {
     var content = press.content
-    let distance = press.distance(to: point)
+    var distance = press.distance(to: point)
     guard start.isDrag(over: distance) else { return content }
+    hasMoved = true
     var annotation = original
     if let handle {
       // Follows the distance, not the pointer itself, so the edge does not jump at the start.
-      annotation.resize(
-        with: handle.kind,
-        to: CGPoint(x: handle.position.x + distance.dx, y: handle.position.y + distance.dy))
+      let end = CGPoint(x: handle.position.x + distance.dx, y: handle.position.y + distance.dy)
+      if modifiers.contains(.shift) {
+        annotation.resizeEvenly(with: handle.kind, to: end, within: nil)
+      } else {
+        annotation.resize(with: handle.kind, to: end)
+      }
+      // About 4 points on screen.
+      if handle.kind == .middle { annotation.settle(within: press.tolerance * 0.6) }
     } else {
-      // The middle stays in what the user sees, or it could not be taken hold of again. When a crop
-      // left it outside, it can stay where it is.
-      let middle = original.middle
-      let area = content.crop.union(CGRect(origin: middle, size: .zero))
-      let end = CGPoint(x: middle.x + distance.dx, y: middle.y + distance.dy).limited(to: area)
-      annotation.move(
-        by: CGVector(dx: (end.x - middle.x).rounded(), dy: (end.y - middle.y).rounded()))
+      if modifiers.contains(.shift) {
+        if abs(distance.dx) > abs(distance.dy) { distance.dy = 0 } else { distance.dx = 0 }
+      }
+      annotation.move(by: distance, keepingMiddleIn: content.crop)
+      isCopying = modifiers.contains(.option)
+      if isCopying {
+        annotation.id = copyID
+        content.annotations.append(annotation)
+        return content
+      }
     }
     content.replace(with: annotation)
     return content
@@ -109,16 +134,26 @@ extension EditorPress {
   fileprivate var hit: (annotation: any Annotation, handle: AnnotationHandle?)? {
     content.hit(at: point, tolerance: tolerance, selected: selected)
   }
+
+  fileprivate var selectedHit: (annotation: any Annotation, handle: AnnotationHandle?)? {
+    content.hit(at: point, tolerance: tolerance, selected: selected, onlySelected: true)
+  }
 }
 
 extension EditorContent {
   /// What the select tool takes hold of at `point`: a handle of the selected Annotation, or else
-  /// the topmost Annotation as a whole.
+  /// the topmost Annotation as a whole. A drawing tool takes hold of `onlySelected`.
   func hit(
-    at point: CGPoint, tolerance: CGFloat, selected: (any Annotation)?
+    at point: CGPoint, tolerance: CGFloat, selected: (any Annotation)?, onlySelected: Bool = false
   ) -> (annotation: any Annotation, handle: AnnotationHandle?)? {
-    if let selected, let handle = selected.handle(at: point, tolerance: tolerance) {
+    let reach = tolerance * Editor.handleReach / Editor.pointerTolerance
+    if let selected, let handle = selected.handle(at: point, tolerance: reach) {
       return (selected, handle)
+    }
+    if onlySelected {
+      guard let selected, crop.contains(point), selected.contains(point, tolerance: tolerance)
+      else { return nil }
+      return (selected, nil)
     }
     return annotation(at: point, tolerance: tolerance).map { ($0, nil) }
   }
@@ -147,6 +182,27 @@ extension CGPoint {
 }
 
 extension Annotation {
+  /// Moves it by whole pixels. Its middle stays in `area`, or it could not be taken hold of again.
+  /// When a crop left it outside, it can stay where it is.
+  mutating func move(by distance: CGVector, keepingMiddleIn area: CGRect) {
+    let middle = middle
+    let area = area.union(CGRect(origin: middle, size: .zero))
+    let end = CGPoint(x: middle.x + distance.dx, y: middle.y + distance.dy).limited(to: area)
+    move(by: CGVector(dx: (end.x - middle.x).rounded(), dy: (end.y - middle.y).rounded()))
+  }
+
+  /// A copy a little to the right and below, or on the other side where there is no room in `area`.
+  func copy(offsetBy offset: CGFloat, in area: CGRect) -> any Annotation {
+    var copy = self
+    copy.id = AnnotationID()
+    let middle = middle
+    copy.move(
+      by: CGVector(
+        dx: middle.x + offset <= area.maxX ? offset : -offset,
+        dy: middle.y + offset <= area.maxY ? offset : -offset), keepingMiddleIn: area)
+    return copy
+  }
+
   /// The middle of its handles, or of its bounds when it has none.
   fileprivate var middle: CGPoint {
     let positions = handles.map(\.position)
@@ -156,14 +212,28 @@ extension Annotation {
       x: positions.reduce(0) { $0 + $1.x } / count, y: positions.reduce(0) { $0 + $1.y } / count)
   }
 
+  /// The handles with room between them. The middle one of a short line would lie on its ends.
+  public func handles(tolerance: CGFloat) -> [AnnotationHandle] {
+    let handles = handles
+    return handles.filter { handle in
+      handle.kind != .middle
+        || handles.allSatisfy {
+          $0.kind == .middle
+            || hypot(
+              $0.position.x - handle.position.x, $0.position.y - handle.position.y) > 2 * tolerance
+        }
+    }
+  }
+
   /// The handle at `point`, or `nil`. In the middle of a small Annotation there is none, although
   /// its handles are near, so that the user can still move it.
   func handle(at point: CGPoint, tolerance: CGFloat) -> AnnotationHandle? {
     func distance(to other: CGPoint) -> CGFloat { hypot(point.x - other.x, point.y - other.y) }
-    let handles = handles
+    let handles = handles(tolerance: tolerance)
     guard let nearest = handles.min(by: { distance(to: $0.position) < distance(to: $1.position) })
     else { return nil }
     let gap = distance(to: nearest.position)
-    return gap <= tolerance && gap < distance(to: middle) ? nearest : nil
+    guard gap <= tolerance else { return nil }
+    return nearest.kind == .middle || gap < distance(to: middle) ? nearest : nil
   }
 }

@@ -15,11 +15,19 @@ public struct EditorContent: Equatable, Sendable {
     self.crop = crop
   }
 
-  /// The topmost Annotation at `point`, or `nil`. One that others can be seen through comes last,
+  /// Whether some of `annotation` is inside the crop. The rest of the image is not there for the
+  /// user, so nothing happens to an Annotation that lies only there.
+  func shows(_ annotation: any Annotation) -> Bool {
+    let area = (annotation as? any DrawnByDragging)?.drawnArea ?? annotation.bounds
+    return area.intersects(crop)
+  }
+
+  /// The topmost visible Annotation at `point`, or `nil`. One that others can be seen through comes last,
   /// or a Spotlight would keep the user from what it lights. `tolerance` is how far a click may
   /// miss.
   public func annotation(at point: CGPoint, tolerance: CGFloat) -> (any Annotation)? {
-    let hits = annotations.filter { $0.contains(point, tolerance: tolerance) }
+    guard crop.contains(point) else { return nil }
+    let hits = annotations.filter { shows($0) && $0.contains(point, tolerance: tolerance) }
     return hits.last { !$0.isSeeThrough } ?? hits.last
   }
 

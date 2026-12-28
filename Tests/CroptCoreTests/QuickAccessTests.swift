@@ -25,7 +25,7 @@ struct QuickAccessTests {
     await cropt.capture(CGRect(x: 0, y: 0, width: 30, height: 40))
     await cropt.capture(CGRect(x: 0, y: 0, width: 50, height: 10))
 
-    #expect(cropt.quickAccess.thumbnails.map(\.preview.width) == [10, 30, 50])
+    #expect(cropt.quickAccess.thumbnails.map(\.preview?.width) == [10, 30, 50])
     #expect(Set(cropt.quickAccess.thumbnails.map(\.id)).count == 3)
   }
 
@@ -45,7 +45,7 @@ struct QuickAccessTests {
     await cropt.capture(CGRect(x: 0, y: 0, width: 30, height: 20))
     await cropt.capture(CGRect(x: 0, y: 0, width: 30, height: 20), on: Self.retina)
 
-    #expect(cropt.quickAccess.thumbnails.map(\.preview.width) == [30, 60])
+    #expect(cropt.quickAccess.thumbnails.map(\.preview?.width) == [30, 60])
     let size = CGSize(width: 30, height: 20)
     #expect(cropt.quickAccess.thumbnails.map(\.sizeOnScreen) == [size, size])
   }
@@ -59,7 +59,8 @@ struct QuickAccessTests {
 
     _ = try await cropt.copyNewestThumbnail()
 
-    #expect(cropt.quickAccess.thumbnails.count == 1, "Copying keeps the Thumbnail")
+    #expect(
+      cropt.quickAccess.thumbnails.count == 1, "The user chose that copying keeps the Thumbnail")
   }
 
   @Test("Copying gives the capture of that Thumbnail, not of another one")
@@ -89,7 +90,7 @@ struct QuickAccessTests {
 
   // MARK: Closing
 
-  @Test("Closing discards that Capture and keeps the others")
+  @Test("Closing takes that Capture away and keeps the others")
   func close() async throws {
     await cropt.capture(CGRect(x: 0, y: 0, width: 10, height: 20))
     await cropt.capture(CGRect(x: 0, y: 0, width: 30, height: 40))
@@ -97,7 +98,7 @@ struct QuickAccessTests {
 
     await cropt.controller.perform(.close, on: oldest.id)
 
-    #expect(cropt.quickAccess.thumbnails.map(\.preview.width) == [30])
+    #expect(cropt.quickAccess.thumbnails.map(\.preview?.width) == [30])
     await cropt.controller.perform(.copy, on: oldest.id)
     #expect(cropt.clipboard.png == nil, "A closed Capture cannot be copied any more")
   }

@@ -119,7 +119,7 @@ struct EditorRenderingTests {
     made.editor.change {
       $0.annotations.append(StampAnnotation(bounds: CGRect(x: 0, y: 0, width: 5, height: 5)))
     }
-    #expect(made.editor.hasUnexportedChanges)
+    #expect(made.editor.canUndo)
     #expect(try await KnownImage.rows(of: copy(made))[0][0] == red)
 
     made.editor.undo()
@@ -243,11 +243,30 @@ struct EditorRenderingTests {
     func zoom(_ width: CGFloat, _ height: CGFloat) -> CGFloat {
       EditorZoom.opening(CGSize(width: width, height: height), in: window)
     }
-    #expect(zoom(400, 300) == 1, "A small image is not enlarged")
+    #expect(zoom(600, 300) == 1, "An image that covers half of the canvas is not enlarged")
     #expect(zoom(2000, 1000) == 0.5)
     #expect(zoom(2000, 60_000) == 0.5, "The width fits, and the user scrolls down")
     #expect(zoom(800, 60_000) == 1)
     #expect(EditorZoom.fitting(CGSize(width: 1000, height: 64_000), in: window) == 0.0125)
+  }
+
+  @Test("A small image opens enlarged in whole steps, and Fit does the same")
+  func smallImage() {
+    // The smallest window on a Retina display, without its bars.
+    let canvas = CGSize(width: 1880, height: 792)
+    func zoom(_ width: CGFloat, _ height: CGFloat) -> CGFloat {
+      let image = CGSize(width: width, height: height)
+      let opening = EditorZoom.opening(image, in: canvas, margin: 64)
+      #expect(EditorZoom.fitting(image, in: canvas, margin: 64) == opening)
+      return opening
+    }
+    #expect(zoom(360, 160) == 3, "It covers more than half of the height")
+    #expect(zoom(1, 1) == 4)
+    #expect(zoom(40, 24) == 4)
+    #expect(zoom(600, 270) == 2)
+    #expect(zoom(900, 300) == 1, "Twice as large would leave too little around it")
+    #expect(zoom(20, 660) == 1, "A thin image that fits is not cut")
+    #expect(zoom(3504, 700) == 0.5, "A large one leaves its margin free")
   }
 
   @Test("Zoom goes up and down in steps, and stops at its limits")
@@ -258,5 +277,40 @@ struct EditorRenderingTests {
     #expect(EditorZoom.limited(100, smallest: 0.5) == 8)
     #expect(EditorZoom.limited(0.01, smallest: 0.5) == 0.1)
     #expect(EditorZoom.limited(0.01, smallest: 0.0125) == 0.0125, "A tall image can be seen whole")
+  }
+
+  /// A Scrolling Capture gets almost this tall.
+  @Test("A very tall image can be marked, cropped and exported", .timeLimit(.minutes(1)))
+  func tallImage() async throws {
+    let white = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
+    let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+    let screen = InMemoryScreen(images: [
+      1: try KnownImage.make(width: 1000, height: 64_000, filledWith: white, in: space)
+    ])
+    let folders = InMemorySaveFolders()
+    let cropt = InMemoryCropt(screen: screen, saveFolders: folders)
+    let editor = try await cropt.edit(width: 1000, height: 64_000)
+    for (index, key) in ["a", "r", "h", "p", "s", "b"].enumerated() {
+      editor.chooseTool(withKey: key)
+      let y = CGFloat(index) * 10_000 + 1000
+      editor.drag(from: CGPoint(x: 100, y: y), to: CGPoint(x: 900, y: y + 2000))
+    }
+    // Redactions on each other are the slowest: each one looks at every pixel beneath it.
+    editor.drag(from: CGPoint(x: 50, y: 40_000), to: CGPoint(x: 950, y: 48_000))
+    editor.duplicateSelection()
+    #expect(editor.content.annotations.count == 8)
+    editor.choose(.crop)
+    editor.drag(from: CGPoint(x: 100, y: 500), to: CGPoint(x: 900, y: 63_500))
+    editor.applyCrop()
+    await cropt.controller.editor(editor, hasFocus: false)
+    #expect(cropt.quickAccess.thumbnails.first?.preview != nil)
+    await cropt.controller.perform(.copy, in: editor)
+    cropt.controller.settings[.imageFormat] = .jpg
+    await cropt.controller.perform(.save, in: editor)
+    let files = [try #require(cropt.clipboard.png), try #require(folders.files.values.first)]
+    for file in files {
+      let image = try KnownImage.decode(file)
+      #expect((image.width, image.height) == (800, 63_000))
+    }
   }
 }

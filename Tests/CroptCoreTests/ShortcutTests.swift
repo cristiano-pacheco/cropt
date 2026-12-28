@@ -53,7 +53,7 @@ struct ShortcutTests {
       #expect(cropt.shortcuts.command(for: .optionShift5) == nil)
       #expect(cropt.shortcuts.command(for: .optionShift4) == .captureArea)
       let item = try #require(
-        cropt.controller.menuItems.first { $0.title == "Capture Window" })
+        cropt.controller.menuGroups.joined().first { $0.title == "Capture Window" })
       #expect(item.shortcut == nil)
       #expect(cropt.user.messages.isEmpty)
     }
@@ -91,7 +91,7 @@ struct ShortcutTests {
       #expect(cropt.shortcuts.command(for: .controlOption8) == .captureWindowWithSelfTimer)
       #expect(cropt.shortcuts.command(for: .optionShift4) == .captureArea)
       let item = try #require(
-        cropt.controller.menuItems.first { $0.title == "Capture Area with Self-Timer" })
+        cropt.controller.menuGroups.joined().first { $0.title == "Capture Area with Self-Timer" })
       #expect(item.shortcut?.key == "7")
     }
 
@@ -226,7 +226,8 @@ struct ShortcutTests {
     cropt.keyboard.characters[21] = "'"  // The key for 4 on a French keyboard.
 
     #expect(cropt.controller.shortcuts.name(for: .area) == "⌥⇧'")
-    let item = try #require(cropt.controller.menuItems.first { $0.command == .captureArea })
+    let item = try #require(
+      cropt.controller.menuGroups.joined().first { $0.command == .captureArea })
     #expect(item.shortcut?.key == "'")
     #expect(cropt.shortcuts.command(for: .optionShift4) == .captureArea)
   }

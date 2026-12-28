@@ -1,8 +1,8 @@
 # Cropt
 
-Cropt is a screenshot app for macOS. You capture an area, a window or content that scrolls, and a small thumbnail stays in a corner of the screen until you close it or quit Cropt. From the thumbnail you copy, save, edit, pin or drag the image into another app.
+Take a screenshot on your Mac, annotate it, and share it. Cropt captures an area, a window or a page that scrolls. You add arrows, text, numbers and highlights to show other people what you mean.
 
-It is native, open source and works offline. It takes still images only and does not record video.
+It is native, open source and works offline.
 
 **Cropt has no release yet.** Until the first one, [build it from the source](#build-from-source). The [install](#install) section describes how releases will work.
 
@@ -17,55 +17,46 @@ It is native, open source and works offline. It takes still images only and does
 
 | What | Default shortcut |
 | --- | --- |
-| Area: drag a rectangle | ⌥⇧4 |
+| Area: drag a rectangle. Space moves it, ⇧ keeps it square | ⌥⇧4 |
 | Window: click a window to capture it without what covers it | ⌥⇧5 |
 | Scrolling content: choose an area and scroll down slowly while Cropt joins the image | ⌥⇧6 |
 
-- You can change or remove each shortcut. The menu bar icon starts the same captures.
-- A self-timer of 1 to 60 seconds works for areas and windows. Start it from the menu, or give it shortcuts in Settings.
-- A crosshair, a magnifier and a frozen screen can help you select an area. All three are off until you turn them on in Settings.
-- A window capture can include the window's shadow or leave it out.
+The menu bar icon starts the same captures, also with a self-timer. In Settings you can change the shortcuts and turn on a crosshair, a magnifier or a frozen screen.
 
-Scrolling captures only join content from top to bottom, and you do the scrolling. When Cropt cannot join a part, it tells you and keeps what it had.
+### Annotate
 
-### After a capture
+- Draw arrows, lines, rectangles, ellipses and pencil strokes.
+- Write text, and number the steps with counters.
+- Highlight a passage, or darken everything except one area with a spotlight.
+- Pixelate, blur or cover private data. Read [Hide sensitive data](#hide-sensitive-data) first.
+- Crop freely, to a fixed ratio or to an exact size.
 
-- Thumbnails stack in the corner you choose, in one of three sizes.
-- After each capture, Cropt can show the thumbnail, copy, save, open the editor or pin the image. Only the thumbnail is on at first.
-- Saving takes one click and never replaces an existing file. The first time, Cropt asks you to confirm the folder, starting at the Desktop.
-- A pin keeps an image above other windows. You can move it, resize it and change its opacity. A tall scrolling capture opens at a size you can read, and you scroll over the pin to see the rest.
+You can still move and change every mark after you close the editor.
 
-Cropt keeps no history. If you close a thumbnail before you copy, save or drag the image out, the capture is gone. Before it quits, Cropt asks about captures you have not saved, copied as an image or dragged out. Quitting closes pins, ends a scrolling capture and deletes files you copied, so these do not keep a capture.
+### Share
 
-### Edit
+- Each capture stays as a thumbnail in a corner of the screen. Copy it, save it, pin it above other windows, or drag it into another app.
+- When you copy, save or drop it, the thumbnail closes. One click brings it back with your edits, and the menu keeps the last five for an hour.
+- Save as PNG or JPG with your own name pattern. Cropt never replaces an existing file.
+- In Settings, choose what happens after each capture, and whether Cropt scales or converts the images you share.
 
-- Crop freely or to a fixed ratio.
-- Add arrows, lines, rectangles, ellipses, text, numbered counters, pencil and highlighter strokes, and spotlights that darken everything else.
-- Hide an area by pixelating or blurring it. Read [Hide sensitive data](#hide-sensitive-data) first.
-- If an editor ends up behind other windows, choose it in the menu of the Cropt icon, or open Cropt again.
-- Move, change, delete, undo and redo until you close the editor. After that, you cannot edit the annotations.
-
-### Export
-
-- Save as PNG or JPG, with your own file name pattern or a name you type after each capture.
-- Copy as an image, a file or both.
-- Scale to 1x, convert to sRGB, add a 1 px border, or add `@2x` to the names of Retina files.
+Cropt keeps no history on disk. Before it quits, it asks about captures you have not kept.
 
 ## Hide sensitive data
 
 **For passwords, cover the text with a filled rectangle.** It shows nothing about what is beneath it.
 
-The redaction tool pixelates or blurs, and the exported file does not contain the original pixels. It still shows the rough colour of what it hides, and someone who collects many exports of the same content can learn more. [What a redaction protects, and what it does not](docs/redaction.md) has the measurements and the other limits.
+The redaction tool pixelates or blurs, and the exported file does not contain the original pixels. It still shows the rough colour of what it hides. [Its other limits](docs/redaction.md) are listed separately.
 
 Copies made before you edited the image do not change. If Cropt copies or saves after each capture, that first copy still shows everything.
 
 ## Privacy and security
 
-- Cropt asks for one privacy permission, Screen Recording. macOS needs it for any app that captures the screen.
-- Cropt has no network access. It runs in the macOS App Sandbox without the network entitlement, so macOS blocks connections. The link in the About tab opens in your browser.
-- If you use Universal Clipboard, macOS may offer an image you copy to your other Apple devices nearby.
+- Cropt asks for one permission, Screen Recording, which macOS needs for any app that captures the screen.
+- It has no network access. It runs in the App Sandbox without the network entitlement, so macOS blocks connections.
 - It uses only Apple frameworks, with no third-party packages.
-- Temporary copies stay in Cropt's private folder. Cropt deletes a file you dropped into another app after 10 minutes. It deletes the others when you close the thumbnail or editor, but keeps a copied file while you can still paste it. Quitting deletes them all, except files dropped in the last 10 minutes. Those go the next time Cropt starts.
+- Cropt keeps temporary copies in its private folder. It deletes a file 10 minutes after you drop it into another app, and [the others](docs/exports.md#files-for-other-apps) when you no longer need them or when you quit.
+- With Universal Clipboard, macOS may offer an image you copy to your other Apple devices nearby.
 
 To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
@@ -73,7 +64,7 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 This section applies from the first release on.
 
-Releases are signed with the maintainer's own certificate and are **not notarized**. A test release may have no certificate, and its notes then say so. Apple has not checked Cropt for malware, and macOS blocks it the first time you open it. Apple [warns](https://support.apple.com/en-us/102445) that software that is not notarized might expose your Mac and personal information to malware. If you do not want to take that risk, read the code and [build it yourself](#build-from-source).
+Releases are signed with the maintainer's own certificate and are **not notarized**. Apple has not checked Cropt for malware, and [warns](https://support.apple.com/en-us/102445) that such software can put your Mac and your data at risk. macOS blocks Cropt the first time you open it. If you do not want to take that risk, read the code and [build it yourself](#build-from-source).
 
 ### 1. Download
 
@@ -134,9 +125,9 @@ open dist/Cropt.app
 
 While the repository is private, only people with access can clone it.
 
-Without a signing certificate, the script signs the app ad hoc. The app works, but macOS asks for Screen Recording again after you change the code and rebuild. [Signing](docs/signing.md) explains how a certificate of your own should avoid that.
+Without a [signing certificate](docs/signing.md), macOS asks for Screen Recording again after you change the code and rebuild.
 
-[CONTRIBUTING.md](CONTRIBUTING.md) explains the code, the tests and the rules for changes.
+To change the code, read [CONTRIBUTING.md](CONTRIBUTING.md). It has the commands and the rules for changes.
 
 ## Licence
 

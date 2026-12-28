@@ -78,19 +78,6 @@ public struct AppMessage: Equatable, Sendable {
     text: "Your Mac may be low on memory. Close some windows and try again.",
     actionTitle: nil)
 
-  static let unexportedChanges = AppMessage(
-    title: "Close without exporting your changes?",
-    text: "You have not copied, saved or dragged out this version of the image. It will be lost.",
-    actionTitle: "Discard Changes", dismissTitle: "Keep Editing", isDestructive: true)
-
-  static let onlyCopyInEditor = AppMessage(
-    title: "Close and lose this capture?",
-    text: """
-      The last copy or save did not work. After this window closes, you cannot copy or save this \
-      capture any more.
-      """,
-    actionTitle: "Discard Capture", dismissTitle: "Keep Open", isDestructive: true)
-
   /// Quitting would lose `count` Captures.
   static func quittingLosesCaptures(_ count: Int) -> AppMessage {
     let isOne = count == 1
@@ -99,10 +86,19 @@ public struct AppMessage: Equatable, Sendable {
       title: isOne ? "Quit and lose 1 capture?" : "Quit and lose \(count) captures?",
       text: """
         You have not saved \(them), copied \(them) as an image or dragged \(them) into another \
-        app. Quitting also closes pins, ends a scrolling capture and deletes copied files. Cropt \
-        keeps no history, so you cannot get \(them) back.
+        app, or you edited \(them) afterwards. Quitting also closes pins, ends a scrolling capture and deletes copied files. Cropt \
+        keeps nothing after it quits, so you cannot get \(them) back.
         """,
       actionTitle: "Quit and Discard", dismissTitle: "Cancel", isDestructive: true)
+  }
+
+  /// Closing all `count` Thumbnails would lose those that Recently Closed has no room for.
+  static func closingLosesCaptures(_ count: Int, kept: Int) -> AppMessage {
+    AppMessage(
+      title: "Close all \(count) captures?",
+      text:
+        "Cropt can bring back only the last \(kept). The others are lost if you did not save them.",
+      actionTitle: "Close All", dismissTitle: "Cancel", isDestructive: true)
   }
 
   static let dragFailed = AppMessage(

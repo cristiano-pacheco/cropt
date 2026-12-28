@@ -5,12 +5,12 @@ import CoreGraphics
 /// This is the only code that does. The Editor's window and the Export both use it, so the Export
 /// looks like what the user saw.
 public struct EditorRenderer: Sendable {
-  private let levels: ImageLevels
+  let levels: ImageLevels
   private let redactions: RedactionColors
 
-  init(_ levels: ImageLevels, pixelsPerPoint: CGFloat) {
+  init(_ levels: ImageLevels, pixelsPerPoint: CGFloat, key: RedactionKey = RedactionKey()) {
     self.levels = levels
-    redactions = RedactionColors(pixelsPerPoint: pixelsPerPoint)
+    redactions = RedactionColors(pixelsPerPoint: pixelsPerPoint, key: key)
   }
 
   /// The whole original image, from its top left corner, in pixels.
@@ -29,6 +29,31 @@ public struct EditorRenderer: Sendable {
   /// The flat image to export.
   func flatImage(of content: EditorContent) -> CGImage? {
     image(of: content.annotations[...], of: content, in: content.crop, with: PixelCache())
+  }
+
+  /// Draws `annotation` alone, on nothing. One pixel of the image is one unit of `context`.
+  func drawExample(_ annotation: any Annotation, in context: CGContext) {
+    annotation.draw(
+      on: AnnotationCanvas(
+        context: context, imageBounds: imageBounds, annotations: [annotation],
+        redactions: redactions, makePixelsBeneath: { _ in nil }))
+  }
+
+  /// A small picture of `area` of the image, for the Thumbnail. It never needs the flat image, so
+  /// it is quick even for a large one, and it is made away from the main thread.
+  @concurrent
+  func preview(
+    of content: EditorContent, showing area: CGRect, fitting limit: CGSize
+  ) async -> CGImage? {
+    let scale = min(1, limit.width / area.width, limit.height / area.height)
+    let width = max(1, Int((area.width * scale).rounded()))
+    let height = max(1, Int((area.height * scale).rounded()))
+    guard let context = levels.makeSmallCanvas(width: width, height: height) else { return nil }
+    context.translateBy(x: 0, y: CGFloat(height))
+    context.scaleBy(x: CGFloat(width) / area.width, y: -CGFloat(height) / area.height)
+    context.translateBy(x: -area.minX, y: -area.minY)
+    draw(content, showing: area, in: context)
+    return context.makeImage()
   }
 
   /// `annotations` are the lowest ones of `content`, or all of them.

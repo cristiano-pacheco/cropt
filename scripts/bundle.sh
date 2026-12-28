@@ -39,7 +39,7 @@ app="$staging/$product.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binaries/$product" "$app/Contents/MacOS/$product"
 cp Support/Info.plist "$app/Contents/Info.plist"
-cp LICENSE NOTICE "$app/Contents/Resources/"
+cp LICENSE NOTICE Support/AppIcon.icns "$app/Contents/Resources/"
 if [[ "$product" != "Cropt" ]]; then
   plutil -replace CFBundleExecutable -string "$product" "$app/Contents/Info.plist"
   plutil -replace CFBundleName -string "$product" "$app/Contents/Info.plist"

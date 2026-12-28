@@ -14,8 +14,8 @@ public struct AnnotationID: Hashable, Sendable {
 /// Each kind is a `struct` in its own file. All positions are in pixels of the original image,
 /// measured from its top left corner, so an Annotation stays in place when the crop changes.
 public protocol Annotation: Equatable, Sendable {
-  /// Stays the same when the user changes the Annotation.
-  var id: AnnotationID { get }
+  /// Stays the same when the user changes the Annotation. A copy gets another one.
+  var id: AnnotationID { get set }
   /// Contains everything `draw` draws. Outside it, `draw` may not even be called. A kind that
   /// changes the whole image, such as a Spotlight, gives `.infinite`.
   var bounds: CGRect { get }
@@ -28,21 +28,32 @@ public protocol Annotation: Equatable, Sendable {
 
   /// What the toolbar offers for this kind.
   static var controls: StyleControls { get }
-  /// The style of a new one, for a kind that does not share the style of the shapes. A highlighter
-  /// is yellow even when arrows are red. `nil` shares it.
-  static var ownStyle: AnnotationStyle? { get }
-  /// The size of a new one, for a kind whose size is not a thickness, such as text. Its colour
-  /// starts as that of the shapes. `nil` shares the thickness, unless there is an `ownStyle`.
-  static var ownSize: CGFloat? { get }
+  /// The size of a new one at the step Medium, as a multiple of `MarkScale.unit`, which follows the
+  /// size of the image.
+  static var usualSize: CGFloat { get }
+  /// The colour of a new one, for a kind that does not start with the colour of the settings. A
+  /// highlighter is yellow even when arrows are red.
+  static var ownColor: AnnotationColor? { get }
+  /// Whether a new colour for another kind is also meant for this one, and the other way round.
+  static var sharesColor: Bool { get }
   /// How it looks. The toolbar changes only what `controls` offers.
   var style: AnnotationStyle { get set }
 
   /// Moves it as a whole. `distance` is in whole pixels.
   mutating func move(by distance: CGVector)
+  /// One in `box`, for the toolbar to show what a style looks like. `nil` when a drawing that small
+  /// would not explain it.
+  static func example(in box: CGRect, style: AnnotationStyle) -> (any Annotation)?
   /// Where the user can resize it.
   var handles: [AnnotationHandle] { get }
   /// Resizes it so that the handle of this kind is at `point`.
   mutating func resize(with handle: AnnotationHandle.Kind, to point: CGPoint)
+  /// The same while the user holds ⇧: a line turns in steps of 45°, and a box keeps its proportions,
+  /// or gets equal sides when it is new. What is drawn stays in `area`, if there is one.
+  mutating func resizeEvenly(
+    with handle: AnnotationHandle.Kind, to point: CGPoint, within area: CGRect?)
+  /// Called after the middle handle was dragged. Straightens what is bent by at most `distance`.
+  mutating func settle(within distance: CGFloat)
   /// The frame to show around it while it is selected, or `nil` when its handles are enough.
   var selectionFrame: CGRect? { get }
 }
@@ -55,6 +66,8 @@ public struct AnnotationHandle: Equatable, Sendable {
     case box(BoxHandle)
     /// One of the points that make the Annotation, such as the end of a line.
     case point(Int)
+    /// The point halfway along a line, which bends it.
+    case middle
   }
 
   /// Which one it is.
@@ -70,10 +83,22 @@ public struct AnnotationHandle: Equatable, Sendable {
 }
 
 extension Annotation {
-  /// Most kinds share one style.
-  public static var ownStyle: AnnotationStyle? { nil }
-  /// Most kinds share the thickness too.
-  public static var ownSize: CGFloat? { nil }
+  /// Most kinds need no example.
+  public static func example(in box: CGRect, style: AnnotationStyle) -> (any Annotation)? { nil }
+  /// The thickness of most lines.
+  public static var usualSize: CGFloat { 0.6 }
+  /// Most kinds start with the colour of the settings.
+  public static var ownColor: AnnotationColor? { nil }
+  /// Most kinds share one colour.
+  public static var sharesColor: Bool { ownColor == nil }
+  /// Some kinds always keep their proportions.
+  public mutating func resizeEvenly(
+    with handle: AnnotationHandle.Kind, to point: CGPoint, within area: CGRect?
+  ) {
+    resize(with: handle, to: point)
+  }
+  /// Most kinds cannot be bent.
+  public mutating func settle(within distance: CGFloat) {}
   /// Most kinds cover what is beneath them.
   public var isSeeThrough: Bool { false }
   /// Most kinds show all they draw in their frame.

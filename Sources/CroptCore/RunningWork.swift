@@ -5,15 +5,15 @@
 @MainActor
 final class RunningWork {
   enum Kind {
-    case copy, saveFromThumbnail, saveFromEditor, pin, afterCapture
+    case copy, save, pin, afterCapture
 
     /// Whether each one waits for those that started before it. The clipboard then ends with what
     /// the user copied last.
     fileprivate var isInOrder: Bool {
       switch self {
-      case .copy, .saveFromEditor: true
+      case .copy: true
       // A slow save must not hold up the next Capture.
-      case .saveFromThumbnail, .pin, .afterCapture: false
+      case .save, .pin, .afterCapture: false
       }
     }
   }
@@ -22,6 +22,7 @@ final class RunningWork {
     let number: Int
     let kind: Kind
     let source: ExportSource
+    let image: Export.ID?
     let task: Task<Bool, Never>
   }
 
@@ -34,8 +35,11 @@ final class RunningWork {
   ///
   /// Whoever waits for it goes on as soon as `work` returns, before the caller of `run` does. So
   /// `work` itself has to tell the user about a failure and remember a success.
+  ///
+  /// `image` is what it is about, for `newest`.
   func run(
-    _ kind: Kind, from source: ExportSource, _ work: @escaping @MainActor () async -> Bool
+    _ kind: Kind, from source: ExportSource, image: Export.ID? = nil,
+    _ work: @escaping @MainActor () async -> Bool
   ) async -> Bool {
     let earlier = kind.isInOrder ? items.last { $0.kind == kind }?.task : nil
     let number = nextNumber
@@ -47,7 +51,7 @@ final class RunningWork {
       items.removeAll { $0.number == number }
       return hasWorked
     }
-    items.append(Item(number: number, kind: kind, source: source, task: task))
+    items.append(Item(number: number, kind: kind, source: source, image: image, task: task))
     return await task.value
   }
 
@@ -57,9 +61,11 @@ final class RunningWork {
     items.contains { $0.source == source }
   }
 
-  /// The newest work of this kind, to wait for its result, or `nil` when there is none.
-  func newest(_ kind: Kind, from source: ExportSource) -> Task<Bool, Never>? {
-    items.last { $0.kind == kind && $0.source == source }?.task
+  /// The newest work of this kind with `image`, to wait for its result, or `nil` when there is none.
+  func newest(
+    _ kind: Kind, from source: ExportSource, image: Export.ID
+  ) -> Task<Bool, Never>? {
+    items.last { $0.kind == kind && $0.source == source && $0.image == image }?.task
   }
 
   /// Waits for all work from `source`, also for what starts in the meantime.

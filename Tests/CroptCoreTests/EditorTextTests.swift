@@ -13,7 +13,10 @@ struct EditorTextTests {
     on desk: WritingDesk
   ) {
     #expect(desk.editor.chooseTool(withKey: "t"))
-    desk.editor.restyle { $0.thickness = size }
+    desk.editor.restyle {
+      $0.thickness = size
+      $0[.textStyle] = .plainLetters
+    }
     desk.click(point.x, point.y)
     desk.editor.write(text)
   }
@@ -142,11 +145,36 @@ struct EditorTextTests {
     #expect(try await desk.inkArea().minX >= 185)
   }
 
-  @Test("Text wider than the image begins at its left edge")
+  @Test("A long text goes on in the next line at the right edge of the image")
+  func longText() async throws {
+    let desk = try await WritingDesk(width: 300, height: 300)
+    write("One", at: CGPoint(x: 100, y: 40), on: desk)
+    let first = try await desk.inkArea()
+    let height = try #require(desk.editor.typingField).lineHeight
+    desk.editor.write("One two three four five six")
+    let all = try await desk.inkArea()
+    #expect(all.maxX <= 300)
+    #expect(abs(all.minX - first.minX) <= 1 && abs(all.minY - first.minY) <= 1)
+    #expect(all.height > height, "It has more than one line")
+    #expect(try #require(desk.editor.typingField).text == "One two three four five six")
+
+    // The lines stay when the text moves, grows or is written on again.
+    desk.editor.finishTyping()
+    let shape = try #require(desk.editor.selectedAnnotation).bounds.size
+    desk.editor.chooseTool(withKey: "v")
+    desk.editor.drag(from: CGPoint(x: 110, y: 45), to: CGPoint(x: 60, y: 45))
+    #expect(try #require(desk.editor.selectedAnnotation).bounds.size == shape)
+    #expect(desk.editor.editSelectedText())
+    #expect(try #require(desk.editor.selectedAnnotation).bounds.size == shape)
+  }
+
+  @Test("A word that is wider than the image is divided")
   func tooWide() async throws {
     let desk = try await WritingDesk()
-    write(String(repeating: "W", count: 50), on: desk)
-    #expect(try await desk.inkArea().minX <= 3)
+    write(String(repeating: "W", count: 12), on: desk)
+    let ink = try await desk.inkArea()
+    #expect(ink.minX >= 0 && ink.maxX <= 200)
+    #expect(ink.height > 24)
   }
 
   // MARK: One session, one step
@@ -223,7 +251,6 @@ struct EditorTextTests {
   func blank(text: String) async throws {
     let desk = try await WritingDesk()
     write(text, on: desk)
-    #expect(!desk.editor.hasUnexportedChanges)
     desk.editor.finishTyping()
     #expect(desk.editor.content.annotations.isEmpty)
     #expect(desk.editor.selectedAnnotation == nil)
@@ -378,11 +405,11 @@ struct EditorTextTests {
   func exportWhileTyping() async throws {
     let desk = try await WritingDesk()
     write("Hello", on: desk)
-    #expect(desk.editor.hasUnexportedChanges)
+    #expect(desk.cropt.controller.needsTimeToQuit)
     _ = try await desk.export()
     #expect(desk.editor.isTyping)
     desk.editor.finishTyping()
-    #expect(!desk.editor.hasUnexportedChanges)
+    #expect(!desk.cropt.controller.needsTimeToQuit)
   }
 
   @Test("What was typed is only in the pixels: not in the file, nor in its name")
@@ -396,5 +423,140 @@ struct EditorTextTests {
     for encoding in [String.Encoding.utf8, .utf16LittleEndian, .utf16BigEndian] {
       #expect(file.value.range(of: try #require("Zebra7".data(using: encoding))) == nil)
     }
+  }
+
+  // MARK: How it stands out
+
+  private nonisolated static let styles: [AnnotationChoice.Option] = [
+    .whiteLabel, .label, .outlinedLetters, .plainLetters, .codeLabel,
+  ]
+
+  /// Clicks and types in `style`, without finishing.
+  private func write(
+    _ text: String, in style: AnnotationChoice.Option, on desk: WritingDesk
+  ) {
+    desk.editor.chooseTool(withKey: "t")
+    desk.editor.restyle {
+      $0.color = .red
+      $0.thickness = 24
+      $0[.textStyle] = style
+    }
+    desk.click(50, 60)
+    desk.editor.write(text)
+  }
+
+  @Test(
+    "Each style looks the same while typing and after it, and fits in its bounds", arguments: styles
+  )
+  func styleWhileTyping(style: AnnotationChoice.Option) async throws {
+    let desk = try await WritingDesk()
+    write("Ágil\nfim", in: style, on: desk)
+    let typing = try KnownImage.rows(of: desk.windowImage())
+    #expect(try #require(desk.editor.typingField).box.origin == CGPoint(x: 50, y: 46))
+
+    desk.editor.finishTyping()
+
+    #expect(try KnownImage.rows(of: desk.windowImage()) == typing)
+    #expect(try await desk.export() == typing)
+    let bounds = try #require(desk.editor.selectedAnnotation).bounds
+    #expect(bounds.insetBy(dx: 0.5, dy: 0.5).contains(try await desk.inkArea()))
+  }
+
+  @Test("A new text is black on a white box, whatever colour the other marks have")
+  func whiteLabel() async throws {
+    let desk = try await WritingDesk()
+    desk.editor.chooseTool(withKey: "a")
+    desk.editor.restyle { $0.color = .red }
+    desk.editor.chooseTool(withKey: "t")
+    #expect(desk.editor.style[.textStyle] == .whiteLabel)
+    desk.editor.restyle { $0.thickness = 24 }
+    desk.click(50, 60)
+    desk.editor.write("Hi")
+    let box = try #require(desk.editor.selectedAnnotation?.selectionFrame)
+    let white = KnownImage.Pixel(red: 255, green: 255, blue: 255)
+
+    #expect(desk.editor.typingField?.color == .black)
+    var rows = try await desk.export()
+    #expect(rows[Int(box.midY)][Int(box.minX) + 1] == white)
+    #expect(rows.joined().contains { $0.red < 20 && $0.green < 20 && $0.blue < 20 })
+
+    // The colour is for the letters. The box stays white.
+    desk.editor.restyle { $0.color = .red }
+    #expect(desk.editor.typingField?.color == .red)
+    rows = try await desk.export()
+    #expect(rows[Int(box.midY)][Int(box.minX) + 1] == white)
+  }
+
+  @Test("A label is a box in the colour, with room around the letters and round corners")
+  func label() async throws {
+    let desk = try await WritingDesk()
+    write("Hi", in: .label, on: desk)
+    let box = try #require(desk.editor.selectedAnnotation?.selectionFrame)
+    let field = try #require(desk.editor.typingField).box
+    let rows = try await desk.export()
+    let red = KnownImage.Pixel(red: 0xF0, green: 0x34, blue: 0x2F)
+
+    #expect(box == field.insetBy(dx: -8, dy: -3))
+    #expect(rows[Int(box.midY)][Int(box.minX)] == red)
+    #expect(rows[Int(box.minY)][Int(box.midX)] == red)
+    #expect(rows[Int(box.minY)][Int(box.minX)] != red, "The corner")
+  }
+
+  @Test("The insertion point of an empty label can be seen on the page")
+  func emptyLabel() async throws {
+    let desk = try await WritingDesk()
+    write("", in: .label, on: desk)
+    #expect(desk.editor.typingField?.color == .red)
+    desk.editor.write("a")
+    #expect(try #require(desk.editor.typingField).color != .red)
+  }
+
+  @Test("A text can change its style without moving a letter")
+  func changeStyle() async throws {
+    let desk = try await WritingDesk()
+    write("Hi", in: .label, on: desk)
+    for style in Self.styles {
+      desk.editor.restyle { $0[.textStyle] = style }
+      #expect(desk.editor.typingField?.box.origin == CGPoint(x: 50, y: 46))
+    }
+  }
+
+  @Test("Letters on a label are black or white, whichever the eye can tell apart better")
+  func letterColor() async throws {
+    /// How much light the eye gets from a colour, as APCA, the contrast planned for WCAG 3, has it.
+    func light(_ color: AnnotationColor) -> Double {
+      0.2126 * pow(color.red, 2.4) + 0.7152 * pow(color.green, 2.4) + 0.0722 * pow(color.blue, 2.4)
+    }
+    let desk = try await WritingDesk()
+    write("Hi", in: .label, on: desk)
+    for (name, color) in AnnotationColor.palette {
+      desk.editor.restyle { $0.color = color }
+      let field = try #require(desk.editor.typingField)
+      let withWhite = 1 - pow(light(color), 0.65)
+      let withBlack = pow(light(color), 0.56)
+      #expect((field.color == .black) == (withBlack > withWhite), "\(name)")
+    }
+  }
+
+  @Test("Text offers font sizes in points, and names any other size too")
+  func fontSizes() async throws {
+    let image = try KnownImage.make(
+      width: 1900, height: 1100, filledWith: AnnotationColor.red.cgColor,
+      in: try #require(CGColorSpace(name: CGColorSpace.sRGB)))
+    let cropt = InMemoryCropt(screen: InMemoryScreen(images: [1: image]))
+    let size = CGSize(width: 950, height: 550)
+    await cropt.capture(
+      CGRect(origin: .zero, size: size), on: Display(id: 1, size: size, scale: 2))
+    let editor = try await cropt.editNewestThumbnail()
+    editor.chooseTool(withKey: "t")
+
+    let sizes = try #require(editor.styleControls.sizes).options
+    #expect(sizes.map(\.title) == [12, 14, 18, 24, 36, 48, 72].map { "\($0) pt" })
+    #expect(sizes.map(\.value) == [24, 28, 36, 48, 72, 96, 144])
+    #expect(editor.sizeTitle == "18 pt")
+    editor.restyle { $0.thickness = 27 }
+    #expect(editor.sizeTitle == "13.5 pt")
+    editor.chooseTool(withKey: "a")
+    #expect(editor.sizeTitle == "Medium")
   }
 }

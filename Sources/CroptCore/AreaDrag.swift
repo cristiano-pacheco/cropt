@@ -5,28 +5,73 @@ import CoreGraphics
 /// The area always covers whole pixels and never leaves the display where the drag started.
 public struct AreaDrag: Equatable, Sendable {
   private let display: Display
-  private let start: CGPoint
-  private var current: CGPoint
+  /// The corner that stays where it is.
+  private var start: CGPoint
+  /// The corner that follows the pointer.
+  private var end: CGPoint
+  private var pointer: CGPoint
+
+  /// Whether the area is a square, as while the user holds ⇧.
+  public var keepsSquare = false
+  /// Whether the pointer moves the whole area instead of its corner, as while the user holds Space.
+  public var movesArea = false {
+    willSet {
+      // What moves is what the user sees, and that can be a square.
+      if newValue, !movesArea { end = visibleEnd }
+    }
+  }
 
   /// Starts a drag at `start`, in points from the top left corner of `display`.
   public init(on display: Display, from start: CGPoint) {
     self.display = display
     self.start = display.pixelCorner(closestTo: start)
-    self.current = self.start
+    end = self.start
+    pointer = self.start
   }
 
   /// Follows the pointer to `point`, in points from the top left corner of the display.
   public mutating func move(to point: CGPoint) {
-    current = display.pixelCorner(closestTo: point)
+    let last = pointer
+    pointer = display.pixelCorner(closestTo: point)
+    guard movesArea else {
+      // Also after a move that the edge of the display stopped, when the corner is not at the
+      // pointer: only so can the user still reach every size.
+      end = pointer
+      return
+    }
+    let dx = Self.limited(pointer.x - last.x, start.x, end.x, to: display.size.width)
+    let dy = Self.limited(pointer.y - last.y, start.y, end.y, to: display.size.height)
+    start = CGPoint(x: start.x + dx, y: start.y + dy)
+    end = CGPoint(x: end.x + dx, y: end.y + dy)
   }
 
   /// The area dragged so far, or `nil` while it has no width or no height.
   public var selection: AreaSelection? {
-    guard current.x != start.x, current.y != start.y else { return nil }
+    let end = visibleEnd
+    guard end.x != start.x, end.y != start.y else { return nil }
     let rect = CGRect(
-      x: min(start.x, current.x), y: min(start.y, current.y),
-      width: abs(current.x - start.x), height: abs(current.y - start.y))
+      x: min(start.x, end.x), y: min(start.y, end.y),
+      width: abs(end.x - start.x), height: abs(end.y - start.y))
     return AreaSelection(display: display, rect: rect)
+  }
+
+  /// Where the moving corner is. For a square the longer side decides, as far as the display goes.
+  private var visibleEnd: CGPoint {
+    guard keepsSquare, !movesArea else { return end }
+    let (width, height) = (end.x - start.x, end.y - start.y)
+    let side = min(
+      max(abs(width), abs(height)),
+      width < 0 ? start.x : display.size.width - start.x,
+      height < 0 ? start.y : display.size.height - start.y)
+    return CGPoint(
+      x: start.x + (width < 0 ? -side : side), y: start.y + (height < 0 ? -side : side))
+  }
+
+  /// How far both corners can move in one direction without leaving the display.
+  private static func limited(
+    _ distance: CGFloat, _ one: CGFloat, _ other: CGFloat, to length: CGFloat
+  ) -> CGFloat {
+    min(max(distance, -min(one, other)), length - max(one, other))
   }
 }
 
