@@ -74,6 +74,13 @@ enum QuietMac {
     MethodReplacement.replace("frame", of: NSScreen.self, with: whole)
     let visible: @convention(block) (NSScreen) -> CGRect = { _ in visibleFrame }
     MethodReplacement.replace("visibleFrame", of: NSScreen.self, with: visible)
+    // No notch: SwiftUI stops the app when the notch of this Mac does not fit the frame above.
+    let noInsets: @convention(block) (NSScreen) -> NSEdgeInsets = { _ in NSEdgeInsets() }
+    MethodReplacement.replace("safeAreaInsets", of: NSScreen.self, with: noInsets)
+    let noArea: @convention(block) (NSScreen) -> CGRect = { _ in .zero }
+    for area in ["auxiliaryTopLeftArea", "auxiliaryTopRightArea"] {
+      MethodReplacement.replace(area, of: NSScreen.self, with: noArea)
+    }
 
     guard let first = NSScreen.screens.first else { return }
     let main: @convention(block) (AnyClass) -> NSScreen = { _ in first }
