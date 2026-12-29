@@ -25,10 +25,15 @@ public class ImageEditing {
   /// The crop and the Annotations as they are now.
   public private(set) var content: EditorContent {
     get { image.content }
-    set { image.content = newValue }
+    set {
+      image.content = newValue
+      didChange()
+    }
   }
   /// What a drag on the image does.
-  public private(set) var tool: EditorTool
+  public private(set) var tool: EditorTool {
+    didSet { if tool != oldValue { didChange() } }
+  }
   /// Whether the user types into the image. Then letters do not choose tools.
   public var isTyping: Bool { typing != nil }
 
@@ -37,10 +42,14 @@ public class ImageEditing {
   /// The drag in progress, with the content before it.
   private var running: (drag: any EditorDrag, before: EditorContent, selection: AnnotationID?)?
   /// The text being written. `content` always has what was typed so far.
-  private var typing: Typing?
+  private var typing: Typing? {
+    didSet { didChange() }
+  }
   /// The Annotation the user chose. It is not part of `content`, so undo does not change it, and
   /// the Annotation may be gone.
-  private var selection: AnnotationID?
+  private var selection: AnnotationID? {
+    didSet { if selection != oldValue { didChange() } }
+  }
   /// The style of new Annotations.
   private var styles: NewAnnotationStyles
   /// The last arrow key that moved an Annotation, until something else changes.
@@ -48,18 +57,43 @@ public class ImageEditing {
   /// Remembers for the next time what the user chooses in this one.
   private let settings: AppSettings
 
-  /// Starts with `image` as it is. `settings` say with which tool and styles.
-  init(_ image: AnnotatedImage, settings: AppSettings) {
+  /// Whether the next Editor opens with the tool that the user chooses here.
+  private let remembersTool: Bool
+
+  /// Starts with `image` as it is. `settings` say with which styles, and also with which tool when
+  /// there is no `startingWith`.
+  init(_ image: AnnotatedImage, settings: AppSettings, startingWith tool: EditorTool? = nil) {
     self.image = image
     self.settings = settings
     renderer = image.renderer
-    tool = settings.editorStartingTool
+    self.tool = tool ?? settings.editorStartingTool
+    remembersTool = tool == nil
     styles = settings.editorStartingStyles(
       for: image.renderer.imageBounds.size, pixelsPerPoint: image.pixelsPerPoint)
   }
 
   /// Called after each step the user can undo, with the content before it.
   func recordStep(from before: EditorContent) {}
+
+  /// Called whenever `content`, the tool, the selected Annotation or the typing may have changed.
+  func didChange() {}
+
+  /// Called after the user finished a text, also one that was not kept.
+  func typingEnded() {}
+
+  /// The tools that a key can choose.
+  var tools: [EditorTool] { EditorTool.all }
+
+  /// The topmost Annotation at `point`, or `nil`.
+  func topmost(at point: CGPoint, tolerance: CGFloat) -> (any Annotation)? {
+    content.annotation(at: point, tolerance: tolerance)
+  }
+
+  /// Makes new Annotations fit something of another size.
+  func fit(_ scale: MarkScale) {
+    // What the user chose here is in the settings too.
+    if scale.unit != styles.scale.unit { styles = settings.startingStyles(at: scale) }
+  }
 
   // MARK: Tools
 
@@ -71,7 +105,7 @@ public class ImageEditing {
   /// Changes the tool. Only the select tool keeps the selection. The crop tool starts a session,
   /// and any other one applies the crop.
   public func choose(_ tool: EditorTool) {
-    if tool.canStart { settings.remember(tool) }
+    if remembersTool, tool.canStart { settings.remember(tool) }
     change(to: tool)
   }
 
@@ -109,7 +143,7 @@ public class ImageEditing {
   @discardableResult
   public func chooseTool(withKey key: String) -> Bool {
     guard !isTyping,
-      let tool = EditorTool.all.first(where: { String($0.key) == key.lowercased() })
+      let tool = tools.first(where: { String($0.key) == key.lowercased() })
     else { return false }
     choose(tool)
     return true
@@ -247,8 +281,9 @@ public class ImageEditing {
   public func annotationPart(at point: CGPoint, tolerance: CGFloat) -> AnnotationPart? {
     guard tool == .select || tool.movesSelected,
       let hit = content.hit(
-        at: point, tolerance: tolerance, selected: selectedAnnotation, onlySelected: tool != .select
-      )
+        at: point, tolerance: tolerance, selected: selectedAnnotation,
+        onlySelected: tool != .select,
+        topmost: topmost(at: point, tolerance: tolerance))
     else { return nil }
     return hit.handle.map { .handle($0.kind) } ?? .body
   }
@@ -257,9 +292,14 @@ public class ImageEditing {
   public func select(at point: CGPoint, tolerance: CGFloat) -> Bool {
     guard !isCropping else { return false }
     endAction()
-    guard let hit = content.annotation(at: point, tolerance: tolerance) else { return false }
+    guard let hit = topmost(at: point, tolerance: tolerance) else { return false }
     selection = hit.id
     return true
+  }
+
+  /// Selects no Annotation, unless the user is typing in it or drags it.
+  func deselect() {
+    if running == nil, typing == nil { selection = nil }
   }
 
   /// Puts a copy of the selected Annotation beside it, and selects the copy.
@@ -393,7 +433,7 @@ public class ImageEditing {
 
   /// Starts typing in the text at `point`. Returns `false` when something else is there.
   public func editText(at point: CGPoint, tolerance: CGFloat) -> Bool {
-    edit(content.annotation(at: point, tolerance: tolerance))
+    edit(topmost(at: point, tolerance: tolerance))
   }
 
   /// Starts typing in the selected text. Returns `false` when no text is selected.
@@ -406,6 +446,7 @@ public class ImageEditing {
     guard let typing else { return }
     self.typing = nil
     if content != typing.before { record(typing.before) }
+    typingEnded()
   }
 
   /// Ends what the user is in the middle of: typed text stays, and a drag is undone.
@@ -443,7 +484,7 @@ public class ImageEditing {
     let press = EditorPress(
       content: content, point: point, tolerance: tolerance, imageSize: renderer.imageBounds.size,
       selected: selectedAnnotation, style: styles[tool.kind], levels: renderer.levels,
-      isCropUntouched: isCropUntouched)
+      isCropUntouched: isCropUntouched, topmost: topmost(at: point, tolerance: tolerance))
     guard let drag = tool.makeDrag(press) else {
       selection = nil
       return false
@@ -471,7 +512,7 @@ public class ImageEditing {
   }
 
   /// Ends the drag and puts everything back as it was before.
-  private func cancelDrag() {
+  func cancelDrag() {
     guard let running else { return }
     self.running = nil
     content = running.before

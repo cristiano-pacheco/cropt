@@ -132,11 +132,12 @@ struct SelectionDrag: EditorDrag {
 
 extension EditorPress {
   fileprivate var hit: (annotation: any Annotation, handle: AnnotationHandle?)? {
-    content.hit(at: point, tolerance: tolerance, selected: selected)
+    content.hit(at: point, tolerance: tolerance, selected: selected, topmost: topmost)
   }
 
   fileprivate var selectedHit: (annotation: any Annotation, handle: AnnotationHandle?)? {
-    content.hit(at: point, tolerance: tolerance, selected: selected, onlySelected: true)
+    content.hit(
+      at: point, tolerance: tolerance, selected: selected, onlySelected: true, topmost: topmost)
   }
 }
 
@@ -144,7 +145,8 @@ extension EditorContent {
   /// What the select tool takes hold of at `point`: a handle of the selected Annotation, or else
   /// the topmost Annotation as a whole. A drawing tool takes hold of `onlySelected`.
   func hit(
-    at point: CGPoint, tolerance: CGFloat, selected: (any Annotation)?, onlySelected: Bool = false
+    at point: CGPoint, tolerance: CGFloat, selected: (any Annotation)?, onlySelected: Bool = false,
+    topmost: (any Annotation)?
   ) -> (annotation: any Annotation, handle: AnnotationHandle?)? {
     let reach = tolerance * ImageEditing.handleReach / ImageEditing.pointerTolerance
     if let selected, let handle = selected.handle(at: point, tolerance: reach) {
@@ -155,7 +157,7 @@ extension EditorContent {
       else { return nil }
       return (selected, nil)
     }
-    return annotation(at: point, tolerance: tolerance).map { ($0, nil) }
+    return topmost.map { ($0, nil) }
   }
 }
 

@@ -46,9 +46,6 @@ struct BoardRenderer: Sendable {
   /// Returns `false` when there is not enough memory.
   private func draw(_ picture: BoardScene.Picture, in context: CGContext) -> Bool {
     let area = pixels(of: picture.frame)
-    let radius = picture.cornerRadius * scale
-    let outline = unsafe CGPath(
-      roundedRect: area, cornerWidth: radius, cornerHeight: radius, transform: nil)
     let sheetRadius = picture.sheetRadius * scale
     let sheet = unsafe CGPath(
       roundedRect: area, cornerWidth: sheetRadius, cornerHeight: sheetRadius, transform: nil)
@@ -64,11 +61,8 @@ struct BoardRenderer: Sendable {
     context.fillPath()
     context.restoreGState()
 
-    context.saveGState()
-    context.addPath(outline)
-    context.clip()
-    defer { context.restoreGState() }
-    return picture.image.draw(in: area, on: context)
+    return picture.image.draw(
+      in: area, cornerRadius: picture.cornerRadius * scale, on: context)
   }
 
   /// `frame` in the pixels of the Export, measured from its top. On whole pixels, so an image that

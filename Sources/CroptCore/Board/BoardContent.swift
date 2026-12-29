@@ -52,6 +52,8 @@ public struct BoardImage: Identifiable, Sendable {
 public struct BoardContent: Sendable {
   /// From bottom to top.
   public internal(set) var images: [BoardImage] = []
+  /// From bottom to top, whatever they belong to. The images themselves have none.
+  var annotations: [BoardAnnotation] = []
   /// What the user chose last.
   public internal(set) var layout = BoardLayout.grid
   /// The last tidy layout, in which new images also arrive while the user places them freely.
@@ -62,7 +64,9 @@ public struct BoardContent: Sendable {
   var rows: BoardRows = []
 
   /// What all images fill together. Null when there is none.
-  var bounds: CGRect { images.reduce(CGRect.null) { $0.union($1.frame) } }
+  var imageBounds: CGRect { images.reduce(CGRect.null) { $0.union($1.frame) } }
+  /// The same with the Annotations, which can reach beyond their image.
+  var bounds: CGRect { imageBounds.union(annotationBounds) }
 
   /// The order in which a person reads the images, whatever covers what.
   var readingOrder: [BoardImage.ID] {
@@ -76,6 +80,7 @@ public struct BoardContent: Sendable {
   func isSame(as other: BoardContent) -> Bool {
     layout == other.layout && tidyLayout == other.tidyLayout
       && background == other.background && rows == other.rows
+      && annotations.elementsEqual(other.annotations, by: { $0.isSame(as: $1) })
       && images.elementsEqual(other.images) {
         $0.id == $1.id && $0.frame == $1.frame && $0.image.content == $1.image.content
       }

@@ -9,6 +9,11 @@ protocol LineShaped: DrawnByDragging {
 }
 
 extension LineShaped {
+  var anchors: [CGPoint] {
+    get { [start, end] }
+    set { (start, end) = (newValue[0], newValue[1]) }
+  }
+
   static var controls: StyleControls { .colorAndThickness }
   static var drawingHandle: AnnotationHandle.Kind { .end }
 

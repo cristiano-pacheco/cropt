@@ -13,9 +13,9 @@ public struct BoardScene: Equatable, Sendable {
   public struct Picture: Identifiable, Equatable, Sendable {
     /// The image on the Board.
     public let id: BoardImage.ID
-    /// What to draw in all of `frame`, for the Export.
-    let image: AnnotatedImage
-    /// The same as plain pixels, for a layer.
+    /// What to draw in all of `frame`. The Annotations may reach beyond it.
+    public let image: AnnotatedImage
+    /// The same without Annotations as plain pixels, for a layer.
     public let flat: CGImage
     /// In points of the Board.
     public let frame: CGRect
@@ -61,9 +61,11 @@ public struct BoardScene: Equatable, Sendable {
 
   init(_ content: BoardContent) {
     pictures = content.images.map { image in
+      var annotated = image.image
+      annotated.content.annotations = content.annotations(of: image.id)
       let side = min(image.frame.width, image.frame.height)
       return Picture(
-        id: image.id, image: image.image, flat: image.flat, frame: image.frame,
+        id: image.id, image: annotated, flat: image.flat, frame: image.frame,
         cornerRadius: min(Self.cornerRadius, side * Self.mostOfSide))
     }
     background = content.background

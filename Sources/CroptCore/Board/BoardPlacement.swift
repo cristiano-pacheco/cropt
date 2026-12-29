@@ -37,6 +37,7 @@ enum BoardPlacement {
   /// Takes images away. In a tidy layout the others close the gap.
   static func remove(_ ids: Set<BoardImage.ID>, from content: inout BoardContent) {
     content.images.removeAll { ids.contains($0.id) }
+    content.annotations.removeAll { one in ids.contains { one.owner == .image($0) } }
     content.rows = without(ids, in: content.rows)
     layOut(&content)
   }
@@ -46,10 +47,10 @@ enum BoardPlacement {
     _ ids: Set<BoardImage.ID>, in content: inout BoardContent
   ) -> Set<BoardImage.ID> {
     let originals = content.images.filter { ids.contains($0.id) }
-    var copies: Set<BoardImage.ID> = []
+    var copies: [BoardImage.ID: BoardImage.ID] = [:]
     for original in originals {
       var copy = original.copy()
-      copies.insert(copy.id)
+      copies[original.id] = copy.id
       if content.layout.isTidy {
         insert(copy.id, after: original.id, in: &content.rows)
       } else {
@@ -57,8 +58,9 @@ enum BoardPlacement {
       }
       content.images.append(copy)
     }
+    content.copyAnnotations(to: copies)
     layOut(&content)
-    return copies
+    return Set(copies.values)
   }
 
   // MARK: Free

@@ -14,6 +14,12 @@ struct TextAnnotation: ScaledFromCorners {
   var lineLimit: CGFloat?
 
   static let sizeLimits: ClosedRange<CGFloat> = 8...512
+
+  var anchors: [CGPoint] {
+    get { [start] }
+    set { start = newValue[0] }
+  }
+
   static var usualSize: CGFloat { 3.6 }
   /// Black on a white box can be read on any image.
   static var ownColor: AnnotationColor? { .black }

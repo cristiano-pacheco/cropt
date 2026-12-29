@@ -75,6 +75,8 @@ struct EditorPress {
   let levels: ImageLevels
   /// Whether the user has yet to draw the crop.
   var isCropUntouched = false
+  /// The topmost Annotation under the pointer, or `nil`.
+  let topmost: (any Annotation)?
 
   /// One point on screen, in pixels of the image.
   var pointLength: CGFloat { tolerance / ImageEditing.pointerTolerance }
