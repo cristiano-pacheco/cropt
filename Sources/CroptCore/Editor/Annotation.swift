@@ -9,7 +9,7 @@ public struct AnnotationID: Hashable, Sendable {
   public init() {}
 }
 
-/// An object placed over a Capture in the Editor.
+/// An object placed over an image, such as a Capture in the Editor.
 ///
 /// Each kind is a `struct` in its own file. All positions are in pixels of the original image,
 /// measured from its top left corner, so an Annotation stays in place when the crop changes.
@@ -23,6 +23,9 @@ public protocol Annotation: Equatable, Sendable {
   func contains(_ point: CGPoint, tolerance: CGFloat) -> Bool
   /// Whether the user can see others through it. A click then takes what is beneath it first.
   var isSeeThrough: Bool { get }
+  /// Whether it is there to hide what is beneath it. No trace of that may then show, also when the
+  /// image is drawn smaller or larger.
+  var hidesBeneath: Bool { get }
   /// Draws it. The Editor's window and the Export both use this, at any zoom.
   func draw(on canvas: AnnotationCanvas)
 
@@ -101,6 +104,8 @@ extension Annotation {
   public mutating func settle(within distance: CGFloat) {}
   /// Most kinds cover what is beneath them.
   public var isSeeThrough: Bool { false }
+  /// Most kinds only point at something.
+  public var hidesBeneath: Bool { false }
   /// Most kinds show all they draw in their frame.
   public var selectionFrame: CGRect? { bounds }
 }
