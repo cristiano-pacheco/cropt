@@ -45,6 +45,8 @@ public struct BoardScene: Sendable {
   public let page: CGRect
   /// From bottom to top.
   public let pictures: [Picture]
+  /// The same images in the order in which a person reads them.
+  public let readingOrder: [BoardImage.ID]
   /// How many pixels the Export has for each point: those of the sharpest image.
   let pixelsPerPoint: CGFloat
 
@@ -55,6 +57,7 @@ public struct BoardScene: Sendable {
         id: image.id, image: image.image, flat: image.flat, frame: image.frame,
         cornerRadius: min(Self.cornerRadius, side * Self.mostOfSide))
     }
+    readingOrder = content.readingOrder
     let all = pictures.reduce(CGRect.null) { $0.union($1.frame) }
     page = all.isNull ? .zero : all.insetBy(dx: -Self.margin, dy: -Self.margin)
     pixelsPerPoint = content.images.map(\.image.pixelsPerPoint).max() ?? 1

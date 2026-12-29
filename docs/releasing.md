@@ -54,7 +54,7 @@ Releases must always use the same certificate, or users have to grant Screen Rec
 15. With an iPhone or a second Mac nearby and Handoff on, turn on **Offer copies to your other Apple devices**, copy an image and paste it there. It arrives. Turn the setting off and copy another image. That one does not arrive.
 16. On that new account, install with the command in `README.md`. Cropt opens without a warning. Run it again while Cropt is open: it asks you to quit first.
 17. Take the permission away in System Settings and capture. Cropt says what to do.
-18. Open the Board and add several photos and screenshots from different folders at once. All of them appear, and a copy of the Board pastes as one image.
+18. Open the Board and add several photos and screenshots from different folders at once. All of them appear, and a copy of the Board pastes as one image. Drag images around with a trackpad in Grid and in Free: they follow the finger, the others make room without jumping, and in Grid you feel a tap each time.
 
 ## Signing secrets
 
