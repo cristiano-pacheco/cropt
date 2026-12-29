@@ -42,6 +42,7 @@ private struct DragSource: NSViewRepresentable {
       icon, label: "Edited image. Drag it into another app.", isVisible: false,
       fileForDragging: { handlers.fileForDragging(editor) },
       dragEnded: { handlers.dragEnded(editor, $0) })
+    view.capture = editor.thumbnail
     view.toolTip = "Drag the image into another app"
     return view
   }

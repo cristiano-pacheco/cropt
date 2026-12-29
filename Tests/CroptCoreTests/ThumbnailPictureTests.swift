@@ -153,7 +153,8 @@ struct ThumbnailPictureTests {
   func menu() {
     #expect(
       Thumbnail.menu.map { $0.map(\.title) } == [
-        ["Copy", "Edit", "Save", "Pin"], ["Save All", "Close All"], ["Close"],
+        ["Copy", "Edit", "Save", "Pin", "Add to Board"],
+        ["Save All", "Add All to Board", "Close All"], ["Close"],
       ])
   }
 }

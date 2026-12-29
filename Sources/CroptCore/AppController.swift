@@ -28,6 +28,8 @@ public enum AppCommand: Equatable, Sendable {
   case showEditor(Editor.ID)
   /// Open the Board, or bring it to the front.
   case openBoard
+  /// Open the Board with every open Capture on it.
+  case addAllToBoard
   /// Open the settings window.
   case openSettings
   /// What to do when the user opens Cropt while it is already running.
@@ -51,10 +53,12 @@ public struct AppMenuItem: Equatable, Sendable {
   public let command: AppCommand?
   /// The items of the menu that opens beside this one, or none.
   public let submenu: [AppMenuItem]
+  /// What the tooltip says, or `nil` when the title says it all.
+  public let help: String?
 
   init(
     title: String, shortcut: Shortcut? = nil, symbol: String? = nil, picture: CGImage? = nil,
-    command: AppCommand? = nil, submenu: [AppMenuItem] = []
+    command: AppCommand? = nil, submenu: [AppMenuItem] = [], help: String? = nil
   ) {
     self.title = title
     self.shortcut = shortcut
@@ -62,6 +66,7 @@ public struct AppMenuItem: Equatable, Sendable {
     self.picture = picture
     self.command = command
     self.submenu = submenu
+    self.help = help
   }
 }
 
@@ -119,7 +124,7 @@ public final class AppController {
     windowSelector: any WindowSelecting,
     scrollingControls: any ScrollingControlsPresenting,
     selfTimer: any SelfTimerPresenting,
-    clipboard: any ClipboardWriting,
+    clipboard: any ClipboardWriting & ClipboardReading,
     quickAccess: any QuickAccessPresenting,
     pins: any PinPresenting,
     temporaryFiles: any TemporaryFileStoring,
@@ -172,13 +177,16 @@ public final class AppController {
     self.editors = editors
     let pinBoard = PinBoard(presenter: pins, messages: messages, kept: kept)
     self.pinBoard = pinBoard
+    let boardIntake = BoardIntake(
+      board: board, window: boardWindow, files: imageFiles, clipboard: clipboard,
+      temporaryFiles: temporaryFiles, messages: messages)
+    self.boardIntake = boardIntake
     self.quickAccess = QuickAccess(
       presenter: quickAccess, settings: settings, copier: copier, saver: saver,
       pinBoard: pinBoard, editors: editors, messages: messages, files: files, running: running,
-      kept: kept,
+      kept: kept, boardIntake: boardIntake,
       clock: clock)
     self.boardWindow = boardWindow
-    boardIntake = BoardIntake(board: board, files: imageFiles, messages: messages)
     boardSharing = BoardSharing(
       board: board, copier: copier, saver: saver, messages: messages, running: running,
       clock: clock)
@@ -224,7 +232,11 @@ public final class AppController {
       command: .quit)
     let openBoard = AppMenuItem(
       title: "Open Board", symbol: "rectangle.3.group", command: .openBoard)
-    let open = [openBoard] + editors.menuItems + quickAccess.menuItems
+    let addAll = AppMenuItem(
+      title: "Add All Captures to Board", symbol: "rectangle.stack.badge.plus",
+      command: .addAllToBoard, help: ThumbnailAction.addAllToBoard.help)
+    let board = quickAccess.hasOpenCaptures ? [openBoard, addAll] : [openBoard]
+    let open = board + editors.menuItems + quickAccess.menuItems
     return captures + [open, [settings], [quit]]
   }
 
@@ -249,6 +261,8 @@ public final class AppController {
       await quickAccess.showEditor(id)
     case .openBoard:
       boardWindow.show(board)
+    case .addAllToBoard:
+      await quickAccess.addAllToBoard()
     case .openSettings:
       settingsWindow.showSettings()
     case .openAgain:
@@ -533,11 +547,27 @@ public final class AppController {
   public func perform(_ action: BoardAction) async {
     switch action {
     case .add: await boardIntake.chooseFiles()
+    case .paste: await boardIntake.paste()
     case .copy:
       await boardSharing.copy()
       await quickAccess.deleteUnusedFiles()
     case .save: await boardSharing.save()
     }
+  }
+
+  /// Adds the images that the user dropped on the Board, in this order. Tells the user which ones
+  /// could not be read. Returns when all are there.
+  public func dropOnBoard(_ images: [IncomingImage]) async {
+    await boardIntake.add(images)
+  }
+
+  /// Puts a copy of one Capture on the Board, after the user dropped its image there from the
+  /// Thumbnail or the Editor.
+  ///
+  /// This is no drop into another app. When the drag ends, call `dragWasCancelled`, not
+  /// `fileWasDropped`: the file is not used, because it follows the user's Export options.
+  public func dropOnBoard(_ id: Thumbnail.ID) async {
+    await quickAccess.addToBoard(id)
   }
 
   // MARK: Quitting

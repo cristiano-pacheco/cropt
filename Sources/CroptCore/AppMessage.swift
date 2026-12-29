@@ -74,19 +74,45 @@ public struct AppMessage: Equatable, Sendable {
       actionTitle: nil)
   }
 
-  /// The files called `names` are not on the Board, and `others` that came with them are.
-  static func unreadableImages(_ names: [String], others: Int) -> AppMessage {
+  static let nothingToPaste = AppMessage(
+    title: "There is no image to paste",
+    text: "Copy an image or an image file first. Then paste again.",
+    actionTitle: nil)
+
+  /// The files called `names`, and `nameless` images without a file, are not on the Board. `others`
+  /// that came with them are.
+  static func unreadableImages(
+    _ names: [String], nameless: Int = 0, others: Int
+  ) -> AppMessage {
     let most = 5
     var list = names.prefix(most).map { "“\($0)”" }
     if names.count > most { list.append("and \(names.count - most) more") }
-    let isOne = names.count == 1
+    if nameless > 0 { list.append("\(nameless) without a name") }
+    let count = names.count + nameless
+    let isOne = count == 1
     let rest = others == 0 ? "" : " The other images are on the Board."
     return AppMessage(
-      title: isOne ? "Cropt could not add \(list[0])" : "Cropt could not add \(names.count) files",
+      title: "Cropt could not add "
+        + (isOne
+          ? names.isEmpty ? "the image" : list[0]
+          : "\(count) \(nameless == 0 ? "files" : "images")"),
       text: """
         \(isOne ? "" : list.joined(separator: "\n") + "\n\n")\
         macOS cannot read \(isOne ? "it as an image" : "them as images"). Open \
         \(isOne ? "it" : "each") in another app, export it as PNG or JPEG and add that.\(rest)
+        """,
+      actionTitle: nil)
+  }
+
+  /// `count` Captures are not on the Board, and `others` that came with them are.
+  static func capturesNotAdded(_ count: Int, others: Int) -> AppMessage {
+    AppMessage(
+      title: count == 1
+        ? "Cropt could not add the capture to the Board"
+        : "Cropt could not add \(count) captures to the Board",
+      text: """
+        Your Mac may be low on memory. Close some windows and try again.\
+        \(others == 0 ? "" : " The other captures are on the Board.")
         """,
       actionTitle: nil)
   }

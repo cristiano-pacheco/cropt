@@ -86,7 +86,7 @@ Marks have an outline and a shadow, so a red arrow stays visible on red. After y
 
 ### Put several images in one
 
-Open the Board from the menu bar icon to tell a story that needs more than one image. Add image files, and Cropt lines them up on a white page. Choose Row, Column, Two Rows or Grid to keep them tidy, and drag an image to change the order: the others make room. Choose Free to put each one where you like. Copy or save the result as one image.
+Open the Board from the menu bar icon to tell a story that needs more than one image. Drag thumbnails onto it, or add all open captures at once from the ⋯ menu of a thumbnail. You can also add image files, drop images from Finder or another app, or paste one with ⌘V. Cropt lines them up on a white page. Choose Row, Column, Two Rows or Grid to keep them tidy, and drag an image to change the order: the others make room. Choose Free to put each one where you like. Copy or save the result as one image.
 
 ### Share
 
@@ -113,6 +113,7 @@ Copies made before you edited the image do not change. If Cropt copies or saves 
 - **One permission.** Cropt asks only for Screen Recording.
 - **No third-party packages.** It uses only Apple frameworks.
 - **Copies stay on this Mac.** Cropt keeps images you copy out of Universal Clipboard, unless you change that in Settings. Text you copy while you write on an image follows macOS, which may offer it to your other devices.
+- **The clipboard is yours.** Cropt reads it only when you paste.
 - **Temporary files are deleted.** Dragging or copying can put an image in Cropt's private folder for a while. Cropt deletes a dropped file after 10 minutes, and the others when you no longer need them or when you quit. After a crash, or if you quit within those 10 minutes, files stay until you open Cropt again. [The details](docs/exports.md#files-for-other-apps) cover every case.
 
 To report a vulnerability, read [SECURITY.md](SECURITY.md).

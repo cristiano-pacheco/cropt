@@ -7,6 +7,11 @@ final class BoardWindows: BoardPresenting {
   /// Called when the user asks for something. Set it before the Board opens.
   var perform: (BoardAction) -> Void = { _ in }
 
+  /// Called when the user drops images from outside Cropt. Set it before the Board opens.
+  var drop: ([IncomingImage]) -> Void = { _ in }
+  /// Called when the user drops a Thumbnail or the image of an Editor.
+  var dropCapture: (Thumbnail.ID) -> Void = { _ in }
+
   private let application: NSApplication
   private var window: BoardWindow?
 
@@ -16,7 +21,14 @@ final class BoardWindows: BoardPresenting {
 
   func show(_ board: Board) {
     let window =
-      window ?? BoardWindow(board: board, screen: .main) { [weak self] in self?.perform($0) }
+      window
+      ?? BoardWindow(
+        board: board, screen: .main,
+        drops: [
+          .captures { [weak self] in self?.dropCapture($0) },
+          .images { [weak self] in self?.drop($0) },
+        ]
+      ) { [weak self] in self?.perform($0) }
     self.window = window
     application.bringToFront(window)
   }
