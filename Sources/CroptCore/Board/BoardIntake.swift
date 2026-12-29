@@ -13,11 +13,16 @@ public protocol ImageFileAccessing: AnyObject {
 @MainActor
 final class BoardIntake {
   private let board: Board
+  private let window: any BoardPresenting
   private let files: any ImageFileAccessing
   private let messages: any MessagePresenting
 
-  init(board: Board, files: any ImageFileAccessing, messages: any MessagePresenting) {
+  init(
+    board: Board, window: any BoardPresenting, files: any ImageFileAccessing,
+    messages: any MessagePresenting
+  ) {
     self.board = board
+    self.window = window
     self.files = files
     self.messages = messages
   }
@@ -53,5 +58,21 @@ final class BoardIntake {
     if !unreadable.isEmpty {
       _ = await messages.present(.unreadableImages(unreadable, others: images.count))
     }
+  }
+
+  /// Opens the Board and adds flat copies of `captures`, in this order and all at once.
+  func add(_ captures: [CurrentImage]) async {
+    guard !captures.isEmpty else { return }
+    window.show(board)
+    board.arrivingImages += captures.count
+    let tasks = captures.map { capture in Task { await ImportedImage(flattening: capture) } }
+    var images: [ImportedImage] = []
+    for task in tasks {
+      if let image = await task.value { images.append(image) }
+    }
+    board.arrivingImages -= captures.count
+    if !images.isEmpty { board.content.add(images) }
+    let missing = captures.count - images.count
+    if missing > 0 { _ = await messages.present(.capturesNotAdded(missing, others: images.count)) }
   }
 }

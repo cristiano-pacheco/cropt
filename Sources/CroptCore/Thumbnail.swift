@@ -70,7 +70,7 @@ public struct Thumbnail: Identifiable, Sendable {
 
   /// The menu, in groups. Those that are not in `buttons` are for every Thumbnail.
   public static let menu: [[ThumbnailAction]] = [
-    [.copy, .edit, .save, .pin], [.saveAll, .closeAll], [.close],
+    [.copy, .edit, .save, .pin, .addToBoard], [.saveAll, .addAllToBoard, .closeAll], [.close],
   ]
 
   /// The buttons to show, in reading order.
@@ -100,10 +100,14 @@ public enum ThumbnailAction: Equatable, Sendable {
   case edit
   /// Keep the image floating above other windows. The Thumbnail stays, as after Copy and Save.
   case pin
+  /// Put a copy of the image on the Board. The Thumbnail stays, whatever the settings say.
+  case addToBoard
   /// Take the Thumbnail and its Editor off the screen. The Capture stays in Recently Closed.
   case close
   /// Save every Capture in Quick Access that is not saved yet.
   case saveAll
+  /// Put a copy of every open Capture on the Board, oldest first.
+  case addAllToBoard
   /// Close every Thumbnail in Quick Access.
   case closeAll
 
@@ -114,8 +118,10 @@ public enum ThumbnailAction: Equatable, Sendable {
     case .save: "Save"
     case .edit: "Edit"
     case .pin: "Pin"
+    case .addToBoard: "Add to Board"
     case .close: "Close"
     case .saveAll: "Save All"
+    case .addAllToBoard: "Add All to Board"
     case .closeAll: "Close All"
     }
   }

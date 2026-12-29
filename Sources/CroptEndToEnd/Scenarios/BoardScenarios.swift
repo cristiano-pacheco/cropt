@@ -100,6 +100,47 @@ extension Scenario {
       user.mac.clipboard.refusesImages = false
     },
 
+    Scenario("Send all Captures to the Board from the menu of a Thumbnail") { user in
+      try user.mac.settings.set(.closesAfterExport, to: false)
+      let scale = Int(user.mac.screen.scale)
+      let first = try await user.captureArea(CGRect(x: 100, y: 100, width: 200, height: 160))
+      _ = try await user.captureArea(CGRect(x: 400, y: 200, width: 120, height: 100))
+      let editor = try await user.edit()
+      try await editor.choose("Redaction")
+      try await editor.drag(from: .zero, to: CGPoint(x: 120 * scale, y: 100 * scale))
+      try await user.click("Copy", in: editor)
+      let edited = try await user.copiedPicture()
+
+      try await user.click("More", in: user.thumbnail(), choosing: "Add All to Board")
+      let board = try await user.window("Board")
+      try await user.wait(for: "2 images on the Board") { board.imagesOnBoard.count == 2 }
+      try check(board.isKeyWindow, "the Board has the keyboard")
+      try check(
+        board.imagesOnBoard.map(\.frame.size),
+        is: [CGSize(width: 200, height: 160), CGSize(width: 120, height: 100)],
+        "the sizes on screen")
+      try await user.wait(for: "both Thumbnails") { user.thumbnails.count == 2 }
+      await user.pressCommand("s")
+      let copy = try await user.savedPicture()
+      for (picture, left) in [(first, 48), (edited, 48 + 200 + 24)] {
+        // Without the round corners.
+        let inside = CGRect(x: 0, y: 0, width: picture.width, height: picture.height)
+          .insetBy(dx: CGFloat(12 * scale), dy: CGFloat(12 * scale))
+        try check(
+          copy.cropped(
+            to: inside.offsetBy(dx: CGFloat(left * scale), dy: CGFloat(48 * scale))),
+          is: picture.cropped(to: inside), "the image \(left) points from the left")
+      }
+
+      // What happens to the Captures now does not matter.
+      try await user.click("More", in: user.thumbnails[0], choosing: "Close All")
+      try await user.wait(for: "the Thumbnails to leave") { user.thumbnails.isEmpty }
+      try await user.chooseFromMenuBar("Recently Closed ▸ Clear Recently Closed")
+      await user.pressCommand("s")
+      try check(
+        await user.savedPicture(number: 2), is: copy, "the Board after closing the Captures")
+    },
+
     Scenario("Pictures of the Board", showing: .light) { user in
       let scale = user.mac.screen.scale
       let board = try await user.openBoard()

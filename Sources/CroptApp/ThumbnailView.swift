@@ -39,6 +39,7 @@ final class ThumbnailView: NSView, PointerFollowing {
     actions = ThumbnailActionsView(size: size)
     super.init(frame: CGRect(origin: .zero, size: size))
 
+    picture.capture = thumbnail.id
     picture.clicked = { handlers.perform(.edit, thumbnail.id) }
     actions.perform = { handlers.perform($0, thumbnail.id) }
     actions.startDragging = { [picture] in picture.startDragging(from: $0) }

@@ -42,7 +42,7 @@ The table has three of the eight cases tried, with the two worst results for 100
 - **Text more than about 100 points tall,** because the cells stop growing.
 - **What stays visible:** a letter that sticks out, the length of the box, the same text elsewhere.
 - **A crop beside it.** A cell's average includes pixels just outside the box, also those that a crop removes.
-- **What left Cropt earlier.** A copy, file or Pin made before the edit still shows everything.
+- **What left Cropt earlier.** A copy, file or Pin made before the edit still shows everything. So does an image that was put on the Board before it.
 - **Removing it again.** In Cropt, undoing or deleting the Redaction brings back what it hid.
 
 A filled rectangle avoids the first three and the crop. The others apply to it too.

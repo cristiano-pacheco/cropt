@@ -28,6 +28,8 @@ public enum AppCommand: Equatable, Sendable {
   case showEditor(Editor.ID)
   /// Open the Board, or bring it to the front.
   case openBoard
+  /// Open the Board with every open Capture on it.
+  case addAllToBoard
   /// Open the settings window.
   case openSettings
   /// What to do when the user opens Cropt while it is already running.
@@ -172,13 +174,15 @@ public final class AppController {
     self.editors = editors
     let pinBoard = PinBoard(presenter: pins, messages: messages, kept: kept)
     self.pinBoard = pinBoard
+    let boardIntake = BoardIntake(
+      board: board, window: boardWindow, files: imageFiles, messages: messages)
+    self.boardIntake = boardIntake
     self.quickAccess = QuickAccess(
       presenter: quickAccess, settings: settings, copier: copier, saver: saver,
       pinBoard: pinBoard, editors: editors, messages: messages, files: files, running: running,
-      kept: kept,
+      kept: kept, boardIntake: boardIntake,
       clock: clock)
     self.boardWindow = boardWindow
-    boardIntake = BoardIntake(board: board, files: imageFiles, messages: messages)
     boardSharing = BoardSharing(
       board: board, copier: copier, saver: saver, messages: messages, running: running,
       clock: clock)
@@ -224,7 +228,11 @@ public final class AppController {
       command: .quit)
     let openBoard = AppMenuItem(
       title: "Open Board", symbol: "rectangle.3.group", command: .openBoard)
-    let open = [openBoard] + editors.menuItems + quickAccess.menuItems
+    let addAll = AppMenuItem(
+      title: "Add All Captures to Board", symbol: "rectangle.stack.badge.plus",
+      command: .addAllToBoard)
+    let board = quickAccess.hasOpenCaptures ? [openBoard, addAll] : [openBoard]
+    let open = board + editors.menuItems + quickAccess.menuItems
     return captures + [open, [settings], [quit]]
   }
 
@@ -249,6 +257,8 @@ public final class AppController {
       await quickAccess.showEditor(id)
     case .openBoard:
       boardWindow.show(board)
+    case .addAllToBoard:
+      await quickAccess.addAllToBoard()
     case .openSettings:
       settingsWindow.showSettings()
     case .openAgain:
@@ -538,6 +548,15 @@ public final class AppController {
       await quickAccess.deleteUnusedFiles()
     case .save: await boardSharing.save()
     }
+  }
+
+  /// Puts a copy of one Capture on the Board, after the user dropped its image there from the
+  /// Thumbnail or the Editor.
+  ///
+  /// This is no drop into another app. When the drag ends, call `dragWasCancelled`, not
+  /// `fileWasDropped`: the file is not used, because it follows the user's Export options.
+  public func dropOnBoard(_ id: Thumbnail.ID) async {
+    await quickAccess.addToBoard(id)
   }
 
   // MARK: Quitting

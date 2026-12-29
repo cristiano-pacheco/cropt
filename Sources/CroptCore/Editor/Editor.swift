@@ -26,7 +26,7 @@ public final class Editor: ImageEditing, Identifiable {
   let info: CaptureInfo
   /// The Thumbnail of the same Capture. It is on screen whenever this Editor does not have the
   /// keyboard.
-  let thumbnail: Thumbnail.ID
+  public let thumbnail: Thumbnail.ID
 
   private let original: EditorContent
   /// The original and every version that was exported, or was about to be.
