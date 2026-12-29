@@ -55,8 +55,9 @@ struct CounterAnnotation: ScaledFromCorners {
     canvas.fill(circle, unit: outlineUnit, style: style)
 
     let counters = canvas.annotations.filter { $0 is CounterAnnotation }
-    guard let index = counters.firstIndex(where: { $0.id == id }) else { return }
-    let number = line(String(index + 1))
+    let place = counters.firstIndex { $0.id == id }.map { $0 + 1 }
+    guard let value = canvas.counterNumbers[id] ?? place else { return }
+    let number = line(String(value))
     let ink = number.inkBounds
     canvas.draw(number, at: CGPoint(x: center.x - ink.midX, y: center.y + ink.midY))
   }

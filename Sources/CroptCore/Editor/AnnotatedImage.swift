@@ -57,8 +57,10 @@ public struct AnnotatedImage: Sendable {
     if annotation.isSeeThrough || annotation.staysInImage {
       return Array(content.annotations[...index])
         .isEqual(to: Array(other.content.annotations[...otherIndex]))
+        && content.counterNumbers == other.content.counterNumbers
     }
     return annotation.isEqual(to: other.content.annotations[otherIndex])
+      && content.counterNumbers[id] == other.content.counterNumbers[id]
   }
 
   /// The flat image to export, with one pixel for each pixel of the original image.

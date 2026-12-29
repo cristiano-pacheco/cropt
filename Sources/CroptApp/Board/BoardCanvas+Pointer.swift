@@ -83,11 +83,13 @@ extension BoardCanvas {
     hovered = nil
     hoveredCorner = nil
     hoveredPart = nil
+    isPointerInside = false
     updateCursor()
   }
 
   private func updateHover(with event: NSEvent) {
     let isInside = bounds.contains(location(of: event))
+    isPointerInside = isInside
     let point = boardPoint(of: event)
     hoveredCorner = isInside ? board.corner(at: point, zoom: board.viewport.zoom) : nil
     hoveredPart = isInside ? board.annotationPart(at: point, zoom: board.viewport.zoom) : nil
@@ -107,8 +109,7 @@ extension BoardCanvas {
       NSCursor.frameResize(position: handle.cursorPosition, directions: .all).set()
     } else if hoveredPart != nil {
       NSCursor.pointingHand.set()
-    } else if board.tools.tool != .select, hovered != nil {
-      // Elsewhere a drag would draw nothing.
+    } else if board.tools.tool != .select, !board.summary.isEmpty, isPointerInside {
       NSCursor.crosshair.set()
     } else {
       NSCursor.arrow.set()

@@ -37,7 +37,9 @@ enum BoardPlacement {
   /// Takes images away. In a tidy layout the others close the gap.
   static func remove(_ ids: Set<BoardImage.ID>, from content: inout BoardContent) {
     content.images.removeAll { ids.contains($0.id) }
-    content.annotations.removeAll { one in ids.contains { one.owner == .image($0) } }
+    content.removeAnnotations(of: ids)
+    // An empty Board shows no tools and no page, so nothing may stay behind on it.
+    if content.images.isEmpty { content.annotations = [] }
     content.rows = without(ids, in: content.rows)
     layOut(&content)
   }

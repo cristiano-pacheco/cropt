@@ -40,7 +40,26 @@ struct BoardRenderer: Sendable {
     for picture in scene.pictures {
       guard draw(picture, in: context) else { return nil }
     }
+    // On the same whole pixels as the images they belong to.
+    let frames = Dictionary(
+      uniqueKeysWithValues: scene.pictures.map { ($0.id, onBoard(pixels(of: $0.frame))) })
+    for overlay in scene.overlays {
+      let placed = scene.place(overlay, seenAt: frames)
+      context.saveGState()
+      context.scaleBy(x: scale, y: scale)
+      context.translateBy(x: -scene.page.minX, y: -scene.page.minY)
+      context.concatenate(placed.toBoard)
+      placed.draw(in: context)
+      context.restoreGState()
+    }
     return context.makeImage()
+  }
+
+  /// Undoes `pixels(of:)`.
+  private func onBoard(_ pixels: CGRect) -> CGRect {
+    CGRect(
+      x: pixels.minX / scale + scene.page.minX, y: pixels.minY / scale + scene.page.minY,
+      width: pixels.width / scale, height: pixels.height / scale)
   }
 
   /// Returns `false` when there is not enough memory.

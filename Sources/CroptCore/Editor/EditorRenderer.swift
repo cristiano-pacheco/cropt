@@ -77,6 +77,23 @@ public struct EditorRenderer: Sendable {
     if annotation.staysInImage { area = area.intersection(content.crop) }
     guard !area.isEmpty else { return nil }
     area = area.integral
+    return picture(showing: area, scale: scale) { context in
+      let cache = PixelCache()
+      if annotation.staysInImage {
+        context.clip(to: content.crop, cornerRadius: cornerRadius)
+        // It darkens what is beneath it, which a layer above cannot do. So it brings that along.
+        draw(content.annotations[...index], of: content, showing: area, in: context, with: cache)
+      } else {
+        draw(content.annotations[index...index], of: content, in: area, of: context, with: cache)
+      }
+    }.map { AnnotationPicture(image: $0, area: area) }
+  }
+
+  /// A picture of `area`, with about `scale` pixels for each pixel of the image. `ground` is what
+  /// lies beneath what `draw` draws. Without it the picture is transparent.
+  func picture(
+    showing area: CGRect, scale: CGFloat, on ground: CGColor? = nil, draw: (CGContext) -> Void
+  ) -> CGImage? {
     // A larger picture than this costs more than its last bit of sharpness is worth.
     let scale = min(scale, 4096 / max(area.width, area.height))
     let width = max(1, Int((area.width * scale).rounded(.up)))
@@ -90,15 +107,12 @@ public struct EditorRenderer: Sendable {
     context.translateBy(x: 0, y: CGFloat(height))
     context.scaleBy(x: 1, y: -1)
     context.show(area, in: CGRect(x: 0, y: 0, width: width, height: height))
-    let cache = PixelCache()
-    if annotation.staysInImage {
-      context.clip(to: content.crop, cornerRadius: cornerRadius)
-      // It darkens what is beneath it, which a layer above cannot do. So it brings that along.
-      draw(content.annotations[...index], of: content, showing: area, in: context, with: cache)
-    } else {
-      draw(content.annotations[index...index], of: content, in: area, of: context, with: cache)
+    if let ground {
+      context.setFillColor(ground)
+      context.fill(area)
     }
-    return context.makeImage().map { AnnotationPicture(image: $0, area: area) }
+    draw(context)
+    return context.makeImage()
   }
 
   /// The flat image to export.
@@ -107,11 +121,13 @@ public struct EditorRenderer: Sendable {
   }
 
   /// Draws `annotation` alone, on nothing. One pixel of the image is one unit of `context`.
-  func drawExample(_ annotation: any Annotation, in context: CGContext) {
+  func drawAlone(
+    _ annotation: any Annotation, numbers: [AnnotationID: Int] = [:], in context: CGContext
+  ) {
     annotation.draw(
       on: AnnotationCanvas(
         context: context, imageBounds: imageBounds, annotations: [annotation],
-        redactions: redactions, makePixelsBeneath: { _ in nil }))
+        counterNumbers: numbers, redactions: redactions, makePixelsBeneath: { _ in nil }))
   }
 
   /// A small picture of `area` of the image, for the Thumbnail. It never needs the flat image, so
@@ -163,7 +179,7 @@ public struct EditorRenderer: Sendable {
       annotation.draw(
         on: AnnotationCanvas(
           context: context, imageBounds: imageBounds, annotations: content.annotations,
-          redactions: redactions
+          counterNumbers: content.counterNumbers, redactions: redactions
         ) { pixels in
           cache.image(beneath: index, in: pixels) {
             image(of: content.annotations.prefix(index), of: content, in: pixels, with: cache)

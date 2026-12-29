@@ -20,6 +20,8 @@ final class BoardCanvas: NSView {
   var hoveredCorner: BoxHandle?
   /// What a press would take hold of on an Annotation now.
   var hoveredPart: AnnotationPart?
+  /// Whether the pointer is over the Board.
+  var isPointerInside = false
   /// Whether a drag pans.
   var isSpaceDown = false
   /// Where the pointer was last during a drag that pans, in this view.
@@ -113,7 +115,8 @@ final class BoardCanvas: NSView {
       scene,
       marks: BoardLayers.Marks(
         selection: board.selection, hovered: showsHovered ? hovered : nil,
-        lifted: board.lifted, held: board.held, resized: board.resized, corners: board.corners,
+        lifted: board.lifted, held: board.held, resized: board.resized,
+        annotation: board.tools.selectedAnnotation?.id, corners: board.corners,
         snap: board.snap, marquee: board.marquee),
       at: viewport.transform, screenScale: screenScale,
       isResting: !isMoving && !board.isDragging, motion: isResized ? nil : .boardMakesRoom,

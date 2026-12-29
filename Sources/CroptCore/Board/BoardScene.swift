@@ -64,15 +64,26 @@ public struct BoardScene: Equatable, Sendable {
   public let background: BoardBackground
   /// From bottom to top.
   public let pictures: [Picture]
+  /// The Annotations above all of them, from bottom to top.
+  public let overlays: [Overlay]
   /// The same images in the order in which a person reads them.
   public let readingOrder: [BoardImage.ID]
   /// How many pixels the Export has for each point: those of the sharpest image.
   let pixelsPerPoint: CGFloat
 
   init(_ content: BoardContent) {
+    let above = content.annotationsAbove
+    // One numbering for the whole Board, whatever the Counters belong to.
+    let counters = content.annotations.map(\.annotation).filter { $0 is CounterAnnotation }
+    let numbers = Dictionary(
+      zip(counters.map(\.id), 1...), uniquingKeysWith: { first, _ in first })
+    overlays = content.annotations.filter { above.contains($0.annotation.id) }
+      .map { Overlay(content: $0, number: numbers[$0.annotation.id]) }
     pictures = content.images.map { image in
       var annotated = image.image
-      annotated.content.annotations = content.annotations(of: image.id)
+      let own = content.annotations(of: image.id, without: above)
+      annotated.content.annotations = own
+      annotated.content.counterNumbers = numbers.filter { one in own.contains { $0.id == one.key } }
       let side = min(image.frame.width, image.frame.height)
       return Picture(
         id: image.id, image: annotated, flat: image.flat, frame: image.frame,

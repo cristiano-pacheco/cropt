@@ -79,12 +79,14 @@ Before you call a new window or control finished, look at it in each of these st
 
 **Order and copies.** Bring to Front and Send to Back are there for images only in Free, because in rows nothing overlaps, and always for an Annotation, which changes its place among those of its image. Duplicate has no button, against the rule above: the maintainer decided that the menu of the image and ⌘D are enough.
 
-**Annotations.** The top bar has the tools of the Editor in the same place, with the same keys, looks and controls (`MarkingTools`, `StyleSlots`). An empty Board hides them, because every Annotation belongs to an image.
+**Annotations.** The top bar has the tools of the Editor in the same place, with the same keys, looks and controls (`MarkingTools`, `StyleSlots`). An empty Board hides them, and nothing stays on it when the last image goes.
 
-- Each Annotation has an `AnnotationLayer` on the layer of its image, so it moves with the image, may reach beyond it, and is covered by images in front. It is drawn again only when it looks different, or once a zoom or a resize ends.
+- Cropt decides what an Annotation belongs to when the user draws or moves it, from where it lies (`BoardContent.adopt`). A new colour or a moved image never changes that. A line between two images follows both, one end each. Another mark over several images goes with the one it covers most, or a text or a Counter with the one under its middle. A caption near an image goes with that image. The rest belongs to the Board and stays where it is.
+- What reaches over several images or belongs to the Board lies above all images (`BoardScene.Overlay`), and so does what the user puts on it later. An `OverlayLayer` shows it. Counters have one numbering for the whole Board.
+- Each other Annotation has an `AnnotationLayer` on the layer of its image, so it moves with the image, may reach beyond it, and is covered by images in front. It is drawn again only when it looks different, or once a zoom or a resize ends.
 - The handles (`SelectionMarks`) and the view that takes the keys (`CanvasTyping`) are those of the Editor. On the Board they use `Board.selectedAnnotation`, in the measures of the image, because macOS spaces letters differently at each size. They are views, so a zoom does not glide while an Annotation is selected.
 - While the user types, keys, ⌘V and ⌘Z go to the text. New images wait until the typing ends.
-- VoiceOver reads each Annotation after its image, with the name of its tool and its text.
+- VoiceOver reads each Annotation after its image, with the name of its tool and its text. Those above all images come last, with the images they follow.
 
 **Undo.** There is one history for the whole Board. Whatever changes an image or an Annotation records its step with `Board.change` or `Board.recordStep`.
 

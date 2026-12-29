@@ -66,30 +66,19 @@ struct BoardAnnotationTests {
     #expect(!tools.chooseTool(withKey: "c"))
   }
 
-  @Test(
-    "Every tool draws on the image where the drag started",
-    arguments: ["r", "e", "l", "a", "p", "h"])
+  @Test("Every tool draws on an image, as one step", arguments: ["r", "e", "l", "a", "p", "h"])
   func draws(key: String) async throws {
     try await addFree()
     choose(key)
     drag(
       CGPoint(x: frame(0).midX, y: frame(0).midY),
-      CGPoint(x: frame(1).midX, y: frame(1).midY + 20))
+      CGPoint(x: frame(0).midX + 40, y: frame(0).midY + 20))
     #expect(counts == [1, 0])
+    #expect(board.scene.overlays.isEmpty)
     board.undo()
     #expect(counts == [0, 0])
     board.redo()
     #expect(counts == [1, 0])
-  }
-
-  @Test("A drag from the empty space draws nothing and chooses nothing")
-  func emptySpace() async throws {
-    try await addFree()
-    choose("a")
-    drag(CGPoint(x: frame(0).minX - 30, y: 20), CGPoint(x: frame(0).midX, y: frame(0).midY))
-    #expect(counts == [0, 0])
-    #expect(board.selection.isEmpty)
-    #expect(tools.tool.title == "Arrow")
   }
 
   @Test("An Annotation moves and grows with its image, and undo takes both back in turn")

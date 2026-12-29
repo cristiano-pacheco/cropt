@@ -3,7 +3,8 @@ import CroptCore
 
 /// What VoiceOver finds on the Board. Layers say nothing by themselves.
 extension BoardCanvas {
-  /// One element for each image, in reading order, and after it one for each Annotation on it.
+  /// One element for each image, in reading order, and after it one for each Annotation on it. The
+  /// Annotations above all images come last.
   func updateElements(of scene: BoardScene) {
     let pictures = Dictionary(uniqueKeysWithValues: scene.pictures.map { ($0.id, $0) })
     let shown = scene.readingOrder.compactMap { pictures[$0] }
@@ -24,7 +25,7 @@ extension BoardCanvas {
       return element
     }
     let chosen = board.tools.selectedAnnotation?.id
-    let list = shown.enumerated().flatMap { index, picture in
+    var list = shown.enumerated().flatMap { index, picture in
       [
         element(
           .image(picture.id), "Image \(index + 1) of \(shown.count)", at: picture.frame,
@@ -36,6 +37,21 @@ extension BoardCanvas {
             at: picture.frame(of: $0.selectionFrame ?? $0.bounds), isSelected: $0.id == chosen)
         }
     }
+    let numbers = Dictionary(
+      uniqueKeysWithValues: shown.enumerated().map { ($1.id, "\($0 + 1)") })
+    let above = scene.overlays.map { overlay in
+      let images = overlay.images.compactMap { numbers[$0] }
+      let place =
+        switch images.count {
+        case 0: "on the Board"
+        case 1: "on image \(images[0])"
+        default: "from image \(images[0]) to image \(images[1])"
+        }
+      return element(
+        .annotation(overlay.id), "\(overlay.spokenName) \(place)",
+        at: scene.place(overlay).frame, isSelected: overlay.id == chosen)
+    }
+    list += above
     setAccessibilityChildren(list + [typing.view].compactMap(\.self))
     setAccessibilitySelectedChildren(list.filter { $0.isAccessibilitySelected() })
   }

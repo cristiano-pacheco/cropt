@@ -57,6 +57,42 @@ extension Scenario {
       user.losesBoard = true
     },
 
+    Scenario("Link two images on the Board, and write a title in the empty space") { user in
+      let board = try await user.openBoardWithPlainImages(2)
+      var images = board.imagesOnBoard.map(\.frame)
+      await user.type("a")
+      await user.drag(from: images[0].point(0.5, 0.5), to: images[1].point(0.5, 0.5), in: board)
+      _ = try await user.control("Arrow from image 1 to image 2", in: board)
+      await user.type("t")
+      await user.click(at: images[0].point(0, 2), in: board)
+      await user.type("Steps")
+      await user.press(.escape)
+      _ = try await user.control("Text “Steps” on the Board", in: board)
+      let before = try await user.copyOfBoard()
+      images = board.imagesOnBoard.map(\.frame)
+      // From the first place in the row, because the window can bring a larger page to its middle.
+      @MainActor func distance(to name: String) async throws -> CGVector {
+        let one = try await user.control(name, in: board)
+        let first = board.imagesOnBoard[0].frame
+        return CGVector(dx: one.center.x - first.minX, dy: one.center.y - first.minY)
+      }
+      let title = try await distance(to: "Text “Steps” on the Board")
+      let link = try await distance(to: "Arrow from image 1 to image 2")
+
+      // The images change places. The Arrow turns with them, and the title stays.
+      await user.type("v")
+      await user.drag(from: images[0].point(0.1, 0.1), to: images[1].point(0.95, 0.1), in: board)
+      let turned = try await distance(to: "Arrow from image 2 to image 1")
+      try check(abs(turned.dx - link.dx) < 1, "the Arrow is between the images")
+      let kept = try await distance(to: "Text “Steps” on the Board")
+      try check(
+        abs(kept.dx - title.dx) < 1 && abs(kept.dy - title.dy) < 1,
+        "the title stays where it is")
+      let after = try await user.copyOfBoard()
+      try check(
+        before.width == after.width && before.height == after.height, "the page keeps its size")
+    },
+
     Scenario("Pictures of Annotations on the Board", showing: .light) { user in
       let board = try await user.openBoardWithPlainImages(2)
       let images = board.imagesOnBoard.map(\.frame)
@@ -72,6 +108,19 @@ extension Scenario {
       await user.drag(from: images[0].point(0.2, 0.8), to: images[0].point(0.8, 0.3), in: board)
       user.leaveBoard(board)
       try await user.checkPicture(of: board, as: "board/arrow")
+
+      // Above both images: a link, Counters on it, a Highlighter and a title.
+      await user.drag(from: images[0].point(0.3, 0.4), to: images[1].point(0.3, 0.6), in: board)
+      await user.type("n")
+      for image in images { await user.click(at: image.point(0.8, 0.8), in: board) }
+      await user.type("h")
+      await user.drag(from: images[0].point(0.4, 0.15), to: images[1].point(0.4, 0.15), in: board)
+      await user.type("t")
+      await user.click(at: images[0].point(0, 2), in: board)
+      await user.type("Steps")
+      await user.press(.escape)
+      user.leaveBoard(board)
+      try await user.checkPicture(of: board, as: "board/linked")
       user.losesBoard = true
     },
   ]

@@ -20,6 +20,8 @@ final class BoardLayers {
     var held: Set<BoardImage.ID> = []
     /// The image whose corner the pointer holds.
     var resized: BoardImage.ID?
+    /// The Annotation that the user chose. It is where its handles and the insertion point are.
+    var annotation: AnnotationID?
     /// Where the only selected image can be resized.
     var corners: [BoxHandle] = []
     /// What the image in the hand has caught hold of.
@@ -39,6 +41,8 @@ final class BoardLayers {
   /// Stands for "transparent" on the page. Its squares keep their size on screen.
   private let checkerboard = CALayer()
   private var pictures: [BoardImage.ID: PictureLayer] = [:]
+  /// The Annotations above all images.
+  private var overlays: [AnnotationID: OverlayLayer] = [:]
   private var outlines: [BoardImage.ID: OutlineLayer] = [:]
   /// Where the lifted images will land.
   private var slots: [CALayer] = []
@@ -81,7 +85,7 @@ final class BoardLayers {
     // The order comes first, because a layer that changes its place among the others may lose its
     // animations.
     makeLayers(for: scene, marks, slotCount: landing.count)
-    order(scene.pictures.map(\.id), lifted: marks.lifted)
+    order(scene, lifted: marks.lifted)
     moveWorld(to: place, known.isEmpty ? nil : glide?.following(.current))
     // What follows the pointer in Free takes the page with it at once.
     showPage(scene, zoom: place.a, known.isEmpty || !marks.held.isEmpty ? nil : motion)
@@ -89,6 +93,17 @@ final class BoardLayers {
       show(
         picture, isNew: !known.contains(picture.id), marks: marks, zoom: place.a,
         screenScale: screenScale, isResting: isResting, motion)
+    }
+    for overlay in scene.overlays {
+      // What follows an image in the hand goes with it at once, and the rest with the others.
+      let isHeld =
+        overlay.id == marks.annotation
+        || overlay.images.contains {
+          marks.lifted[$0] != nil || marks.held.contains($0)
+        }
+      overlays[overlay.id]?.show(
+        scene.place(overlay, seenAt: marks.lifted), screenPixelsPerPoint: place.a * screenScale,
+        isResting: isResting, isHeld ? nil : motion)
     }
     showSlots(landing, zoom: place.a)
     showGroup(of: scene, marks, zoom: place.a, screenScale: screenScale)
@@ -107,6 +122,8 @@ final class BoardLayers {
   private func makeLayers(for scene: BoardScene, _ marks: Marks, slotCount: Int) {
     let ids = scene.pictures.map(\.id)
     pictures = Dictionary(uniqueKeysWithValues: ids.map { ($0, pictures[$0] ?? PictureLayer()) })
+    overlays = Dictionary(
+      uniqueKeysWithValues: scene.overlays.map { ($0.id, overlays[$0.id] ?? OverlayLayer()) })
     let outlined = ids.filter { marks.selection.contains($0) || marks.hovered == $0 }
     outlines = Dictionary(
       uniqueKeysWithValues: outlined.map { ($0, outlines[$0] ?? OutlineLayer()) })
@@ -118,11 +135,14 @@ final class BoardLayers {
     }
   }
 
-  /// Puts the layers on each other: the page, the images, and above all of them what marks them.
-  private func order(_ ids: [BoardImage.ID], lifted: [BoardImage.ID: CGRect]) {
+  /// Puts the layers on each other: the page, the images, the Annotations above them, and on top
+  /// what marks the images.
+  private func order(_ scene: BoardScene, lifted: [BoardImage.ID: CGRect]) {
+    let ids = scene.pictures.map(\.id)
     let stack = ids.filter { lifted[$0] == nil } + ids.filter { lifted[$0] != nil }
     let new =
-      [page] + slots + stack.compactMap { pictures[$0] } + ids.compactMap { outlines[$0] }
+      [page] + slots + stack.compactMap { pictures[$0] }
+      + scene.overlays.compactMap { overlays[$0.id] } + ids.compactMap { outlines[$0] }
       + [group, guides, marquee]
     if world.sublayers?.elementsEqual(new, by: ===) != true { world.sublayers = new }
   }
@@ -359,7 +379,7 @@ extension CALayer {
   /// Gives the layer a new frame. With `motion`, it goes there from where it is seen now, or from
   /// `start`. Returns where that was.
   @discardableResult
-  fileprivate func move(to new: CGRect, from start: CGRect? = nil, _ motion: Motion?) -> CGRect {
+  func move(to new: CGRect, from start: CGRect? = nil, _ motion: Motion?) -> CGRect {
     guard !frame.isAlmost(new) else {
       // Taken in the hand on its way, or movements were turned off: it stops there at once.
       if motion?.moves != true { removeAnimation(forKey: Self.flight) }

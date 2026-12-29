@@ -53,8 +53,6 @@ public final class Board {
   public let tools: BoardTools
   /// The Annotations before what the tools are in the middle of, such as a drag or the typing.
   private var annotationsBefore: [BoardAnnotation]?
-  /// The image on which the user began to draw the last Annotation.
-  private var drawnOn: BoardImage.ID?
   private var isChoosingImages = false
   /// Whether the Board is taking over what the tools changed.
   private var isAdopting = false
@@ -599,15 +597,10 @@ public final class Board {
       tools.deselect()
       return false
     }
-    drawnOn = tools.tool == .select ? nil : image(at: point)
-    if drawnOn == nil, !isOnAnnotation {
-      // There is nothing here that an Annotation could belong to.
-      tools.finishTyping()
-      tools.deselect()
-    } else {
-      _ = tools.press(
-        at: point.applying(BoardSurface.fromBoard), tolerance: tolerance(zoom: zoom))
-    }
+    // An empty Board shows no tools, although one may be chosen.
+    guard !content.images.isEmpty else { return false }
+    _ = tools.press(
+      at: point.applying(BoardSurface.fromBoard), tolerance: tolerance(zoom: zoom))
     return true
   }
 
@@ -616,16 +609,20 @@ public final class Board {
     let isUnfinished = tools.isDragging || tools.isTyping
     if isUnfinished, annotationsBefore == nil { annotationsBefore = content.annotations }
     let surface = tools.content.annotations
-    if !surface.isEqual(to: content.annotationsOnSurface) {
+    // Only when it is done, it is clear where a new one lies.
+    var finished: Set<AnnotationID> = []
+    if !isUnfinished, let before = annotationsBefore {
+      finished = Set(surface.map(\.id)).subtracting(before.map(\.annotation.id))
+    }
+    if !finished.isEmpty || !surface.isEqual(to: content.annotationsOnSurface) {
       var new = content
       if let before = annotationsBefore { new.annotations = before }
       if !isUnfinished, new.annotationsOnSurface.isEqual(to: surface) {
         // It was taken back, and so is what it belonged to meanwhile.
         annotationsBefore = nil
       } else {
-        let known = Set((annotationsBefore ?? content.annotations).map(\.annotation.id))
         new = content
-        new.adopt(surface, known: known, start: drawnOn, source: tools.selectedAnnotation?.id)
+        new.adopt(surface, new: finished)
       }
       isAdopting = isUnfinished
       content = new
@@ -689,7 +686,10 @@ public struct BoardSummary: Equatable, Sendable {
     hasSelection = !selection.isEmpty
     canStack = hasSelection && !content.layout.isTidy
     if let one = content.annotations.first(where: { $0.annotation.id == annotation }) {
-      let others = content.annotations.filter { $0.owner == one.owner }
+      // Those of two images have no order that anybody could see.
+      let others = content.annotations.filter {
+        $0.owner == one.owner || !$0.owner.isOnImage || !one.owner.isOnImage
+      }
       (hasSelection, canStack) = (true, true)
       isSelectionInFront = others.last?.annotation.id == annotation
       isSelectionAtBack = others.first?.annotation.id == annotation
