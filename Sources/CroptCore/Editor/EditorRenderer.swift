@@ -2,8 +2,8 @@ import CoreGraphics
 
 /// Draws a Capture with its crop and Annotations.
 ///
-/// This is the only code that does. The Editor's window and the Export both use it, so the Export
-/// looks like what the user saw.
+/// This is the only code that does. The Editor's window, the Export and `AnnotatedImage` all use it,
+/// so the Export looks like what the user saw.
 public struct EditorRenderer: Sendable {
   let levels: ImageLevels
   private let redactions: RedactionColors
@@ -24,6 +24,33 @@ public struct EditorRenderer: Sendable {
   /// downwards. Its scale is the zoom. Only what is inside its clip is drawn.
   public func draw(_ content: EditorContent, showing area: CGRect, in context: CGContext) {
     draw(content.annotations[...], of: content, showing: area, in: context, with: PixelCache())
+  }
+
+  /// Draws all that the crop of `content` keeps, so that it fills `target`, at any place and scale.
+  /// The y of `context` must grow downwards. Returns `false`, and draws nothing, when there is not
+  /// enough memory.
+  ///
+  /// Scaling mixes neighbouring pixels, and so does an edge between two pixels. What is hidden or
+  /// cut must not get into such a mix. So the crop, and everything up to the highest Annotation that
+  /// hides, first become flat at the size of the original image. The Annotations above are drawn at
+  /// the full resolution of `context`.
+  func draw(_ content: EditorContent, in target: CGRect, on context: CGContext) -> Bool {
+    let area = content.crop
+    let cache = PixelCache()
+    let flatCount = (content.annotations.lastIndex { $0.hidesBeneath } ?? -1) + 1
+    let flat = image(
+      of: content.annotations.prefix(flatCount), of: content, in: area, with: cache)
+    guard let flat else { return false }
+    context.saveGState()
+    defer { context.restoreGState() }
+    context.show(area, in: target)
+    context.clip(to: area)
+    setInterpolation(of: context, at: context.zoom)
+    context.drawUpright(flat, in: area)
+    draw(
+      content.annotations.dropFirst(flatCount), of: content,
+      in: context.boundingBoxOfClipPath, of: context, with: cache)
+    return true
   }
 
   /// The flat image to export.
@@ -50,8 +77,8 @@ public struct EditorRenderer: Sendable {
     let height = max(1, Int((area.height * scale).rounded()))
     guard let context = levels.makeSmallCanvas(width: width, height: height) else { return nil }
     context.translateBy(x: 0, y: CGFloat(height))
-    context.scaleBy(x: CGFloat(width) / area.width, y: -CGFloat(height) / area.height)
-    context.translateBy(x: -area.minX, y: -area.minY)
+    context.scaleBy(x: 1, y: -1)
+    context.show(area, in: CGRect(x: 0, y: 0, width: width, height: height))
     draw(content, showing: area, in: context)
     return context.makeImage()
   }
@@ -66,13 +93,23 @@ public struct EditorRenderer: Sendable {
     context.clip(to: area)
     let visible = context.boundingBoxOfClipPath
     guard !visible.isEmpty else { return }
-    let unit = context.convertToDeviceSpace(CGSize(width: 1, height: 1))
-    let zoom = max(abs(unit.width), abs(unit.height))
-    // Enlarged pixels stay sharp squares, so the user can see where each one ends.
-    context.interpolationQuality = zoom < 1 ? .medium : .none
+    let zoom = context.zoom
+    setInterpolation(of: context, at: zoom)
     levels.draw(visible, in: context, zoom: zoom)
+    draw(annotations, of: content, in: visible, of: context, with: cache)
+  }
 
-    for (index, annotation) in annotations.enumerated()
+  /// Enlarged pixels stay sharp squares, so the user can see where each one ends.
+  private func setInterpolation(of context: CGContext, at zoom: CGFloat) {
+    context.interpolationQuality = zoom < 1 ? .medium : .none
+  }
+
+  /// Draws only `annotations`, which are a part of those of `content`, on what is there already.
+  private func draw(
+    _ annotations: ArraySlice<any Annotation>, of content: EditorContent, in visible: CGRect,
+    of context: CGContext, with cache: PixelCache
+  ) {
+    for (index, annotation) in zip(annotations.indices, annotations)
     where annotation.bounds.intersects(visible) {
       context.saveGState()
       annotation.draw(
@@ -81,7 +118,7 @@ public struct EditorRenderer: Sendable {
           redactions: redactions
         ) { pixels in
           cache.image(beneath: index, in: pixels) {
-            image(of: annotations.prefix(index), of: content, in: pixels, with: cache)
+            image(of: content.annotations.prefix(index), of: content, in: pixels, with: cache)
           }
         })
       context.restoreGState()
@@ -97,6 +134,21 @@ public struct EditorRenderer: Sendable {
     }
     draw(annotations, of: content, showing: area, in: context, with: cache)
     return context.makeImage()
+  }
+}
+
+extension CGContext {
+  /// How many pixels of the context one unit has.
+  fileprivate var zoom: CGFloat {
+    let unit = convertToDeviceSpace(CGSize(width: 1, height: 1))
+    return max(abs(unit.width), abs(unit.height))
+  }
+
+  /// Changes the units so that `area` fills `target`.
+  fileprivate func show(_ area: CGRect, in target: CGRect) {
+    translateBy(x: target.minX, y: target.minY)
+    scaleBy(x: target.width / area.width, y: target.height / area.height)
+    translateBy(x: -area.minX, y: -area.minY)
   }
 }
 

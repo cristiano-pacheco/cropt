@@ -1,6 +1,6 @@
 # Add an Annotation
 
-An Annotation is a value in the Editor's list, ordered from bottom to top. Undo keeps earlier copies of the list. You write no code for selecting, moving, resizing, copying, reordering, restyling, deleting, undo or the remembered style.
+An Annotation is a value in the list of an `EditorContent`, ordered from bottom to top. Undo keeps earlier copies of the list. `ImageEditing` changes them with the tools, and `AnnotatedImage` draws them with their image at any place and scale. Neither needs an Editor. You write no code for selecting, moving, resizing, copying, reordering, restyling, deleting, undo or the remembered style.
 
 1. Write a `struct` in its own file in `Sources/CroptCore/Editor`, with positions in pixels of the original image, so they stay right after a crop. Pick the closest protocol:
 
@@ -14,6 +14,7 @@ An Annotation is a value in the Editor's list, ordered from bottom to top. Undo 
 
 2. Draw in `draw(on:)`. The window and the Export both use it.
    - `canvas.fill` and `canvas.stroke` add the outline and shadow that keep a mark visible on any image. `bounds` must then include them, through `MarkOutline.bounds(around:)`, or strips are left behind. `contains` ignores the shadow.
+   - `hidesBeneath` says that the kind is there to hide something, as a Redaction does. Give `true` for every such kind, or a drawing at another scale lets a trace through.
    - `canvas.pixelsBeneath(in:)` can reveal what a Redaction hides. Read [redaction.md](redaction.md) before you use it.
 3. Say in `controls` what the bar offers: a colour, a size, and one more `AnnotationChoice`. The bar needs no change. Optional:
    - `isSize`, for a choice that takes the place of the size.

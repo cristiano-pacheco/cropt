@@ -146,7 +146,7 @@ extension EditorContent {
   func hit(
     at point: CGPoint, tolerance: CGFloat, selected: (any Annotation)?, onlySelected: Bool = false
   ) -> (annotation: any Annotation, handle: AnnotationHandle?)? {
-    let reach = tolerance * Editor.handleReach / Editor.pointerTolerance
+    let reach = tolerance * ImageEditing.handleReach / ImageEditing.pointerTolerance
     if let selected, let handle = selected.handle(at: point, tolerance: reach) {
       return (selected, handle)
     }
