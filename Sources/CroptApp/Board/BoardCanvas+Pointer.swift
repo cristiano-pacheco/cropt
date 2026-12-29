@@ -11,6 +11,7 @@ extension BoardCanvas {
     // With Control it is a right click.
     if event.modifierFlags.contains(.control) { return rightMouseDown(with: event) }
     if isSpaceDown { return startPan(with: event) }
+    if pressCrop(with: event) { return boardChanged() }
     // A press can end the typing, or start it.
     defer { showTyping() }
     let point = boardPoint(of: event)
@@ -52,6 +53,7 @@ extension BoardCanvas {
 
   private func followPointer(with flags: NSEvent.ModifierFlags) {
     guard let dragLocation else { return }
+    if dragCrop(to: dragLocation, with: flags) { return boardChanged() }
     let viewport = board.viewport
     let isCaught = board.drag(
       to: viewport.boardPoint(at: dragLocation), zoom: viewport.zoom,
@@ -69,7 +71,7 @@ extension BoardCanvas {
     endScrollAtEdge()
     // Also when the middle button panned meanwhile, or the drag would never end.
     _ = endPan()
-    board.release()
+    if let crop = board.crop { crop.release() } else { board.release() }
     showTyping()  // A click with the text tool starts the typing.
     updateHover(with: event)
   }
@@ -103,6 +105,12 @@ extension BoardCanvas {
     guard panLocation == nil, !board.isDragging else { return }
     if isSpaceDown {
       NSCursor.openHand.set()
+    } else if board.crop != nil, let window = unsafe window {
+      if isPointerInside {
+        updateCropCursor(at: convert(window.mouseLocationOutsideOfEventStream, from: nil))
+      } else {
+        NSCursor.arrow.set()
+      }
     } else if let hoveredCorner {
       NSCursor.frameResize(position: hoveredCorner.cursorPosition, directions: .all).set()
     } else if case .handle(.box(let handle)) = hoveredPart {
@@ -125,7 +133,7 @@ extension BoardCanvas {
   /// What can be done with the Annotation or the image under the pointer. It is selected, so the
   /// user sees which one.
   override func menu(for event: NSEvent) -> NSMenu? {
-    guard !board.isDragging else { return nil }
+    guard !board.isDragging, board.crop == nil else { return nil }
     let point = boardPoint(of: event)
     defer { showTyping() }
     if board.selectAnnotation(at: point, zoom: board.viewport.zoom) { return makeMenu() }
@@ -201,6 +209,13 @@ extension BoardCanvas {
   /// Moves the selected images. Without any, or with ⌥, it selects the next one instead, so each
   /// image can be reached without a pointer.
   private func pressArrow(_ direction: CGVector, with event: NSEvent) {
+    if let crop = board.crop {
+      // As in the Editor: ⌥ moves only the right and bottom edges.
+      let step: CGFloat = event.modifierFlags.contains(.shift) ? 10 : 1
+      return crop.nudgeCrop(
+        by: CGVector(dx: direction.dx * step, dy: direction.dy * step),
+        resizing: event.modifierFlags.contains(.option), at: event.timestamp)
+    }
     if event.modifierFlags.contains(.option) || !board.summary.hasSelection {
       return board.selectNext(forward: direction.dx + direction.dy > 0)
     }
@@ -212,6 +227,7 @@ extension BoardCanvas {
   override func doCommand(by selector: Selector) {
     switch selector {
     case #selector(cancelOperation): board.stepBack()
+    case #selector(insertNewline) where board.crop != nil: board.applyCrop()
     case #selector(insertNewline):
       if board.tools.editSelectedText() { showTyping() }
     case #selector(deleteBackward), #selector(deleteForward): board.deleteSelection()

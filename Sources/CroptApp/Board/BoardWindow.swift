@@ -7,7 +7,7 @@ import SwiftUI
 /// It also answers the main menu's items, such as Copy and Save.
 @MainActor
 final class BoardWindow: NSWindow, NSWindowDelegate {
-  private static let smallestSize = CGSize(width: 980, height: 500)
+  private static let smallestSize = CGSize(width: 1020, height: 500)
 
   private let board: Board
   private let dragOut: DragOutHandlers
@@ -56,13 +56,39 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
     followBoard()
   }
 
+  /// Counts a size of the crop that is still being typed into the bar.
+  private func leaveSizeField() {
+    guard board.crop != nil, (firstResponder as? NSTextView)?.isFieldEditor == true else { return }
+    makeFirstResponder(canvas)
+  }
+
+  private func performAfterTyping(_ action: BoardAction) {
+    leaveSizeField()
+    perform(action)
+  }
+
+  private var dragOutAfterTyping: DragOutHandlers {
+    var handlers = dragOut
+    handlers.fileForDragging = { [weak self, dragOut] in
+      self?.leaveSizeField()
+      return dragOut.fileForDragging()
+    }
+    return handlers
+  }
+
   private func layOutContent() {
-    let topBar = host(BoardTopBar(board: board, view: viewState, perform: perform))
+    let topBar = host(
+      BoardTopBar(
+        board: board, view: viewState, perform: performAfterTyping,
+        focusCanvas: { [weak self] in
+          guard let self else { return }
+          makeFirstResponder(canvas)
+        }))
     let bottomBar = host(
       BoardBottomBar(
         board: board, view: viewState, undo: { [weak canvas] in canvas?.undo() },
         redo: { [weak canvas] in canvas?.redo() }, zoom: { [weak canvas] in canvas?.zoom($0) },
-        dragOut: dragOut, perform: perform))
+        dragOut: dragOutAfterTyping, perform: performAfterTyping))
     let emptyState = host(BoardEmptyState(board: board, view: viewState, perform: perform))
     emptyState.sizingOptions = [.intrinsicContentSize]
     self.emptyState = emptyState
@@ -108,6 +134,7 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
   private func followBoard() {
     let changes = Observations { [board] in
       _ = (board.content, board.selection, board.lifted, board.marquee, board.viewport)
+      _ = (board.crop?.content, board.crop?.isDragging, board.crop?.cropSnap)
       _ = (board.tools.tool, board.tools.selectedAnnotation?.id, board.tools.style)
     }
     updates = Task { [weak self] in
@@ -140,6 +167,12 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
       width: size.width, height: size.height)
   }
 
+  /// The Board stays, and closing its window is a way to finish a crop.
+  func windowWillClose(_ notification: Notification) {
+    leaveSizeField()
+    board.applyCrop()
+  }
+
   // MARK: Full screen
 
   func windowWillEnterFullScreen(_ notification: Notification) { viewState.isFullScreen = true }
@@ -170,8 +203,8 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
     // Also when a bar has the keyboard meanwhile.
     if let text = canvas.typing.view { text.paste(sender) } else { perform(.paste) }
   }
-  @objc func copy(_ sender: Any?) { perform(.copy) }
-  @objc func saveDocument(_ sender: Any?) { perform(.save) }
+  @objc func copy(_ sender: Any?) { performAfterTyping(.copy) }
+  @objc func saveDocument(_ sender: Any?) { performAfterTyping(.save) }
   @objc func undo(_ sender: Any?) { canvas.undo() }
   @objc func redo(_ sender: Any?) { canvas.redo() }
   @objc func duplicate(_ sender: Any?) { board.duplicateSelection() }
@@ -187,7 +220,7 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
       !board.summary.isEmpty
     case #selector(undo): board.canUndo
     case #selector(redo): viewState.canRedo(on: board)
-    case #selector(duplicate): board.summary.hasSelection
+    case #selector(duplicate): board.summary.hasSelection && board.crop == nil
     default: super.validateMenuItem(item)
     }
   }

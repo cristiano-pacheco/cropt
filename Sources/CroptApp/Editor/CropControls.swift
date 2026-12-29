@@ -3,7 +3,7 @@ import SwiftUI
 
 /// What the top bar offers while the user crops: the proportions, the exact size and Reset.
 struct CropControls: View {
-  let editor: Editor
+  let editor: ImageEditing
   /// Gives the keyboard back to the image.
   let focusImage: () -> Void
   @State private var problem: String?
@@ -93,7 +93,7 @@ struct CropControls: View {
 
 /// How to end the crop. It takes the place of what else ends the work on an image.
 struct CropFinish: View {
-  let editor: Editor
+  let editor: ImageEditing
   /// Gives the keyboard back to the image. A size that is still being typed counts then.
   let focusImage: () -> Void
 

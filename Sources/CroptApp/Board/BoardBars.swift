@@ -6,36 +6,57 @@ struct BoardTopBar: View {
   let board: Board
   let view: BoardViewState
   let perform: (BoardAction) -> Void
+  /// Gives the keyboard back to the Board. A size of the crop that is still being typed counts then.
+  let focusCanvas: () -> Void
 
   var body: some View {
     HStack(spacing: Metrics.Space.medium) {
-      // Every Annotation belongs to an image, so an empty Board has nothing to draw on.
       if !board.summary.isEmpty {
-        MarkingTools(tools: BoardTools.all, editing: board.tools)
-        StyleSlots(editor: board.tools)
+        // It works on one image. The Board itself has no crop.
+        IconPill(
+          title: EditorTool.crop.tooltip, symbol: EditorTool.crop.symbol,
+          isChosen: board.crop != nil
+        ) {
+          guard board.crop != nil else { return board.startCrop() }
+          focusCanvas()
+          board.applyCrop()
+        }
+        .disabled(board.crop == nil && !board.summary.canCrop)
       }
-      // In a tidy layout nothing overlaps, so images have no order to change.
-      if board.summary.canStack {
-        IconPillGroup(items: [
-          .init(
-            title: "Bring to Front (])", symbol: "square.3.layers.3d.top.filled",
-            isEnabled: !board.summary.isSelectionInFront, action: board.bringSelectionToFront),
-          .init(
-            title: "Send to Back ([)", symbol: "square.3.layers.3d.bottom.filled",
-            isEnabled: !board.summary.isSelectionAtBack, action: board.sendSelectionToBack),
-        ])
-      }
-      Spacer(minLength: 0)
-      // An empty Board has this button in its middle.
-      if !board.summary.isEmpty {
-        BoardBackgroundSlot(board: board)
-        PillButton(
-          title: "Clear", help: "Take everything off the Board. Undo brings it back.",
-          action: board.clear)
-        ExportButton(
-          title: "Add Images", doneTitle: "Add Images", symbol: "plus",
-          help: "Choose images to add (⌘O)", isRunning: board.arrivingImages > 0, isDone: false
-        ) { perform(.add) }
+      if let crop = board.crop {
+        Spacer(minLength: 0)
+        CropControls(editor: crop, focusImage: focusCanvas)
+        Spacer(minLength: 0)
+        CropFinish(editor: crop, focusImage: focusCanvas)
+      } else {
+        // Every Annotation belongs to an image, so an empty Board has nothing to draw on.
+        if !board.summary.isEmpty {
+          MarkingTools(tools: BoardTools.all, editing: board.tools)
+          StyleSlots(editor: board.tools)
+        }
+        // In a tidy layout nothing overlaps, so images have no order to change.
+        if board.summary.canStack {
+          IconPillGroup(items: [
+            .init(
+              title: "Bring to Front (])", symbol: "square.3.layers.3d.top.filled",
+              isEnabled: !board.summary.isSelectionInFront, action: board.bringSelectionToFront),
+            .init(
+              title: "Send to Back ([)", symbol: "square.3.layers.3d.bottom.filled",
+              isEnabled: !board.summary.isSelectionAtBack, action: board.sendSelectionToBack),
+          ])
+        }
+        Spacer(minLength: 0)
+        // An empty Board has this button in its middle.
+        if !board.summary.isEmpty {
+          BoardBackgroundSlot(board: board)
+          PillButton(
+            title: "Clear", help: "Take everything off the Board. Undo brings it back.",
+            action: board.clear)
+          ExportButton(
+            title: "Add Images", doneTitle: "Add Images", symbol: "plus",
+            help: "Choose images to add (⌘O)", isRunning: board.arrivingImages > 0, isDone: false
+          ) { perform(.add) }
+        }
       }
     }
     .padding(.leading, view.isFullScreen ? Metrics.barMargin : Metrics.windowButtons)
@@ -78,7 +99,7 @@ struct BoardBottomBar: View {
             title: "Redo (⇧⌘Z)", symbol: "arrow.uturn.forward",
             isEnabled: view.canRedo(on: board), action: redo),
         ])
-        if board.summary.hasSelection {
+        if board.summary.hasSelection, board.crop == nil {
           IconPill(title: "Delete (⌫)", symbol: "trash", action: board.deleteSelection)
         }
         Spacer(minLength: 0)
