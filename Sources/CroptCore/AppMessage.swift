@@ -40,17 +40,21 @@ public struct AppMessage: Equatable, Sendable {
     text: "It was closed, hidden or minimised before Cropt captured it. Choose a window again.",
     actionTitle: nil)
 
-  static let copyFailed = AppMessage(
-    title: "Cropt could not copy the capture",
-    text: "The image is not on the clipboard. Try again.",
-    actionTitle: nil)
+  static func copyFailed(_ source: ExportSource) -> AppMessage {
+    AppMessage(
+      title: "Cropt could not copy the \(source.name)",
+      text: "The image is not on the clipboard. Try again.",
+      actionTitle: nil)
+  }
 
-  static func saveFolderUnavailable(_ folder: SaveFolder) -> AppMessage {
+  static func saveFolderUnavailable(
+    _ folder: SaveFolder, for source: ExportSource
+  ) -> AppMessage {
     AppMessage(
       title: "Cropt can no longer save in “\(folder.name)”",
       text: """
-        The folder was deleted, or macOS no longer lets Cropt use it. The capture is not saved \
-        yet. Choose a folder to save it.
+        The folder was deleted, or macOS no longer lets Cropt use it. The \(source.name) is not \
+        saved yet. Choose a folder to save it.
         """,
       actionTitle: "Choose Folder")
   }
@@ -60,11 +64,38 @@ public struct AppMessage: Equatable, Sendable {
     text: "macOS did not let Cropt remember it. Choose another folder.",
     actionTitle: "Choose Folder")
 
-  static let saveFailed = AppMessage(
-    title: "Cropt could not save the capture",
+  static func saveFailed(_ source: ExportSource) -> AppMessage {
+    AppMessage(
+      title: "Cropt could not save the \(source.name)",
+      text: """
+        The \(source.name) is still open in Cropt. The disk may be full or may not accept the file \
+        name. Free some space, or choose another folder or name in Settings, and save again.
+        """,
+      actionTitle: nil)
+  }
+
+  /// The files called `names` are not on the Board, and `others` that came with them are.
+  static func unreadableImages(_ names: [String], others: Int) -> AppMessage {
+    let most = 5
+    var list = names.prefix(most).map { "“\($0)”" }
+    if names.count > most { list.append("and \(names.count - most) more") }
+    let isOne = names.count == 1
+    let rest = others == 0 ? "" : " The other images are on the Board."
+    return AppMessage(
+      title: isOne ? "Cropt could not add \(list[0])" : "Cropt could not add \(names.count) files",
+      text: """
+        \(isOne ? "" : list.joined(separator: "\n") + "\n\n")\
+        macOS cannot read \(isOne ? "it as an image" : "them as images"). Open \
+        \(isOne ? "it" : "each") in another app, export it as PNG or JPEG and add that.\(rest)
+        """,
+      actionTitle: nil)
+  }
+
+  static let boardTooLarge = AppMessage(
+    title: "The Board is too large for one image",
     text: """
-      The capture is still open in Cropt. The disk may be full or may not accept the file name. \
-      Free some space, or choose another folder or name in Settings, and save again.
+      Nothing was copied or saved. Cropt never makes the image smaller or cuts it by itself. Use \
+      fewer or smaller images, and try again.
       """,
     actionTitle: nil)
 

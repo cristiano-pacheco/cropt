@@ -27,6 +27,16 @@ Copying, saving and dropping close the Thumbnail and its Editor, unless that is 
 - **Save All and Close All.** Save All skips what is saved already and stops at the first failure. Close All leaves one Receipt that brings back the last five, and asks first when there are more.
 - **Pin.** A Capture counts as open while a Pin shows it. Copy and Save from it give exactly what it shows, even when the Capture was edited later. When its Thumbnail, Editor and Pins are all closed, the Capture goes to Recently Closed.
 
+## Board
+
+- **Coming in.** Cropt reads a chosen file once, at once and into memory, and never writes to it. It keeps the pixels, turned as the file says, and the resolution. Everything else in the file is dropped, so none of it can be in the Export.
+- **Size on screen.** 72 pixels per inch are one pixel per point. A file that says nothing counts as 1x, and so does one with a value that no display or scanner has.
+- **Unreadable files.** A file that was cut off counts as one, because half a picture could mislead. macOS shows it without an error, so `ImportedImage` checks it. For a few rare kinds, such as BMP, nothing says that a part is missing. The others are added first. Then one message names those that are missing.
+- **Pixels per point.** The Export has as many as the sharpest image. So a scan at 300 pixels per inch makes the whole Export large.
+- **Colours.** When all images have the same colour profile, the Export has it too. Otherwise it is Display P3, which holds every colour that a Mac's own displays can show.
+- **Too large.** `BoardRenderer` knows the limits. Beyond them Cropt shows a message and makes nothing, because a smaller or cut image would surprise the user.
+- The name of a file has the time of the Export. The Board stays open after every way out, whatever the setting for Thumbnails says. Closing its window keeps what is on it until Cropt quits.
+
 ## Quitting
 
 Quitting waits for running work, then asks once about every Capture that would be lost. `RunningWork` holds that work, so run anything slow that may hold the only copy of an image through `RunningWork.run`. `KeptImages` knows which images are safe.
@@ -69,6 +79,7 @@ These files hold Captures, so Cropt deletes each one as early as it can:
 | Dragged, but not dropped into an app | When its Thumbnail closes |
 | Dropped into another app | 10 minutes after the drop. Cropt cannot know when the other app has read it. |
 | Copied | When its Thumbnail is closed and the clipboard no longer offers it |
+| Copied from the Board | When the clipboard no longer offers it |
 | Copied and dropped | At the later of the two, up to 10 minutes after the clipboard stops offering it |
 | Any, when Cropt quits | At once, except those dropped less than 10 minutes ago |
 | Whatever is left, also after a forced quit | At the next start |

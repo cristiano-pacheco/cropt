@@ -13,6 +13,7 @@ final class TestMac {
   let folder: TestSaveFolder
   /// Where Cropt keeps its temporary files.
   let temporaryFolder: URL
+  let imageFiles: TestImageFiles
   let settings = TestSettings()
   let clock = TestClock()
   let questions: TestQuestions
@@ -29,6 +30,7 @@ final class TestMac {
     screen = try TestScreen(size: QuietMac.screenFrame.size, scale: scale)
     self.folder = try TestSaveFolder(
       folder.appending(component: "Saved"), application: application)
+    imageFiles = try TestImageFiles(folder.appending(component: "Pictures"))
     temporaryFolder = folder.appending(component: "Temporary")
     try FileManager.default.createDirectory(at: temporaryFolder, withIntermediateDirectories: true)
     drops = TestDrops(application: application)
@@ -46,6 +48,7 @@ final class TestMac {
       pasteboard: clipboard.pasteboard,
       temporaryFiles: TemporaryFolder(in: temporaryFolder),
       saveFolders: folder,
+      imageFiles: imageFiles,
       settings: settings,
       clock: clock,
       messages: questions,

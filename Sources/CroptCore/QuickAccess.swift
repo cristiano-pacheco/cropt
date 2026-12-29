@@ -370,7 +370,7 @@ final class QuickAccess {
   private func save(_ image: CurrentImage, of id: Thumbnail.ID) async -> Bool {
     await run(.save, on: id, image: image.id) { [self] in
       let export = await image.export()
-      guard await saver.save(export), let export else { return false }
+      guard await saver.save(export, from: .thumbnail(id)), let export else { return false }
       keep(export, of: id)
       update(id) { $0.savedImages.insert(image.id) }
       editors.editor(of: id)?.didSave(image.id)
@@ -579,6 +579,8 @@ final class QuickAccess {
     await files.deleteUnused { source in
       switch source {
       case .thumbnail(let id): thumbnail(id) != nil
+      // A copied file goes as soon as the clipboard offers something else.
+      case .board: false
       }
     }
   }

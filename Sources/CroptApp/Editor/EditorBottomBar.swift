@@ -90,6 +90,7 @@ struct ExportButton: View {
   let doneTitle: String
   var symbol: String?
   let help: String
+  var isPrimary = false
   let isRunning: Bool
   /// Whether it just worked. See `Editor.confirmed`.
   let isDone: Bool
@@ -99,8 +100,8 @@ struct ExportButton: View {
   var body: some View {
     PillButton(
       title: isDone ? doneTitle : title, help: help,
-      symbol: isDone ? "checkmark" : symbol, symbolColor: isDone ? .success : nil,
-      isWorking: isSlow, action: action
+      symbol: isDone ? "checkmark" : symbol, symbolColor: isDone && !isPrimary ? .success : nil,
+      isPrimary: isPrimary, isWorking: isSlow, action: action
     )
     .task(id: isRunning) {
       guard isRunning else { return isSlow = false }

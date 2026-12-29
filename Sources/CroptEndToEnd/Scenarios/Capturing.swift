@@ -85,9 +85,9 @@ extension Scenario {
     },
 
     Scenario("The menu bar menu has groups and symbols") { user in
-      try check(user.mac.menuBar.titles.filter(\.isEmpty).count, is: 3, "the number of lines")
+      try check(user.mac.menuBar.titles.filter(\.isEmpty).count, is: 4, "the number of lines")
       let items = user.mac.menuBar.menu?.items.filter { !$0.isSeparatorItem } ?? []
-      try check(items.count, is: 7, "the number of items")
+      try check(items.count, is: 8, "the number of items")
       for item in items { try check(item.image != nil, "“\(item.title)” has a symbol") }
     },
 

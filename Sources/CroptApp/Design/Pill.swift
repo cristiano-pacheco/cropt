@@ -66,7 +66,8 @@ struct PillButton: View {
       }
     )
     .help(help ?? title)
-    .accessibilityLabel(title)
+    // In the name, because macOS leaves out the value of a button like this one.
+    .accessibilityLabel(isWorking ? "\(title) (in progress)" : title)
   }
 
   private func color(in state: ControlState) -> DesignColor {

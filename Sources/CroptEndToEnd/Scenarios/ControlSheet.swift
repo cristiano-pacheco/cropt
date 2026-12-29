@@ -168,6 +168,9 @@ extension Scenario {
       try await user.click("Saved", in: window)
       try await user.click("Working", in: window)
       try check(model.clicks, is: 1, "a button that works does nothing more")
+      try check(
+        await user.control("Working", in: window).name, is: "Working (in progress)",
+        "what VoiceOver says of a button that works")
 
       try await user.click("Kind", in: window)
       user.keepPicture(of: window, as: "popover")
