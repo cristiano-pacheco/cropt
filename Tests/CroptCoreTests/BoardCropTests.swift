@@ -208,7 +208,7 @@ struct BoardCropTests {
     #expect(!rows.joined().contains { Int($0.red) > Int($0.blue) + 2 })
   }
 
-  @Test("Marks in what was cut are gone, and return with a wider crop. A caption beside stays.")
+  @Test("Marks in what was cut are gone, and return with a wider crop. A caption beside does not.")
   func marks() async throws {
     try await addFree([(200, 200)])
     let origin = frame(0).origin
@@ -232,5 +232,34 @@ struct BoardCropTests {
     board.applyCrop()
     #expect(board.scene.pictures[0].image.content.annotations.count == 3)
     #expect(board.selectAnnotation(at: hidden, zoom: 1))
+  }
+
+  @Test("A caption beside the image keeps its distance to the edge that the crop moved")
+  func caption() async throws {
+    try await addFree([(200, 200)])
+    let before = frame(0)
+    #expect(board.tools.chooseTool(withKey: "r"))
+    board.press(at: CGPoint(x: before.minX + 110, y: before.maxY + 20), zoom: 1)
+    board.drag(to: CGPoint(x: before.minX + 150, y: before.maxY + 40), zoom: 1)
+    board.release()
+    func isCaption(at x: CGFloat, below: CGFloat) -> Bool {
+      board.stepBack()
+      return board.selectAnnotation(
+        at: CGPoint(x: before.minX + x, y: before.minY + below), zoom: 1)
+    }
+    #expect(isCaption(at: 110, below: 230))
+
+    try crop(to: CGRect(x: 20, y: 20, width: 160, height: 80))
+    #expect(isCaption(at: 110, below: 130))
+    #expect(!isCaption(at: 110, below: 230))
+
+    try start().resetCrop()
+    board.applyCrop()
+    #expect(isCaption(at: 110, below: 230))
+
+    // Beside what is left, it would lie on the next image of a row.
+    try crop(to: CGRect(x: 20, y: 20, width: 60, height: 160))
+    #expect(isCaption(at: 40, below: 210))
+    #expect(!isCaption(at: 110, below: 210))
   }
 }

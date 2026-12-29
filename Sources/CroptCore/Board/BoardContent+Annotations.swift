@@ -174,13 +174,17 @@ extension BoardContent {
 
   /// Hides the Annotations that lie only in what the crop of their image took away, and shows those
   /// again that a wider one brings back. A caption beside the image was never part of it, so it
-  /// stays.
+  /// follows the edges it lies beyond.
   mutating func annotationsFollowCrop(
     of image: BoardImage.ID, from old: CGRect, to new: CGRect
   ) {
     let (before, after) = (EditorContent(crop: old), EditorContent(crop: new))
     for index in annotations.indices where annotations[index].owner == .image(image) {
       let one = annotations[index]
+      if !one.isCut, let distance = one.annotation.area.followingEdges(from: old, to: new) {
+        annotations[index].annotation.move(by: distance)
+        continue
+      }
       annotations[index].isCut =
         (one.isCut || before.shows(one.annotation)) && !after.shows(one.annotation)
     }
@@ -250,6 +254,23 @@ extension Annotation {
 
 extension CGRect {
   fileprivate var middle: CGPoint { CGPoint(x: midX, y: midY) }
+
+  /// How far this must move to be as far from the edges of `new` as it was from those of `old`.
+  /// `nil` if it was not outside `old`.
+  fileprivate func followingEdges(from old: CGRect, to new: CGRect) -> CGVector? {
+    func distance(
+      _ own: (CGFloat, CGFloat), _ old: (CGFloat, CGFloat), _ new: (CGFloat, CGFloat)
+    ) -> (CGFloat, isOutside: Bool) {
+      if own.0 >= old.1 { return (new.1 - old.1, true) }
+      if own.1 <= old.0 { return (new.0 - old.0, true) }
+      // Along an edge it moves only as far as it must, or it would lie beside a shorter one.
+      guard own.0 >= old.0, own.1 <= old.1 else { return (0, false) }
+      return (max(new.0 - own.0, min(0, new.1 - own.1)).rounded(), false)
+    }
+    let x = distance((minX, maxX), (old.minX, old.maxX), (new.minX, new.maxX))
+    let y = distance((minY, maxY), (old.minY, old.maxY), (new.minY, new.maxY))
+    return x.isOutside || y.isOutside ? CGVector(dx: x.0, dy: y.0) : nil
+  }
 
   /// The shortest way between the two.
   fileprivate func gap(to other: CGRect) -> CGFloat {
