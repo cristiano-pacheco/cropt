@@ -9,7 +9,7 @@ struct CaptureInfo: Sendable {
     private let value = UUID()
   }
 
-  let id = ID()
+  var id = ID()
   /// When the Capture was taken. Files are named after it.
   let takenAt: Date
   /// How many pixels fit in one point: 2 for what a Retina display showed.

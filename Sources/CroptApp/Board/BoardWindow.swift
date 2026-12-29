@@ -1,0 +1,146 @@
+import AppKit
+import CroptCore
+import SwiftUI
+
+/// The window of the Board: the page between two bars, as in the Editor.
+///
+/// It also answers the main menu's items, such as Copy and Save.
+@MainActor
+final class BoardWindow: NSWindow, NSWindowDelegate {
+  private static let smallestSize = CGSize(width: 940, height: 500)
+
+  private let board: Board
+  private let perform: (BoardAction) -> Void
+  private let canvas = BoardCanvas()
+  private let viewState = BoardViewState()
+  private var emptyState: NSView?
+  private var buttons: WindowButtons?
+  private var updates: Task<Void, Never>?
+
+  /// Opens in the middle of `screen`.
+  init(board: Board, screen: NSScreen?, perform: @escaping (BoardAction) -> Void) {
+    self.board = board
+    self.perform = perform
+    let contentFrame = Self.contentFrame(on: screen)
+    super.init(
+      contentRect: contentFrame,
+      styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+      backing: .buffered, defer: false)
+    // See `EditorWindow` for why each of these is as it is.
+    setFrameOrigin(contentFrame.origin)
+    title = "Board"
+    titleVisibility = .hidden
+    titlebarAppearsTransparent = true
+    titlebarSeparatorStyle = .none
+    toolbar = NSToolbar()
+    toolbarStyle = .unifiedCompact
+    appearance = NSAppearance(named: .aqua)
+    backgroundColor = DesignColor.bar.nsColor
+    isReleasedWhenClosed = false
+    isRestorable = false
+    contentMinSize = Self.smallestSize
+    autorecalculatesKeyViewLoop = true
+    delegate = self
+    layOutContent()
+    buttons = WindowButtons(of: self)
+    makeFirstResponder(canvas)
+    followBoard()
+  }
+
+  private func layOutContent() {
+    let topBar = host(BoardTopBar(board: board, view: viewState, perform: perform))
+    let bottomBar = host(BoardBottomBar(board: board, perform: perform))
+    let emptyState = host(BoardEmptyState(board: board, perform: perform))
+    emptyState.sizingOptions = [.intrinsicContentSize]
+    self.emptyState = emptyState
+    let content = NSView()
+    // In the order of the Tab key. What an empty Board says lies over the canvas.
+    for view in [topBar, canvas, emptyState, bottomBar] {
+      view.translatesAutoresizingMaskIntoConstraints = false
+      content.addSubview(view)
+    }
+    for view in [topBar, canvas, bottomBar] {
+      view.leadingAnchor.constraint(equalTo: content.leadingAnchor).isActive = true
+      view.trailingAnchor.constraint(equalTo: content.trailingAnchor).isActive = true
+    }
+    NSLayoutConstraint.activate([
+      topBar.topAnchor.constraint(equalTo: content.topAnchor),
+      topBar.heightAnchor.constraint(equalToConstant: Metrics.barHeight),
+      canvas.topAnchor.constraint(equalTo: topBar.bottomAnchor),
+      canvas.bottomAnchor.constraint(equalTo: bottomBar.topAnchor),
+      bottomBar.heightAnchor.constraint(equalToConstant: Metrics.barHeight),
+      bottomBar.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+      emptyState.centerXAnchor.constraint(equalTo: canvas.centerXAnchor),
+      emptyState.centerYAnchor.constraint(equalTo: canvas.centerYAnchor),
+    ])
+    contentView = content
+    show(board.scene)
+    content.layoutSubtreeIfNeeded()
+  }
+
+  private func host(_ view: some View) -> NSHostingView<some View> {
+    let host = NSHostingView(rootView: view)
+    host.sizingOptions = [.minSize]
+    host.safeAreaRegions = []
+    return host
+  }
+
+  /// Shows every change, whoever made it.
+  private func followBoard() {
+    let changes = Observations { [board] in board.scene }
+    updates = Task { [weak self] in
+      for await scene in changes {
+        guard let self else { return }
+        show(scene)
+      }
+    }
+  }
+
+  private func show(_ scene: BoardScene) {
+    canvas.scene = scene
+    emptyState?.isHidden = !scene.pictures.isEmpty
+  }
+
+  /// Most of `screen`, because several images lie side by side.
+  private static func contentFrame(on screen: NSScreen?) -> CGRect {
+    let room = screen?.visibleFrame ?? CGRect(origin: .zero, size: smallestSize)
+    let size = CGSize(
+      width: min(max(1200, smallestSize.width), room.width * 0.85).rounded(),
+      height: min(max(760, smallestSize.height), room.height * 0.85).rounded())
+    return CGRect(
+      x: (room.midX - size.width / 2).rounded(), y: (room.midY - size.height / 2).rounded(),
+      width: size.width, height: size.height)
+  }
+
+  // MARK: Full screen
+
+  func windowWillEnterFullScreen(_ notification: Notification) { viewState.isFullScreen = true }
+
+  func windowWillExitFullScreen(_ notification: Notification) { viewState.isFullScreen = false }
+
+  /// macOS calls this after every event, also after it laid out the title bar.
+  func windowDidUpdate(_ notification: Notification) { buttons?.place() }
+
+  func windowDidExitFullScreen(_ notification: Notification) { buttons?.place() }
+
+  /// The empty toolbar would cover the bar.
+  func window(
+    _ window: NSWindow,
+    willUseFullScreenPresentationOptions options: NSApplication.PresentationOptions
+  ) -> NSApplication.PresentationOptions {
+    [.fullScreen, .autoHideMenuBar, .autoHideDock, .autoHideToolbar]
+  }
+
+  // MARK: Main menu
+
+  @objc func addImages(_ sender: Any?) { perform(.add) }
+  @objc func copy(_ sender: Any?) { perform(.copy) }
+  @objc func saveDocument(_ sender: Any?) { perform(.save) }
+
+  override func validateMenuItem(_ item: NSMenuItem) -> Bool {
+    switch item.action {
+    case #selector(copy(_:)), #selector(saveDocument): !board.content.images.isEmpty
+    default: super.validateMenuItem(item)
+    }
+  }
+}

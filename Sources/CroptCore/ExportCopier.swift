@@ -24,7 +24,7 @@ struct ExportCopier {
   /// nothing. Returns whether it worked.
   func copy(_ export: Export?, from source: ExportSource) async -> Bool {
     if let export, await write(export, from: source) { return true }
-    _ = await messages.present(.copyFailed)
+    _ = await messages.present(.copyFailed(source))
     return false
   }
 

@@ -12,6 +12,9 @@ struct ImageLevels: Sendable {
   /// The size of the full image, in pixels.
   let size: CGSize
 
+  /// The full image.
+  var full: CGImage { levels[0] }
+
   /// Smaller copies than this are not worth making.
   private static let smallestSide = 512
 

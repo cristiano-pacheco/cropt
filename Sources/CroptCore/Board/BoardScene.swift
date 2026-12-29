@@ -1,0 +1,62 @@
+import CoreGraphics
+
+/// What the Board looks like: every place, size, corner and shadow.
+///
+/// The window shows it with layers, because drawing everything again for each frame is too slow, and
+/// `BoardRenderer` draws the Export. Both take everything from here, so they match. Whatever is new
+/// to see on the Board goes here first.
+public struct BoardScene: Sendable {
+  /// One image as it lies on the page.
+  public struct Picture: Identifiable, Sendable {
+    /// The image on the Board.
+    public let id: BoardImage.ID
+    /// What to draw in all of `frame`, for the Export.
+    let image: AnnotatedImage
+    /// The same as plain pixels, for a layer.
+    public let flat: CGImage
+    /// In points of the Board.
+    public let frame: CGRect
+    /// In points of the Board.
+    public let cornerRadius: CGFloat
+  }
+
+  /// The shadow under a picture, in points of the Board, with `y` downwards.
+  public struct Shadow: Sendable {
+    /// How far it lies below the picture.
+    public let y: CGFloat
+    /// The whole width of its soft edge.
+    public let blur: CGFloat
+    /// From 0 to 1. The colour is black.
+    public let opacity: CGFloat
+  }
+
+  /// The space around everything, in points.
+  static let margin: CGFloat = 48
+  /// The corners of a picture. A small one gets less, or it would lose too much of its content.
+  private static let cornerRadius: CGFloat = 10
+  private static let mostOfSide: CGFloat = 1 / 8
+
+  /// The shadow under every picture.
+  public static let shadow = Shadow(y: 4, blur: 22, opacity: 0.2)
+  /// The colour of the page, and beneath the transparent parts of a picture.
+  public static let paper = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
+
+  /// All of the Export, in points of the Board. Empty when nothing is on it.
+  public let page: CGRect
+  /// From bottom to top.
+  public let pictures: [Picture]
+  /// How many pixels the Export has for each point: those of the sharpest image.
+  let pixelsPerPoint: CGFloat
+
+  init(_ content: BoardContent) {
+    pictures = content.images.map { image in
+      let side = min(image.frame.width, image.frame.height)
+      return Picture(
+        id: image.id, image: image.image, flat: image.flat, frame: image.frame,
+        cornerRadius: min(Self.cornerRadius, side * Self.mostOfSide))
+    }
+    let all = pictures.reduce(CGRect.null) { $0.union($1.frame) }
+    page = all.isNull ? .zero : all.insetBy(dx: -Self.margin, dy: -Self.margin)
+    pixelsPerPoint = content.images.map(\.image.pixelsPerPoint).max() ?? 1
+  }
+}

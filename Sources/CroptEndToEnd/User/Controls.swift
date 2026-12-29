@@ -15,6 +15,11 @@ struct Control {
   let isText: Bool
   fileprivate let element: NSObject
 
+  /// What VoiceOver calls this kind of control.
+  var role: String? { element.answer("accessibilityRole") as? String }
+  /// The tooltip.
+  var help: String? { element.answer("accessibilityHelp") as? String }
+
   fileprivate init?(_ element: NSObject) {
     // The picture of a button is not something to click by itself.
     guard !(element is NSImageCell) else { return nil }

@@ -50,10 +50,11 @@ Releases must always use the same certificate, or users have to grant Screen Rec
 11. With a second display of another scale, capture on each and move an Editor from one to the other.
 12. With the dark theme, look at every window, menu and question. The windows are light with dark text.
 13. Turn on **Start at login**, log out with an unsaved Capture, and log in again. Cropt asks before it quits, and starts by itself.
-14. Turn on VoiceOver, and capture, edit, save and undo a × without the pointer. VoiceOver reads the note that takes the place of the Thumbnail. Turn on **Keyboard navigation** in System Settings: Tab reaches every button of the Editor.
+14. Turn on VoiceOver, and capture, edit, save and undo a × without the pointer. VoiceOver reads the note that takes the place of the Thumbnail. Turn on **Keyboard navigation** in System Settings: Tab reaches every button of the Editor and of the Board.
 15. With an iPhone or a second Mac nearby and Handoff on, turn on **Offer copies to your other Apple devices**, copy an image and paste it there. It arrives. Turn the setting off and copy another image. That one does not arrive.
 16. On that new account, install with the command in `README.md`. Cropt opens without a warning. Run it again while Cropt is open: it asks you to quit first.
 17. Take the permission away in System Settings and capture. Cropt says what to do.
+18. Open the Board and add several photos and screenshots from different folders at once. All of them appear, and a copy of the Board pastes as one image.
 
 ## Signing secrets
 

@@ -5,9 +5,6 @@ import SwiftUI
 ///
 /// It lies in the title bar. Its empty parts move the window.
 struct EditorToolbar: View {
-  /// The room for the buttons that close, minimise and enlarge the window.
-  private static let windowButtons: CGFloat = 98
-
   let editor: Editor
   let view: EditorViewState
   let handlers: EditorHandlers
@@ -43,7 +40,7 @@ struct EditorToolbar: View {
         finish
       }
     }
-    .padding(.leading, view.isFullScreen ? Metrics.barMargin : Self.windowButtons)
+    .padding(.leading, view.isFullScreen ? Metrics.barMargin : Metrics.windowButtons)
     .padding(.trailing, Metrics.barMargin)
     .frame(maxWidth: .infinity)
     .frame(height: Metrics.barHeight)
@@ -71,7 +68,7 @@ struct EditorToolbar: View {
 }
 
 /// Moves the window, as a title bar does.
-private struct WindowHandle: NSViewRepresentable {
+struct WindowHandle: NSViewRepresentable {
   func makeNSView(context: Context) -> NSView { HandleView() }
   func updateNSView(_ view: NSView, context: Context) {}
 
