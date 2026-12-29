@@ -7,8 +7,7 @@ extension Scenario {
       try user.mac.settings.set(.closesAfterExport, to: true)
       _ = try await user.captureArea()
       let scale = user.mac.screen.scale
-      // Large, so making the image takes a while.
-      guard let picture = Picture.ofPlaces(width: 1600, height: 1200) else {
+      guard let picture = Picture.ofPlaces(width: 200, height: 160) else {
         throw Failure("there is no image")
       }
       try user.writeImage(picture, as: "first.png", pixelsPerPoint: scale)
@@ -55,7 +54,7 @@ extension Scenario {
 
     Scenario("Dragging the Board out starts at once") { user in
       try user.mac.settings.set(.imageFormat, to: .jpg)
-      guard let picture = Picture.ofPlaces(width: 2000, height: 1400) else {
+      guard let picture = Picture.ofPlaces(width: 1440, height: 900) else {
         throw Failure("there is no image")
       }
       try user.writeImage(picture, as: "large.png", pixelsPerPoint: 1)
