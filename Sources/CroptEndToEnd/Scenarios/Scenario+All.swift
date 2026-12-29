@@ -4,7 +4,7 @@ extension Scenario {
     capturing + thumbnails + editing + precision + editorLayout + cropping + editorWindows + leaving
     + closing
     + quitting
-    + settings + board
+    + settings + board + boardIncoming
     + controls
     + pictures + targets + motion
     + safety + demo

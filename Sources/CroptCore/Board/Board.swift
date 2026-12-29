@@ -6,6 +6,8 @@ import Observation
 public enum BoardAction: Equatable, Sendable {
   /// Let the user choose image files, and put them on the Board.
   case add
+  /// Put the image on the clipboard on the Board. Only this reads the clipboard.
+  case paste
   /// Put all of the Board on the clipboard, as one image.
   case copy
   /// Write all of the Board to a new file in the user's folder, as one image.
