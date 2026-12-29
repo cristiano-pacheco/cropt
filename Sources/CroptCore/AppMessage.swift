@@ -94,7 +94,7 @@ public struct AppMessage: Equatable, Sendable {
   static let boardTooLarge = AppMessage(
     title: "The Board is too large for one image",
     text: """
-      Nothing was copied or saved. Cropt never makes the image smaller or cuts it by itself. Use \
+      Nothing was copied, saved or dragged out. Cropt never makes the image smaller or cuts it by itself. Use \
       fewer or smaller images, and try again.
       """,
     actionTitle: nil)
@@ -109,16 +109,24 @@ public struct AppMessage: Equatable, Sendable {
     text: "Your Mac may be low on memory. Close some windows and try again.",
     actionTitle: nil)
 
-  /// Quitting would lose `count` Captures.
-  static func quittingLosesCaptures(_ count: Int) -> AppMessage {
-    let isOne = count == 1
-    let them = isOne ? "it" : "them"
+  /// Quitting would lose this many `captures`, and what is on the Board with `board`. At least one
+  /// of the two is there.
+  static func quittingLoses(captures: Int, board: Bool) -> AppMessage {
+    var lost: [String] = []
+    if captures > 0 { lost.append(captures == 1 ? "1 capture" : "\(captures) captures") }
+    if board { lost.append("the Board") }
+    let them = captures + (board ? 1 : 0) == 1 ? "it" : "them"
+    // What quitting does to Captures says nothing about the Board.
+    let alsoEnds =
+      captures > 0
+      ? " Quitting also closes pins, ends a scrolling capture and deletes copied files."
+      : " Quitting also deletes copied files."
     return AppMessage(
-      title: isOne ? "Quit and lose 1 capture?" : "Quit and lose \(count) captures?",
+      title: "Quit and lose \(lost.joined(separator: " and "))?",
       text: """
         You have not saved \(them), copied \(them) as an image or dragged \(them) into another \
-        app, or you edited \(them) afterwards. Quitting also closes pins, ends a scrolling capture and deletes copied files. Cropt \
-        keeps nothing after it quits, so you cannot get \(them) back.
+        app, or you edited \(them) afterwards.\(alsoEnds) Cropt keeps nothing after it quits, so \
+        you cannot get \(them) back.
         """,
       actionTitle: "Quit and Discard", dismissTitle: "Cancel", isDestructive: true)
   }

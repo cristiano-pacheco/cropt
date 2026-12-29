@@ -106,6 +106,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     boardWindows.perform = { [weak self] action in
       Task { await self?.controller.perform(action) }
     }
+    boardWindows.dragOut = DragOutHandlers(
+      prepare: { [weak self] in Task { await self?.controller.prepareBoardForDragging() } },
+      fileForDragging: { [weak self] in self?.controller.fileForDraggingBoard() },
+      dragEnded: { [weak self] wasTaken in
+        Task {
+          if wasTaken {
+            await self?.controller.boardWasDropped()
+          } else {
+            await self?.controller.boardDragWasCancelled()
+          }
+        }
+      })
     pinWindows.controller = controller
     menuBarIcon.groups = { [controller] in controller.menuGroups }
     menuBarIcon.perform = { [weak self] in self?.perform($0) }

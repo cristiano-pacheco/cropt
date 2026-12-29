@@ -43,7 +43,7 @@ Releases must always use the same certificate, or users have to grant Screen Rec
 4. Capture a window with ⌥⇧5, with and without its shadow, and a long page with ⌥⇧6.
 5. Save for the first time. Cropt asks for a folder, and the file is there. Quit, start Cropt again and save again. It does not ask.
 6. Rename that folder and save. Cropt says what is wrong and offers another folder.
-7. Drag a Thumbnail and an edited image into Finder, Mail, a chat app and a page in a browser.
+7. Drag a Thumbnail, an edited image and the Board into Finder, Mail, a chat app and a page in a browser.
 8. Copy an image and paste it into the same apps.
 9. With an Editor open and an arrow in it, click another app, then the wallpaper, minimise it, and use Show Desktop and Hide Others. Each time the Thumbnail shows the arrow, and a click on it brings the Editor back.
 10. Capture over an app in full screen, and in another Space. Move the Editor by its top bar and make it full screen.

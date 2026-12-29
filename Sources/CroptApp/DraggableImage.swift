@@ -25,6 +25,8 @@ final class DraggableImage: NSImageView, NSDraggingSource {
     super.init(frame: .zero)
     self.image = image
     imageScaling = .scaleProportionallyDown
+    // By itself it has none.
+    setAccessibilityRole(.image)
     setAccessibilityLabel(label)
   }
 

@@ -36,6 +36,8 @@ final class User {
   /// How many Captures the user knowingly loses at the end of the scenario, because they are nowhere
   /// else. Cropt has to ask about exactly these.
   var capturesToLose = 0
+  /// Whether the user also knowingly loses what is on the Board.
+  var losesBoard = false
 
   /// Pictures that are not as approved. `finish` stops the scenario for them.
   var pictureProblems: [String] = []

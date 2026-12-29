@@ -25,6 +25,7 @@ struct BoardTopBar: View {
     .background { WindowHandle() }
     .background(DesignColor.bar)
     .overlay(alignment: .bottom) { BarEdge() }
+    .noticingThePointer()
     .followingDisplayOptions()
   }
 }
@@ -32,21 +33,27 @@ struct BoardTopBar: View {
 /// The bar below the page: the ways out for the finished image.
 struct BoardBottomBar: View {
   let board: Board
+  let dragOut: DragOutHandlers
   let perform: (BoardAction) -> Void
 
   var body: some View {
-    HStack(spacing: Metrics.Space.small) {
-      Spacer(minLength: 0)
+    ZStack {
+      HStack(spacing: Metrics.Space.small) {
+        Spacer(minLength: 0)
+        if !board.content.images.isEmpty {
+          ExportButton(
+            title: "Save", doneTitle: "Saved", help: "Save the Board as one image (⌘S)",
+            isRunning: board.runningAction == .save, isDone: board.confirmed == .save
+          ) { perform(.save) }
+          ExportButton(
+            title: "Copy", doneTitle: "Copied", symbol: "doc.on.doc",
+            help: "Copy the Board as one image (⌘C)", isPrimary: true,
+            isRunning: board.runningAction == .copy, isDone: board.confirmed == .copy
+          ) { perform(.copy) }
+        }
+      }
       if !board.content.images.isEmpty {
-        ExportButton(
-          title: "Save", doneTitle: "Saved", help: "Save the Board as one image (⌘S)",
-          isRunning: board.runningAction == .save, isDone: board.confirmed == .save
-        ) { perform(.save) }
-        ExportButton(
-          title: "Copy", doneTitle: "Copied", symbol: "doc.on.doc",
-          help: "Copy the Board as one image (⌘C)", isPrimary: true,
-          isRunning: board.runningAction == .copy, isDone: board.confirmed == .copy
-        ) { perform(.copy) }
+        DragOut(label: "Board as one image. Drag it into another app.", handlers: dragOut)
       }
     }
     .padding(.horizontal, Metrics.barMargin)
@@ -54,6 +61,16 @@ struct BoardBottomBar: View {
     .frame(height: Metrics.barHeight)
     .background(DesignColor.bar)
     .overlay(alignment: .top) { BarEdge() }
+    .noticingThePointer()
     .followingDisplayOptions()
+  }
+}
+
+extension View {
+  /// For a bar that has no control at first. SwiftUI decides once for each window part whether it
+  /// follows the pointer. Without this, controls that appear later never know that the pointer is
+  /// over them, and `DragOut` would not prepare its image.
+  fileprivate func noticingThePointer() -> some View {
+    onHover { _ in }
   }
 }

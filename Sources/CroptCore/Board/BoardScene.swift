@@ -5,9 +5,12 @@ import CoreGraphics
 /// The window shows it with layers, because drawing everything again for each frame is too slow, and
 /// `BoardRenderer` draws the Export. Both take everything from here, so they match. Whatever is new
 /// to see on the Board goes here first.
-public struct BoardScene: Sendable {
+///
+/// Two equal scenes give the same Export. Cropt compares them to know whether the user kept what is
+/// on the Board, so nothing that only the window shows belongs here.
+public struct BoardScene: Equatable, Sendable {
   /// One image as it lies on the page.
-  public struct Picture: Identifiable, Sendable {
+  public struct Picture: Identifiable, Equatable, Sendable {
     /// The image on the Board.
     public let id: BoardImage.ID
     /// What to draw in all of `frame`, for the Export.

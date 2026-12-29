@@ -8,7 +8,7 @@ import Synchronization
 /// It is new for each Capture, from the system's generator, and stays the same as long as Cropt has
 /// that Capture, also when its Editor closes and opens again. A new one each time would let someone
 /// average several Exports. It is never written anywhere.
-struct RedactionKey: Sendable {
+struct RedactionKey: Equatable, Sendable {
   fileprivate let value = SymmetricKey(size: .bits256)
 }
 

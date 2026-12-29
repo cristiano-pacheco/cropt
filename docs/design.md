@@ -32,6 +32,7 @@ Before you call a new window or control finished, look at it in each of these st
 - 100% is one point on the Board for one on the screen, because images have different pixels per point. The page is never enlarged to fill the window.
 - A small image gets smaller corners, or they would cut away its content.
 - An empty Board says what to do, and its blue button adds images. After that the blue button is Copy.
+- A bar without a control at first needs an `onHover` of its own, or SwiftUI never tells the controls that come later about the pointer.
 
 ## Marks
 

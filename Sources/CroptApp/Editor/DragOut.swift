@@ -1,11 +1,21 @@
 import AppKit
-import CroptCore
 import SwiftUI
 
-/// The handle that drags the edited image into another app.
+/// What a `DragOut` needs to give its image away.
+struct DragOutHandlers {
+  /// Called when the user is likely to drag the image out.
+  var prepare: () -> Void = {}
+  /// Gives the file to drag into another app, or `nil` when there is none.
+  var fileForDragging: () -> URL? = { nil }
+  /// Called when that drag ends, with whether another app took the file.
+  var dragEnded: (Bool) -> Void = { _ in }
+}
+
+/// The handle that drags the finished image into another app.
 struct DragOut: View {
-  let editor: Editor
-  let handlers: EditorHandlers
+  /// What VoiceOver says.
+  let label: String
+  let handlers: DragOutHandlers
   @State private var isHovered = false
 
   var body: some View {
@@ -17,10 +27,10 @@ struct DragOut: View {
     .frame(width: 132, height: 30)
     .background { PillShape(state: isHovered ? .hover : .normal) }
     .accessibilityHidden(true)
-    .overlay { DragSource(editor: editor, handlers: handlers) }
+    .overlay { DragSource(label: label, handlers: handlers) }
     .onHover {
       isHovered = $0
-      if $0 { handlers.prepareForDragging(editor) }
+      if $0 { handlers.prepare() }
     }
   }
 
@@ -33,15 +43,14 @@ struct DragOut: View {
 
 /// Lies over the pill and takes the pointer.
 private struct DragSource: NSViewRepresentable {
-  let editor: Editor
-  let handlers: EditorHandlers
+  let label: String
+  let handlers: DragOutHandlers
 
   func makeNSView(context: Context) -> DraggableImage {
     let icon = NSImage(systemSymbolName: "photo", accessibilityDescription: nil) ?? NSImage()
     let view = DraggableImage(
-      icon, label: "Edited image. Drag it into another app.", isVisible: false,
-      fileForDragging: { handlers.fileForDragging(editor) },
-      dragEnded: { handlers.dragEnded(editor, $0) })
+      icon, label: label, isVisible: false, fileForDragging: handlers.fileForDragging,
+      dragEnded: handlers.dragEnded)
     view.toolTip = "Drag the image into another app"
     return view
   }

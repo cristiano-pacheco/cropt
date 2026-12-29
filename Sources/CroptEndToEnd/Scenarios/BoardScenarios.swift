@@ -98,6 +98,7 @@ extension Scenario {
       try await user.answer("Cropt could not copy the Board", .no)
       _ = try await user.control("Copy", in: board)
       user.mac.clipboard.refusesImages = false
+      user.losesBoard = true
     },
 
     Scenario("Pictures of the Board", showing: .light) { user in
@@ -122,6 +123,7 @@ extension Scenario {
       board.setContentSize(board.contentMinSize)
       await user.settle()
       try await user.checkPicture(of: board, as: "board/smallest")
+      user.losesBoard = true
     },
   ]
 }

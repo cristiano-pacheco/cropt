@@ -86,7 +86,7 @@ Marks have an outline and a shadow, so a red arrow stays visible on red. After y
 
 ### Put several images in one
 
-Open the Board from the menu bar icon to tell a story that needs more than one image. Add image files, and Cropt puts them side by side on a white page, each at the size it had on screen. Copy or save the result as one image.
+Open the Board from the menu bar icon to tell a story that needs more than one image. Add image files, and Cropt puts them side by side on a white page, each at the size it had on screen. Copy it, save it or drag it into another app as one image. You can close the Board and go on later, until you quit Cropt.
 
 ### Share
 
@@ -97,7 +97,7 @@ Open the Board from the menu bar icon to tell a story that needs more than one i
 - Choose what happens after each capture, such as copying it or opening the editor.
 - Let Cropt scale shared images to 1x, convert them to sRGB or add a thin border.
 
-Cropt keeps no history on disk. Before it quits, it asks about captures you have not kept.
+Cropt keeps no history on disk. Before it quits, it asks about captures and a Board you have not kept.
 
 ## Hide sensitive data
 
