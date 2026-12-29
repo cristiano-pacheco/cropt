@@ -201,13 +201,15 @@ struct BoardAddingTests {
     #expect(cropt.user.messages.last?.text.contains("The other images") == false)
   }
 
-  @Test("An image file without its pixels counts as one that cannot be read")
-  func damaged() async throws {
-    let whole = try ImageFile(KnownImage.make(width: 200, height: 200), as: .tiff).data()
-    await cropt.addToBoard([("half.tiff", whole.prefix(whole.count / 2))])
+  @Test(
+    "A file that was cut off counts as one that cannot be read",
+    arguments: [UTType.png, .jpeg, .heic, .tiff, .gif])
+  func cutOff(_ type: UTType) async throws {
+    let whole = try ImageFile(KnownImage.make(width: 200, height: 200), as: type).data()
+    await cropt.addToBoard([("whole", whole), ("half", whole.prefix(whole.count / 2))])
 
-    #expect(cropt.user.messages.map(\.title) == ["Cropt could not add “half.tiff”"])
-    #expect(cropt.controller.board.scene.pictures.isEmpty)
+    #expect(cropt.user.messages.map(\.title) == ["Cropt could not add “half”"])
+    #expect(cropt.controller.board.scene.pictures.count == 1)
   }
 
   @Test("Many files that cannot be read are named in one message")

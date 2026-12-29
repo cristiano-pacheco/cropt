@@ -53,8 +53,8 @@ public struct AppMessage: Equatable, Sendable {
     AppMessage(
       title: "Cropt can no longer save in “\(folder.name)”",
       text: """
-        The folder was deleted, or macOS no longer lets Cropt use it. The \(source.name) is not saved \
-        yet. Choose a folder to save it.
+        The folder was deleted, or macOS no longer lets Cropt use it. The \(source.name) is not \
+        saved yet. Choose a folder to save it.
         """,
       actionTitle: "Choose Folder")
   }

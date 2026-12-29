@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import UniformTypeIdentifiers
 
 /// An image that comes from outside Cropt, with only its pixels and its size on screen.
 struct ImportedImage: Sendable {
@@ -8,7 +9,7 @@ struct ImportedImage: Sendable {
   let pixelsPerPoint: CGFloat
 
   /// Reads a whole file, away from the main thread because large images take a while. Returns `nil`
-  /// when macOS cannot read an image in it.
+  /// when macOS cannot read an image in it, or when a part of the image is missing.
   ///
   /// The pixels are a copy, turned the way the file says. An animated file gives its first frame.
   @concurrent
@@ -16,7 +17,8 @@ struct ImportedImage: Sendable {
     guard let source = CGImageSourceCreateWithData(data as CFData, nil),
       let facts = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
       let width = facts[kCGImagePropertyPixelWidth] as? Int,
-      let height = facts[kCGImagePropertyPixelHeight] as? Int
+      let height = facts[kCGImagePropertyPixelHeight] as? Int,
+      Self.isWhole(source, data)
     else { return nil }
     // Only this function of macOS turns the image. It gives all pixels when the limit is its size.
     let options: [CFString: Any] = [
@@ -29,6 +31,22 @@ struct ImportedImage: Sendable {
     else { return nil }
     self.levels = levels
     pixelsPerPoint = Self.pixelsPerPoint(for: facts[kCGImagePropertyDPIWidth] as? Double)
+  }
+
+  /// Whether no pixels are missing, as in a download that stopped. The function that turns the image
+  /// fills them in without a word, so this decodes it once more.
+  private static func isWhole(_ source: CGImageSource, _ data: Data) -> Bool {
+    // For PNG, macOS never says so. Its last part is always the one called IEND.
+    if CGImageSourceGetType(source) as String? == UTType.png.identifier {
+      return data.range(of: Data("IEND".utf8), options: .backwards) != nil
+    }
+    let options = [kCGImageSourceShouldCacheImmediately: true] as CFDictionary
+    // A HEIC that was cut off gives an image without pixels, and a JPEG changes the status, but only
+    // after it was decoded.
+    guard let image = CGImageSourceCreateImageAtIndex(source, 0, options),
+      image.dataProvider?.data != nil
+    else { return false }
+    return CGImageSourceGetStatusAtIndex(source, 0) != .statusUnexpectedEOF
   }
 
   /// macOS counts 72 pixels per inch for one pixel per point. A file that says nothing, or what no
