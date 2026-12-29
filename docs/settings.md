@@ -27,6 +27,7 @@ When something already on screen must follow the setting, do that in `AppControl
 | Close after copying, saving or dropping | On | The user is done then, and can bring it back for an hour. |
 | Offer copies to your other Apple devices | Off | A Capture can hold passwords, so it leaves the Mac only when the user says so. |
 | Tool, colour and size in the Editor | The last ones used, first Arrow, red, Medium | Choosing the tool again would cost a click in every edit. |
+| Layout of the Board | The last one chosen, first Grid | The next images then arrive as the user likes them. The background starts white each time, because it depends on where the image goes. |
 | Outline and shadow on marks | On | They keep a red arrow visible on red. |
 
 ## Settings that need more than a control

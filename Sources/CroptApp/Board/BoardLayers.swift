@@ -36,6 +36,8 @@ final class BoardLayers {
   /// In points of the Board. Lines in it are divided by the zoom, so they keep their width on screen.
   private let world = CALayer()
   private let page = CALayer()
+  /// Stands for "transparent" on the page. Its squares keep their size on screen.
+  private let checkerboard = CALayer()
   private var pictures: [BoardImage.ID: PictureLayer] = [:]
   private var outlines: [BoardImage.ID: OutlineLayer] = [:]
   /// Where the lifted images will land.
@@ -47,9 +49,12 @@ final class BoardLayers {
 
   init() {
     world.anchorPoint = .zero
-    page.backgroundColor = BoardScene.paper
     page.shadowColor = DesignColor.text.nsColor.cgColor
     page.shadowOpacity = Float(Self.pageShadow.opacity)
+    checkerboard.anchorPoint = .zero
+    checkerboard.backgroundColor =
+      NSColor(patternImage: Checkerboard.tile(square: 8)).cgColor
+    page.addSublayer(checkerboard)
     group.fillColor = nil
     group.strokeColor = DesignColor.accent.nsColor.cgColor
     marquee.backgroundColor = DesignColor.accentArea.nsColor.cgColor
@@ -78,7 +83,7 @@ final class BoardLayers {
     order(scene.pictures.map(\.id), lifted: marks.lifted)
     moveWorld(to: place, known.isEmpty ? nil : glide?.following(.current))
     // What follows the pointer in Free takes the page with it at once.
-    showPage(scene.page, zoom: place.a, known.isEmpty || !marks.held.isEmpty ? nil : motion)
+    showPage(scene, zoom: place.a, known.isEmpty || !marks.held.isEmpty ? nil : motion)
     for picture in scene.pictures {
       show(
         picture, isNew: !known.contains(picture.id), marks: marks, zoom: place.a,
@@ -131,9 +136,14 @@ final class BoardLayers {
     world.fly(from: old, motion, as: CALayer.glide)
   }
 
-  private func showPage(_ frame: CGRect, zoom: CGFloat, _ motion: Motion?) {
-    page.isHidden = frame.isEmpty
-    page.move(to: frame, motion)
+  private func showPage(_ scene: BoardScene, zoom: CGFloat, _ motion: Motion?) {
+    page.isHidden = scene.page.isEmpty
+    page.move(to: scene.page, motion)
+    page.backgroundColor = scene.background.color
+    checkerboard.isHidden = scene.background.color != nil
+    checkerboard.setAffineTransform(CGAffineTransform(scaleX: 1 / zoom, y: 1 / zoom))
+    checkerboard.bounds.size = CGSize(
+      width: page.bounds.width * zoom, height: page.bounds.height * zoom)
     // The same on screen at every zoom, because it belongs to the window and not to the Board.
     page.shadowRadius = Self.pageShadow.blur / 2 / zoom
     page.shadowOffset = CGSize(width: 0, height: Self.pageShadow.y / zoom)
@@ -192,6 +202,8 @@ final class BoardLayers {
 /// cuts its corners would also cut its shadow.
 private final class PictureLayer: CALayer {
   private let pixels = CALayer()
+  /// The corners that `shadowPath` was made for.
+  private var pathRadius: CGFloat = -1
   /// Whether the user holds it over the others. It is then further away from the page.
   var isLifted = false {
     didSet { if isLifted != oldValue { updateShadow() } }
@@ -231,14 +243,15 @@ private final class PictureLayer: CALayer {
     let zoom = frame.width * screenPixelsPerPoint / CGFloat(picture.flat.width)
     pixels.magnificationFilter = abs(zoom - zoom.rounded()) < 0.001 ? .nearest : .linear
     if (pixels.contents as AnyObject?) !== picture.flat { pixels.contents = picture.flat }
-    cornerRadius = picture.cornerRadius
+    cornerRadius = picture.sheetRadius
+    pixels.cornerRadius = picture.cornerRadius
   }
 
   /// Puts the pixels and the shadow around the size it has now.
   func layOut() {
-    guard pixels.frame != bounds || pixels.cornerRadius != cornerRadius else { return }
+    guard pixels.frame != bounds || pathRadius != cornerRadius else { return }
     pixels.frame = bounds
-    pixels.cornerRadius = cornerRadius
+    pathRadius = cornerRadius
     // Without a path, Core Animation works out the shadow from the pixels for each frame.
     shadowPath = unsafe CGPath(
       roundedRect: bounds, cornerWidth: cornerRadius, cornerHeight: cornerRadius, transform: nil)

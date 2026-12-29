@@ -21,6 +21,9 @@ public struct BoardScene: Equatable, Sendable {
     public let frame: CGRect
     /// In points of the Board.
     public let cornerRadius: CGFloat
+    /// The corners of the white sheet beneath, in points of the Board. They are a little rounder.
+    /// With the same corners, a white line would shine through around them on a dark page.
+    public var sheetRadius: CGFloat { cornerRadius * 1.15 }
   }
 
   /// The shadow under a picture, in points of the Board, with `y` downwards.
@@ -41,11 +44,14 @@ public struct BoardScene: Equatable, Sendable {
 
   /// The shadow under every picture.
   public static let shadow = Shadow(y: 4, blur: 22, opacity: 0.2)
-  /// The colour of the page, and beneath the transparent parts of a picture.
+  /// Beneath the transparent parts of a picture, on every background, so that dark text in it stays
+  /// legible.
   public static let paper = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
 
   /// All of the Export, in points of the Board. Empty when nothing is on it.
   public let page: CGRect
+  /// What fills the page.
+  public let background: BoardBackground
   /// From bottom to top.
   public let pictures: [Picture]
   /// The same images in the order in which a person reads them.
@@ -60,6 +66,7 @@ public struct BoardScene: Equatable, Sendable {
         id: image.id, image: image.image, flat: image.flat, frame: image.frame,
         cornerRadius: min(Self.cornerRadius, side * Self.mostOfSide))
     }
+    background = content.background
     readingOrder = content.readingOrder
     page = Self.page(around: content.bounds)
     pixelsPerPoint = content.images.map(\.image.pixelsPerPoint).max() ?? 1

@@ -27,10 +27,13 @@ struct BoardRenderer: Sendable {
     guard !scene.pictures.isEmpty, fits, let colorSpace,
       let context = CGContext.canvas(
         width: Int(size.width), height: Int(size.height), in: colorSpace,
-        layout: CGImageAlphaInfo.noneSkipLast.rawValue)
+        layout: (scene.background.color == nil
+          ? CGImageAlphaInfo.premultipliedLast : .noneSkipLast).rawValue)
     else { return nil }
-    context.setFillColor(BoardScene.paper)
-    context.fill(CGRect(origin: .zero, size: size))
+    if let color = scene.background.color {
+      context.setFillColor(color)
+      context.fill(CGRect(origin: .zero, size: size))
+    }
     // From here on y grows downwards, as on the Board.
     context.translateBy(x: 0, y: size.height)
     context.scaleBy(x: 1, y: -1)
@@ -46,6 +49,9 @@ struct BoardRenderer: Sendable {
     let radius = picture.cornerRadius * scale
     let outline = unsafe CGPath(
       roundedRect: area, cornerWidth: radius, cornerHeight: radius, transform: nil)
+    let sheetRadius = picture.sheetRadius * scale
+    let sheet = unsafe CGPath(
+      roundedRect: area, cornerWidth: sheetRadius, cornerHeight: sheetRadius, transform: nil)
     let shadow = BoardScene.shadow
 
     context.saveGState()
@@ -54,7 +60,7 @@ struct BoardRenderer: Sendable {
       offset: CGSize(width: 0, height: -shadow.y * scale), blur: shadow.blur * scale,
       color: CGColor(srgbRed: 0, green: 0, blue: 0, alpha: shadow.opacity))
     context.setFillColor(BoardScene.paper)
-    context.addPath(outline)
+    context.addPath(sheet)
     context.fillPath()
     context.restoreGState()
 

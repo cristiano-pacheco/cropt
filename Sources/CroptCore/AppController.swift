@@ -83,7 +83,7 @@ public final class AppController {
   /// Whether Cropt starts at login, and how the user changes it.
   public let startAtLogin: StartAtLogin
   /// The only Board.
-  public let board = Board()
+  public let board: Board
 
   private let application: any ApplicationControlling
   private let screen: any ScreenCapturing
@@ -158,6 +158,7 @@ public final class AppController {
     self.startAtLogin = StartAtLogin(loginItem: loginItem, messages: messages)
     let settings = AppSettings(store: settingsStore)
     self.settings = settings
+    self.board = Board(settings: settings)
     self.shortcuts = CaptureShortcuts(
       settings: settings, registrar: shortcutRegistrar, keyboard: keyboard)
     let kept = KeptImages()

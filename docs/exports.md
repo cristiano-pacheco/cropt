@@ -37,6 +37,7 @@ Copying, saving and dropping close the Thumbnail and its Editor, unless that is 
 - **Unreadable files.** A file that was cut off counts as one, because half a picture could mislead. macOS shows it without an error, so `ImportedImage` checks it. For a few rare kinds, such as BMP, nothing says that a part is missing. The others are added first. Then one message names those that are missing, and counts those that came without a file.
 - **Pixels per point.** The Export has as many as the sharpest image. So a scan at 300 pixels per inch makes the whole Export large.
 - **Colours.** When all images have the same colour profile, the Export has it too. Otherwise it is Display P3, which holds every colour that a Mac's own displays can show.
+- **Transparent background.** It stays transparent in a PNG, with the soft shadows of the images. A JPG cannot be transparent and gets white, like every Export.
 - **Too large.** `BoardRenderer` knows the limits. Beyond them Cropt shows a message and makes nothing, because a smaller or cut image would surprise the user.
 - The name of a file has the time of the Export. The Board stays open after every way out, whatever the setting for Thumbnails says. Closing its window never asks, and keeps what is on it until Cropt quits.
 

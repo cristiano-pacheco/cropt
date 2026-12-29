@@ -56,6 +56,8 @@ public struct BoardContent: Sendable {
   public internal(set) var layout = BoardLayout.grid
   /// The last tidy layout, in which new images also arrive while the user places them freely.
   var tidyLayout = BoardLayout.grid
+  /// What lies beneath the images.
+  var background = BoardBackground.white
   /// Where each image is while the layout is tidy. Free does not use it.
   var rows: BoardRows = []
 
@@ -72,7 +74,8 @@ public struct BoardContent: Sendable {
 
   /// Whether nothing was changed between the two.
   func isSame(as other: BoardContent) -> Bool {
-    layout == other.layout && tidyLayout == other.tidyLayout && rows == other.rows
+    layout == other.layout && tidyLayout == other.tidyLayout
+      && background == other.background && rows == other.rows
       && images.elementsEqual(other.images) {
         $0.id == $1.id && $0.frame == $1.frame && $0.image.content == $1.image.content
       }

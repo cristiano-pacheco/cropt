@@ -28,7 +28,9 @@ Before you call a new window or control finished, look at it in each of these st
 
 - `BoardScene` says where everything is, how large, and with which corners and shadow. The window shows it with one Core Animation layer for each image, because drawing all of them again takes longer than a frame. `BoardRenderer` draws the Export from it. Put whatever is new to see in `BoardScene`, or the two will differ.
 - A layer shows `BoardImage.flat`, made once away from the main thread. Never call `AnnotatedImage.draw` for each frame of the window, because it makes a flat copy at full size every time.
-- The white page beneath the images is the whole Export, with its margin. Only the shadow around the page belongs to the window.
+- The page beneath the images is the whole Export, with its margin. The shadow around the page belongs only to the window, and so does the `Checkerboard` that stands for a transparent background.
+- The user chooses the background from the short list in `BoardBackground`. There is no free colour picker, so every choice looks good. It changes only the page: the window stays light, and each image keeps a white sheet beneath its own transparent parts.
+- Clear asks nothing, because one undo brings everything back. It leaves the layout and the background as they are.
 - 100% is one point on the Board for one on the screen, because images have different pixels per point. The page is never enlarged to fill the window. The keys, steps and limits are those of the Editor.
 - `BoardViewport` says which part the window shows, and is the only conversion between the window and the Board. Zooming and panning change one transform and draw no image again. They never change the Export.
 - The Board opens fitted and stays so while the window changes its size, until the user zooms or pans. After that it moves by itself only when new images arrive, to show them, or when no image would be left in the window. A plain drag never pans: Space, the middle button and two fingers do.
@@ -42,7 +44,7 @@ Before you call a new window or control finished, look at it in each of these st
 - `BoardDropTarget` asks each `BoardDrop` in turn whether it wants a drag. To accept another kind of thing, add a `BoardDrop`, before `.images` if it also has a file. A Capture has a kind of its own, `.captures`. The Board never takes a drag that began in its own window, or its finished image would land on itself.
 - Paste is never disabled, because Cropt would have to look at the clipboard to know.
 
-**Layouts.** The user chooses how the images lie, and the choice lasts. The names stand beside the icons, because icons alone did not tell Two Rows from Grid.
+**Layouts.** The user chooses how the images lie, and the choice lasts, also after a restart. An undone choice does not. The names stand beside the icons, because icons alone did not tell Two Rows from Grid.
 
 - `BoardPlacement` is the only code that gives an image a place or a size.
 - Row, Column, Two Rows and Grid are tidy. In a row all images have the same height, and rows of about the same width get the same width, because loose images of different sizes look careless. An image gets smaller for this but never larger, and one that is much lower than the others keeps its size, or it would make them all tiny.
