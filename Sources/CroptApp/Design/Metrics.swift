@@ -21,6 +21,10 @@ enum Metrics {
   static let rowRadius: CGFloat = 8
   static let swatch: CGFloat = 24
   static let thumbnailRadius: CGFloat = 14
+  /// Around the place where the user can drop images.
+  static let dropRadius: CGFloat = 20
+  /// The line around a window that takes what the user holds over it.
+  static let dropFrame: CGFloat = 3
 
   /// The only distances between things.
   enum Space {

@@ -78,6 +78,7 @@ final class MenuBarIcon: NSObject, MenuBarPresenting, NSMenuDelegate {
       title: item.title, action: #selector(menuItemChosen), keyEquivalent: item.shortcut?.key ?? "")
     // CroptCore already gives the key of the user's layout, so macOS must not translate it again.
     menuItem.allowsAutomaticKeyEquivalentLocalization = false
+    menuItem.toolTip = item.help
     if let shortcut = item.shortcut {
       menuItem.keyEquivalentModifierMask = shortcut.modifiers.appKitFlags
     }
