@@ -128,7 +128,7 @@ extension Scenario {
 
 extension CGRect {
   /// A place inside, from 0 to 1 to the right and upwards.
-  fileprivate func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+  func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
     CGPoint(x: minX + width * x, y: minY + height * y)
   }
 }
