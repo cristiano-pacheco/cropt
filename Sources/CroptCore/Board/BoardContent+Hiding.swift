@@ -58,6 +58,119 @@ extension BoardContent {
     }
   }
 
+  // MARK: Moved and resized
+
+  /// The same for a mark that was there before as `origin`, with the parts `known`, and that the
+  /// user moved or resized. It stays whole, with what a crop took away and what lies beyond the
+  /// edge, so the way back hides everything again. Its image stays its own while it shows there.
+  /// Each other image gets a part. So does one where the mark now covers only what a crop took
+  /// away, since that may come back.
+  ///
+  /// Empty for a Redaction that shows on no image.
+  func parts(
+    ofMoving annotation: any Annotation, from origin: BoardAnnotation, with known: [BoardAnnotation]
+  ) -> [(annotation: any Annotation, owner: BoardAnnotation.Owner)] {
+    let box = annotation.area.applying(BoardSurface.toBoard)
+    func size(_ image: BoardImage) -> CGFloat {
+      let common = image.frame.intersection(box)
+      return common.isNull ? 0 : common.width * common.height
+    }
+    let shown = images.reversed().filter { size($0) > 0 }
+    let main =
+      shown.first { origin.owner.images.contains($0.id) } ?? shown.max { size($0) < size($1) }
+    let owner: BoardAnnotation.Owner
+    if let main {
+      let isInside = main.frame.insetBy(dx: -Self.nothing, dy: -Self.nothing).contains(box)
+      let isOver = annotation is FilledRectangleAnnotation && !isInside
+      owner = isOver ? .over(main.id) : .image(main.id)
+    } else {
+      guard annotation is FilledRectangleAnnotation else { return [] }
+      owner = ownerBesideImages(of: annotation)
+    }
+    let covered = Set(([origin] + known).flatMap(\.owner.images) + shown.map(\.id))
+    return [(annotation, owner)]
+      + images.filter { $0.id != main?.id && covered.contains($0.id) }.compactMap { image in
+        let area = image.wholeFrame.intersection(box)
+        guard area.width > 0, area.height > 0 else { return nil }
+        return (annotation.covering(area), .image(image.id))
+      }
+  }
+
+  /// The parts on other images that `parts(ofMoving:from:with:)` made of `one`, and that still lie
+  /// beneath it. One whose image moved since then is a mark of its own.
+  func companions(of one: BoardAnnotation, in all: [BoardAnnotation]) -> [BoardAnnotation] {
+    let whole = onSurface(one)
+    let box = whole.area.applying(BoardSurface.toBoard)
+    return all.filter { other in
+      guard other.annotation.id != one.annotation.id, case .image(let id) = other.owner,
+        !one.owner.images.contains(id) || other.isCut,
+        let image = images.first(where: { $0.id == id })
+      else { return false }
+      let area = image.wholeFrame.intersection(box)
+      guard area.width > 0, area.height > 0 else { return false }
+      var expected = whole.covering(area)
+      let part = onSurface(other)
+      guard expected.isPlaced(as: part) else { return false }
+      expected.id = part.id
+      expected.anchors = part.anchors
+      return expected.isEqual(to: part)
+    }
+  }
+
+  /// Whether the crop of its image took all of `one` away.
+  func isCutAway(_ one: BoardAnnotation) -> Bool {
+    guard case .image(let id) = one.owner, let image = images.first(where: { $0.id == id })
+    else { return false }
+    return !image.image.content.shows(one.annotation)
+  }
+
+  // MARK: Beside a crop
+
+  /// Called after a crop, with the Annotations as they were `since`. A Filled Rectangle above the
+  /// images stays on the pixels it hides, or goes with them. What it hid beside the image may have
+  /// stayed there, or followed the edge. So a copy goes on hiding that.
+  mutating func keepHiddenBeside(
+    _ id: BoardImage.ID, croppedFrom old: CGRect, since start: [BoardAnnotation]
+  ) {
+    guard let image = images.first(where: { $0.id == id }) else { return }
+    let oldFrame = image.frame(of: old)
+    func area(_ one: BoardAnnotation) -> CGRect {
+      onSurface(one).area.applying(BoardSurface.toBoard)
+    }
+    var added: [(index: Int, copy: BoardAnnotation)] = []
+    for (index, mark) in start.enumerated()
+    where mark.owner == .over(id) && mark.annotation.hidesBeneath && !mark.isCut {
+      let box = area(mark)
+      for beneath in 0..<index {
+        let (was, now) = (start[beneath], annotations[beneath])
+        guard !was.annotation.staysInImage, !was.isCut, !now.isCut else { continue }
+        let (from, to) = (area(was), area(now))
+        let common = onSurface(was).bounds.applying(BoardSurface.toBoard).intersection(box)
+        guard common.width > 0, common.height > 0 else { continue }
+        let way = CGVector(dx: to.minX - from.minX, dy: to.minY - from.minY)
+        let hidden = common.offsetBy(dx: way.dx, dy: way.dy)
+          .insetBy(dx: Self.nothing, dy: Self.nothing)
+        let others = annotations[(beneath + 1)...] + added.map(\.copy)
+        let isHidden = others.contains {
+          $0.annotation.hidesBeneath && !$0.isCut && !$0.isClipped && area($0).contains(hidden)
+        }
+        guard !isHidden else { continue }
+        let isOwn = was.owner == .image(id)
+        let pieces = isOwn ? box.subtracting(oldFrame).filter { $0.intersects(common) } : [box]
+        let other = was.owner.images.first { $0 != id }
+        let owner = isOwn ? .over(id) : other.map { BoardAnnotation.Owner.over($0) } ?? .board
+        for piece in pieces {
+          var copy = onSurface(mark).covering(piece.offsetBy(dx: way.dx, dy: way.dy))
+          copy.id = AnnotationID()
+          added.append((index, owned(copy, by: owner)))
+        }
+      }
+    }
+    for one in added.reversed() { annotations.insert(one.copy, at: one.index + 1) }
+  }
+
+  // MARK: Above the images
+
   /// What the Annotation at `index` lies beneath on the images. One above all images would
   /// otherwise show over a Redaction that the user drew on it.
   func coverings(over index: Int) -> [Covering] {

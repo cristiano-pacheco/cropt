@@ -56,7 +56,13 @@ public struct EditorRenderer: Sendable {
     setInterpolation(of: context, at: context.zoom)
     context.drawUpright(flat, in: area)
     context.restoreGState()
-    if cornerRadius == nil { context.clip(to: area) }
+    if cornerRadius == nil {
+      context.clip(to: area)
+    } else {
+      for index in 0..<flatCount where !content.annotations[index].staysInImage {
+        drawOutside(index, of: content, cornerRadius: radius, on: context, with: cache)
+      }
+    }
     for index in content.annotations.indices.dropFirst(flatCount) {
       context.saveGState()
       if content.annotations[index].staysInImage { context.clip(to: area, cornerRadius: radius) }
@@ -66,6 +72,26 @@ public struct EditorRenderer: Sendable {
       context.restoreGState()
     }
     return true
+  }
+
+  /// Draws what an Annotation of the flat image shows beyond the crop. The round corners do not
+  /// belong to the image, but nothing hidden may show there.
+  private func drawOutside(
+    _ index: Int, of content: EditorContent, cornerRadius: CGFloat, on context: CGContext,
+    with cache: PixelCache
+  ) {
+    let area = content.crop
+    guard !area.contains(content.annotations[index].bounds) else { return }
+    context.saveGState()
+    defer { context.restoreGState() }
+    context.clip(outside: area, cornerRadius: cornerRadius)
+    for later in content.annotations[(index + 1)...] where later.hidesBeneath {
+      let hidden = later.area.intersection(area)
+      if !hidden.isEmpty { context.clip(outside: hidden, cornerRadius: 0) }
+    }
+    draw(
+      content.annotations[index...index], of: content, in: context.boundingBoxOfClipPath,
+      of: context, with: cache)
   }
 
   /// A picture of only the Annotation at `index`. See `AnnotatedImage.picture`.
@@ -215,6 +241,15 @@ extension CGContext {
     addPath(
       unsafe CGPath(roundedRect: area, cornerWidth: radius, cornerHeight: radius, transform: nil))
     clip()
+  }
+
+  /// Leaves everything inside `area` as it is, but not its round corners.
+  fileprivate func clip(outside area: CGRect, cornerRadius: CGFloat) {
+    let radius = min(cornerRadius, min(area.width, area.height) / 2)
+    addRect(boundingBoxOfClipPath.union(area).insetBy(dx: -1, dy: -1))
+    addPath(
+      unsafe CGPath(roundedRect: area, cornerWidth: radius, cornerHeight: radius, transform: nil))
+    clip(using: .evenOdd)
   }
 
   /// Changes the units so that `area` fills `target`.
