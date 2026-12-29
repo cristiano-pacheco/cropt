@@ -67,7 +67,7 @@ The window where one **Capture** is cropped and annotated.
 _Avoid_: Annotate tool, canvas. The one exception is the **Annotate** tab of the settings, which holds how an **Editor** starts.
 
 **Annotation**:
-An object placed over a **Capture** in the **Editor**, which can be changed as long as Cropt has the **Capture**.
+An object placed over a **Capture** in the **Editor**, or on the **Board**, which can be changed as long as Cropt has the **Capture** or the **Board**.
 _Avoid_: Layer, markup, drawing
 
 **Redaction**:
@@ -81,6 +81,10 @@ _Avoid_: Step, badge
 **Spotlight**:
 An **Annotation** that keeps one area clear and darkens the rest of the image.
 _Avoid_: Focus, dim
+
+**Board**:
+A free surface where the user arranges several images, from Cropt or from elsewhere, into one **Export**.
+_Avoid_: Canvas, collage, guide, artboard
 
 **Export**:
 The flat image, with crop and **Annotations** applied, that leaves the app by copy, save or drag.
