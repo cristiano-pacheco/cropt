@@ -6,6 +6,8 @@ import CroptCore
 struct BoardDrop {
   /// What a drag has on its pasteboard when it may be this.
   let types: [NSPasteboard.PasteboardType]
+  /// What the Board does with it. Whoever is dragged from has to allow this.
+  var operation = NSDragOperation.copy
   /// Returns what the drop will do, or `nil` when the drag holds nothing for the Board. It runs as
   /// soon as the pointer arrives, so it must not read the content yet.
   let action: (any NSDraggingInfo) -> (() -> Void)?
@@ -17,6 +19,14 @@ struct BoardDrop {
       return pasteboard.hasImages ? { drop(pasteboard.incomingImages()) } : nil
     }
   }
+
+  /// A Capture from its Thumbnail or Editor. The Board never reads the file of the drag, because
+  /// the user's Export options changed it.
+  static func captures(_ drop: @escaping (Thumbnail.ID) -> Void) -> Self {
+    Self(types: [.fileURL], operation: .boardDrop) { drag in
+      (drag.draggingSource as? DraggableImage)?.capture.map { capture in { drop(capture) } }
+    }
+  }
 }
 
 /// Holds everything in the window of the Board, and takes what the user drops anywhere on it.
@@ -26,8 +36,9 @@ final class BoardDropTarget: NSView {
   private let drops: [BoardDrop]
   /// Called when a drag that the Board takes arrives, and when it leaves or ends.
   var isTargetedChanged: (Bool) -> Void = { _ in }
-  private var isTargeted = false {
-    didSet { if isTargeted != oldValue { isTargetedChanged(isTargeted) } }
+  /// What the Board would do with the drag over it now, or nothing.
+  private var operation: NSDragOperation = [] {
+    didSet { if operation.isEmpty != oldValue.isEmpty { isTargetedChanged(!operation.isEmpty) } }
   }
 
   init(_ drops: [BoardDrop]) {
@@ -41,10 +52,12 @@ final class BoardDropTarget: NSView {
     fatalError("BoardDropTarget is only created in code")
   }
 
-  private func action(for drag: any NSDraggingInfo) -> (() -> Void)? {
-    guard drag.draggingSourceOperationMask.contains(.copy), !isFromHere(drag) else { return nil }
-    for drop in drops {
-      if let action = drop.action(drag) { return action }
+  private func match(
+    for drag: any NSDraggingInfo
+  ) -> (operation: NSDragOperation, action: () -> Void)? {
+    guard !isFromHere(drag) else { return nil }
+    for drop in drops where drag.draggingSourceOperationMask.contains(drop.operation) {
+      if let action = drop.action(drag) { return (drop.operation, action) }
     }
     return nil
   }
@@ -57,22 +70,22 @@ final class BoardDropTarget: NSView {
   }
 
   override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
-    isTargeted = action(for: sender) != nil
-    return isTargeted ? .copy : []
+    operation = match(for: sender)?.operation ?? []
+    return operation
   }
 
   override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
-    isTargeted ? .copy : []
+    operation
   }
 
-  override func draggingExited(_ sender: (any NSDraggingInfo)?) { isTargeted = false }
+  override func draggingExited(_ sender: (any NSDraggingInfo)?) { operation = [] }
 
-  override func draggingEnded(_ sender: any NSDraggingInfo) { isTargeted = false }
+  override func draggingEnded(_ sender: any NSDraggingInfo) { operation = [] }
 
   override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
-    isTargeted = false
-    guard let action = action(for: sender) else { return false }
-    action()
+    operation = []
+    guard let match = match(for: sender) else { return false }
+    match.action()
     return true
   }
 }

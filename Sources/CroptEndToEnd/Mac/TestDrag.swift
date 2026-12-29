@@ -43,21 +43,30 @@ final class TestDrag: NSObject, @MainActor NSDraggingInfo {
       destination = view
       _ = view?.draggingEntered(self)
     }
-    return view?.draggingUpdated(self).contains(.copy) == true
+    return view.map { !answer(of: $0).isEmpty } ?? false
   }
 
-  /// Lets go. A window that does not take the drop is not asked, as on a real Mac.
-  func drop() {
+  /// What `view` would do, as far as the source of the drag allows it.
+  private func answer(of view: NSView) -> NSDragOperation {
+    view.draggingUpdated(self).intersection(draggingSourceOperationMask)
+  }
+
+  /// Lets go, and returns what the window did. A window that does not take the drop is not asked, as
+  /// on a real Mac.
+  @discardableResult
+  func drop() -> NSDragOperation {
     defer { draggingPasteboard.releaseGlobally() }
-    guard let destination else { return }
-    if destination.draggingUpdated(self).contains(.copy) {
-      if destination.prepareForDragOperation(self), destination.performDragOperation(self) {
-        destination.concludeDragOperation(self)
-      }
-    } else {
+    guard let destination else { return [] }
+    var result = answer(of: destination)
+    if result.isEmpty {
       destination.draggingExited(self)
+    } else if destination.prepareForDragOperation(self), destination.performDragOperation(self) {
+      destination.concludeDragOperation(self)
+    } else {
+      result = []
     }
     destination.draggingEnded(self)
+    return result
   }
 
   /// Leaves the window without a drop.
