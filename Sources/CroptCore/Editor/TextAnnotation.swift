@@ -179,8 +179,8 @@ struct TextAnnotation: ScaledFromCorners {
 extension AnnotationChoice {
   /// What makes a text stand out.
   public static let textStyle = AnnotationChoice(
-    title: "Text style", standard: .whiteLabel,
-    others: [.label, .outlinedLetters, .plainLetters, .codeLabel])
+    title: "Text style", standard: .plainLetters,
+    others: [.whiteLabel, .label, .outlinedLetters, .codeLabel])
 }
 
 extension AnnotationChoice.Option {

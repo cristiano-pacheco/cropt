@@ -96,7 +96,7 @@ struct EditorStartTests {
     first.restyle { $0.thickness = large.value }
     first.chooseTool(withKey: "t")
     first.restyle {
-      $0[.textStyle] = .plainLetters
+      $0[.textStyle] = .label
       $0.thickness = 24
     }
     first.chooseTool(withKey: "n")
@@ -114,7 +114,7 @@ struct EditorStartTests {
     #expect(next.style.color == .black, "It shares the colour")
     #expect(next.sizeTitle == "Medium")
     next.chooseTool(withKey: "t")
-    #expect(next.style[.textStyle] == .plainLetters)
+    #expect(next.style[.textStyle] == .label)
     #expect(next.sizeTitle == "24 pt")
   }
 

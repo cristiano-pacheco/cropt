@@ -462,14 +462,25 @@ struct EditorTextTests {
     #expect(bounds.insetBy(dx: 0.5, dy: 0.5).contains(try await desk.inkArea()))
   }
 
-  @Test("A new text is black on a white box, whatever colour the other marks have")
-  func whiteLabel() async throws {
+  @Test("A new text is black and has no box, whatever colour the other marks have")
+  func newText() async throws {
     let desk = try await WritingDesk()
     desk.editor.chooseTool(withKey: "a")
     desk.editor.restyle { $0.color = .red }
     desk.editor.chooseTool(withKey: "t")
-    #expect(desk.editor.style[.textStyle] == .whiteLabel)
-    desk.editor.restyle { $0.thickness = 24 }
+
+    #expect(desk.editor.style[.textStyle] == .plainLetters)
+    #expect(desk.editor.style.color == .black)
+  }
+
+  @Test("A white label is in the colour, on a box that stays white")
+  func whiteLabel() async throws {
+    let desk = try await WritingDesk()
+    desk.editor.chooseTool(withKey: "t")
+    desk.editor.restyle {
+      $0.thickness = 24
+      $0[.textStyle] = .whiteLabel
+    }
     desk.click(50, 60)
     desk.editor.write("Hi")
     let box = try #require(desk.editor.selectedAnnotation?.selectionFrame)
