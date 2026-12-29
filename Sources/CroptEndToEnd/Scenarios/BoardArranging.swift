@@ -134,6 +134,7 @@ extension Scenario {
         await user.click(at: board.imagesOnBoard[2].frame.center, in: board)
         try check(board.selectedImages, is: [2], "the image under a click during the movement")
       }
+      user.losesBoard = true
     },
 
     Scenario("Images at rest on the Board stay at rest") { user in
