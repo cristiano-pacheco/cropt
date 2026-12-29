@@ -12,6 +12,8 @@ final class BoardCanvas: NSView {
   var hovered: BoardImage.ID? {
     didSet { if hovered != oldValue { needsLayout = true } }
   }
+  /// Where the pointer was last during a drag, in points of this view.
+  var dragLocation: CGPoint?
   private let layers = BoardLayers()
   /// What VoiceOver reads. They stay the same, so it does not lose its place.
   var elements: [BoardImage.ID: BoardImageElement] = [:]
@@ -80,7 +82,8 @@ final class BoardCanvas: NSView {
       scene,
       marks: BoardLayers.Marks(
         selection: board.selection, hovered: board.isDragging ? nil : hovered,
-        lifted: board.lifted, held: board.held, marquee: board.marquee),
+        lifted: board.lifted, held: board.held, resized: board.resized, corners: board.corners,
+        snap: board.snap, marquee: board.marquee),
       at: place, screenScale: screenScale, motion: isResized ? nil : .boardMakesRoom)
     if !board.isDragging { updateElements(of: scene) }
   }

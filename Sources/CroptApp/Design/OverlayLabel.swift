@@ -4,6 +4,7 @@ import AppKit
 /// the user drags.
 struct OverlayLabel {
   static let height: CGFloat = 24
+  static var font: NSFont { .monospacedDigitSystemFont(ofSize: 12, weight: .medium) }
 
   private let text: NSAttributedString
 
@@ -11,7 +12,7 @@ struct OverlayLabel {
     self.text = NSAttributedString(
       string: text,
       attributes: [
-        .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium),
+        .font: Self.font,
         .foregroundColor: DesignColor.text.nsColor,
       ])
   }

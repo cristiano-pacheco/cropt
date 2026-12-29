@@ -20,7 +20,8 @@ enum BoardPlacement {
     layOut(&content)
   }
 
-  /// Arranges everything in `layout`. Free leaves the images as they are.
+  /// Arranges everything in `layout`, which also takes back the sizes that the user chose. Free
+  /// leaves the images as they are.
   static func choose(_ layout: BoardLayout, in content: inout BoardContent) {
     let wasTidy = content.layout.isTidy
     content.layout = layout
@@ -28,6 +29,7 @@ enum BoardPlacement {
     let order = (wasTidy ? content.rows : readingRows(of: content.images)).flatMap { $0 }
     content.tidyLayout = layout
     content.rows = []
+    for index in content.images.indices { content.images[index].isSized = false }
     append(order, to: &content.rows, in: layout)
     layOut(&content)
   }
@@ -61,20 +63,43 @@ enum BoardPlacement {
 
   // MARK: Free
 
-  /// Moves images from the places in `start`, all by the same distance.
+  /// Moves images from the places in `start`, all by the same distance, or by a little more or less
+  /// when `snapping` finds something near.
+  @discardableResult
   static func move(
-    _ start: [BoardImage.ID: CGRect], by distance: CGVector, in content: inout BoardContent
-  ) {
+    _ start: [BoardImage.ID: CGRect], by distance: CGVector, snapping: BoardSnapping = .off,
+    in content: inout BoardContent
+  ) -> BoardSnap {
     let group = start.values.reduce(CGRect.null) { $0.union($1) }
-    // On half points, which are whole pixels at 2x, so images stay sharp.
-    let place = CGPoint(
-      x: ((group.minX + distance.dx) * 2).rounded() / 2,
-      y: ((group.minY + distance.dy) * 2).rounded() / 2)
+    let (place, snap) = snapping.moving(group.offsetBy(dx: distance.dx, dy: distance.dy))
     for index in content.images.indices {
       guard let frame = start[content.images[index].id] else { continue }
       content.images[index].frame = frame.offsetBy(
         dx: place.x - group.minX, dy: place.y - group.minY)
     }
+    return snap
+  }
+
+  // MARK: Resizing
+
+  /// Gives the image `id` the size that puts `corner` at `point`. It keeps its proportions, and the
+  /// opposite corner stays where it was in `start`. In a tidy layout the others make room.
+  static func resize(
+    _ id: BoardImage.ID, from start: CGRect, corner: BoxHandle, to point: CGPoint,
+    snapping: BoardSnapping = .off, in content: inout BoardContent
+  ) -> BoardSnap {
+    guard let index = content.images.firstIndex(where: { $0.id == id }) else { return BoardSnap() }
+    var snap = BoardSnap()
+    (content.images[index].frame, snap) = snapping.resizing(
+      start, corner: corner, to: point, natural: content.images[index].naturalSize,
+      isTidy: content.layout.isTidy)
+    content.images[index].isSized = true
+    // The others keep their size for now, or the image would run away from the pointer.
+    layOut(&content, keepsSizes: true)
+    BoardSnapping.addSameSizes(
+      as: content.images[index].frame,
+      among: content.images.filter { $0.id != id }.map(\.frame), to: &snap)
+    return snap
   }
 
   /// A row goes on along the top of the image it follows, and a column along its left side.

@@ -46,8 +46,14 @@ public final class Board {
   private var running: BoardDrag?
   /// Images that arrived during a drag. They come in after it.
   private var waiting: [ImportedImage] = []
-  /// The images that an arrow key moved last, until something else changes.
-  private var lastNudge: (ids: Set<BoardImage.ID>, time: TimeInterval)?
+  /// The images that a key moved or resized last, until something else changes.
+  private var lastNudge: Nudge?
+
+  private struct Nudge {
+    let ids: Set<BoardImage.ID>
+    let isResize: Bool
+    let time: TimeInterval
+  }
 
   /// How many images are being read.
   public internal(set) var arrivingImages = 0
@@ -206,11 +212,39 @@ public final class Board {
     } else {
       BoardPlacement.move(framesOfSelection, by: distance, in: &new)
     }
+    nudge(to: new, isResize: false, at: time)
+  }
+
+  /// Makes the chosen image wider by `distance`, or narrower when it is negative, for somebody
+  /// without a pointer. `time` is as for `nudgeSelection`.
+  public func resizeSelection(by distance: CGFloat, at time: TimeInterval) {
+    guard running == nil, let image = onlySelected else { return }
+    var new = content
+    // On the diagonal, so exactly this much is added.
+    let natural = image.naturalSize
+    let corner = CGPoint(
+      x: image.frame.maxX + distance,
+      y: image.frame.maxY + distance * natural.height / natural.width)
+    _ = BoardPlacement.resize(
+      image.id, from: image.frame, corner: .bottomRight, to: corner, in: &new)
+    BoardPlacement.layOut(&new)
+    nudge(to: new, isResize: true, at: time)
+  }
+
+  private func nudge(to new: BoardContent, isResize: Bool, at time: TimeInterval) {
     guard !new.isSame(as: content) else { return }
-    let isNext = lastNudge.map { $0.ids == selection && time - $0.time <= Self.nudgePause }
+    let isNext = lastNudge.map {
+      $0.ids == selection && $0.isResize == isResize && time - $0.time <= Self.nudgePause
+    }
     if isNext != true { recordStep(from: content) }
-    lastNudge = (selection, time)
+    lastNudge = Nudge(ids: selection, isResize: isResize, time: time)
     show(new)
+  }
+
+  /// The chosen image, when it is the only one.
+  private var onlySelected: BoardImage? {
+    guard selection.count == 1 else { return nil }
+    return content.images.first { selection.contains($0.id) }
   }
 
   private var framesOfSelection: [BoardImage.ID: CGRect] {
@@ -229,14 +263,49 @@ public final class Board {
   public var lifted: [BoardImage.ID: CGRect] { running?.lifted ?? [:] }
   /// The images that follow the pointer in Free.
   public var held: Set<BoardImage.ID> { running?.held ?? [] }
+  /// The image that the pointer resizes.
+  public var resized: BoardImage.ID? { running?.resized }
+  /// What the image in the hand has caught hold of.
+  public var snap: BoardSnap { running?.snap ?? BoardSnap() }
   /// The area that the user draws to choose the images it touches.
   public var marquee: CGRect? { running?.marquee }
 
+  /// The corners from which the chosen image can be resized. In rows only the one that is free to go
+  /// somewhere: the rows hold the others. While images move they would only be in the way.
+  public var corners: [BoxHandle] {
+    guard onlySelected != nil, held.isEmpty, lifted.isEmpty else { return [] }
+    return content.layout.isTidy
+      ? [.bottomRight] : [.topLeft, .topRight, .bottomRight, .bottomLeft]
+  }
+
+  /// The corner of the chosen image that a press at `point` takes hold of, or `nil`.
+  public func corner(at point: CGPoint, zoom: CGFloat) -> BoxHandle? {
+    guard let frame = onlySelected?.frame else { return nil }
+    // On a small image the corners leave its middle free, to move it.
+    let inside = min(Self.cornerReach / zoom, min(frame.width, frame.height) / 3)
+    let reach = frame.contains(point) ? inside : Self.cornerReach / zoom
+    return corners.map { corner in
+      let place = corner.position(on: frame)
+      return (corner, distance: hypot(place.x - point.x, place.y - point.y))
+    }
+    .filter { $0.distance <= reach }.min { $0.distance < $1.distance }?.0
+  }
+
+  /// How near to a corner a press takes hold of it, in points on screen.
+  private static let cornerReach: CGFloat = 11
+
   /// Starts a click or a drag. With `extending`, it adds to the selection or takes away from it.
-  public func press(at point: CGPoint, extending: Bool = false) {
+  /// `zoom` is how many points on screen one of the Board has now.
+  public func press(at point: CGPoint, zoom: CGFloat, extending: Bool = false) {
     cancelDrag()
     lastNudge = nil
     let before = selection
+    if let corner = corner(at: point, zoom: zoom), let image = onlySelected {
+      running = BoardDrag(
+        .resize(image.id, start: image.frame, corner: corner), from: point, content: content,
+        selection: before)
+      return
+    }
     guard let image = image(at: point) else {
       if !extending { selection = [] }
       running = BoardDrag(
@@ -254,10 +323,13 @@ public final class Board {
       content: content, selection: before)
   }
 
-  /// Follows the pointer to `point`. `zoom` is how many points on screen one of the Board has now.
-  /// Returns whether other images made room.
+  /// Follows the pointer to `point`. `zoom` is as for `press`, and `visible` the part of the Board
+  /// that the window shows. A snap to something outside it would look like a fault. Without `snaps`
+  /// nothing snaps. Returns whether other images made room or the image caught hold of something.
   @discardableResult
-  public func drag(to point: CGPoint, zoom: CGFloat) -> Bool {
+  public func drag(
+    to point: CGPoint, zoom: CGFloat, visible: CGRect = .infinite, snaps: Bool = true
+  ) -> Bool {
     guard var drag = running, drag.follow(point, zoom: zoom) else { return false }
     defer { running = drag }
     switch drag.kind {
@@ -276,25 +348,58 @@ public final class Board {
       content = new
       return true
     case .move(let start, _):
-      var new = content
-      BoardPlacement.move(start, by: drag.distance, in: &new)
-      content = new
-      return false
+      return hold { new in
+        BoardPlacement.move(
+          start, by: drag.distance,
+          snapping: snaps ? snapping(Set(start.keys), zoom: zoom, visible: visible) : .off,
+          in: &new)
+      }
+    case .resize(let id, let start, let corner):
+      // From the middle of the corner, wherever the pointer took hold of it.
+      let place = corner.position(on: start)
+      return hold { new in
+        BoardPlacement.resize(
+          id, from: start, corner: corner,
+          to: CGPoint(x: place.x + drag.distance.dx, y: place.y + drag.distance.dy),
+          snapping: snaps ? snapping([id], zoom: zoom, visible: visible) : .off, in: &new)
+      }
     }
+
+    func hold(_ change: (inout BoardContent) -> BoardSnap) -> Bool {
+      var new = content
+      let snap = change(&new)
+      content = new
+      defer { drag.snap = snap }
+      return snap.isNewHold(after: drag.snap)
+    }
+  }
+
+  private func snapping(
+    _ held: Set<BoardImage.ID>, zoom: CGFloat, visible: CGRect
+  ) -> BoardSnapping {
+    BoardSnapping(
+      to: content.images.filter { !held.contains($0.id) && $0.frame.intersects(visible) }
+        .map(\.frame), zoom: zoom)
   }
 
   /// Ends the click or the drag. All of a drag is one step to undo.
   public func release() {
     guard let drag = running else { return }
     running = nil
-    if case .move(_, let clicked) = drag.kind {
+    switch drag.kind {
+    case .select: break
+    case .move, .resize:
       if drag.isMoving {
         // Only now, or the images would change their size under the pointer.
         var new = content
         BoardPlacement.layOut(&new)
-        if !new.isSame(as: drag.before) { recordStep(from: drag.before) }
-        show(new)
-      } else if let clicked {
+        if new.isSame(as: drag.before) {
+          show(drag.before)
+        } else {
+          recordStep(from: drag.before)
+          show(new)
+        }
+      } else if case .move(_, let clicked?) = drag.kind {
         // A click on one of several chosen images chooses only that one.
         selection = [clicked]
       }

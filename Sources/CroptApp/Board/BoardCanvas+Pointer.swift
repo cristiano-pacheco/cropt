@@ -9,19 +9,37 @@ extension BoardCanvas {
     unsafe window?.makeFirstResponder(self)
     // With Control it is a right click.
     if event.modifierFlags.contains(.control) { return rightMouseDown(with: event) }
-    board.press(at: boardPoint(of: event), extending: event.modifierFlags.contains(.shift))
+    board.press(
+      at: boardPoint(of: event), zoom: zoom, extending: event.modifierFlags.contains(.shift))
     boardChanged()
   }
 
   override func mouseDragged(with event: NSEvent) {
-    if board.drag(to: boardPoint(of: event), zoom: zoom) {
-      // A trackpad gives a small tap when the others make room.
+    dragLocation = convert(event.locationInWindow, from: nil)
+    followPointer(with: event.modifierFlags)
+  }
+
+  /// ⌘ takes effect while the pointer rests.
+  override func flagsChanged(with event: NSEvent) {
+    if board.isDragging { followPointer(with: event.modifierFlags) }
+    super.flagsChanged(with: event)
+  }
+
+  private func followPointer(with flags: NSEvent.ModifierFlags) {
+    guard let dragLocation else { return }
+    let toBoard = place.inverted()
+    let isCaught = board.drag(
+      to: dragLocation.applying(toBoard), zoom: zoom, visible: bounds.applying(toBoard),
+      snaps: !flags.contains(.command))
+    if isCaught {
+      // A trackpad gives a small tap when the others make room, or an image snaps to something.
       NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .drawCompleted)
     }
     boardChanged()
   }
 
   override func mouseUp(with event: NSEvent) {
+    dragLocation = nil
     board.release()
     boardChanged()
     updateHover(with: event)
@@ -29,11 +47,20 @@ extension BoardCanvas {
 
   override func mouseMoved(with event: NSEvent) { updateHover(with: event) }
   override func mouseEntered(with event: NSEvent) { updateHover(with: event) }
-  override func mouseExited(with event: NSEvent) { hovered = nil }
+  override func mouseExited(with event: NSEvent) {
+    hovered = nil
+    if !board.isDragging { NSCursor.arrow.set() }
+  }
 
   private func updateHover(with event: NSEvent) {
     let isInside = bounds.contains(convert(event.locationInWindow, from: nil))
-    hovered = isInside ? board.image(at: boardPoint(of: event)) : nil
+    let corner = isInside ? board.corner(at: boardPoint(of: event), zoom: zoom) : nil
+    hovered = isInside && corner == nil ? board.image(at: boardPoint(of: event)) : nil
+    if let corner {
+      NSCursor.frameResize(position: corner.cursorPosition, directions: .all).set()
+    } else {
+      NSCursor.arrow.set()
+    }
   }
 
   // MARK: Menu
@@ -53,14 +80,20 @@ extension BoardCanvas {
   func makeMenu() -> NSMenu {
     let menu = NSMenu()
     menu.autoenablesItems = false
-    func add(_ title: String, _ action: Selector, isEnabled: Bool = true) {
+    func add(_ title: String, _ action: Selector, help: String? = nil, isEnabled: Bool = true) {
       let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
       item.target = self
+      item.toolTip = help
       item.isEnabled = isEnabled
     }
     let summary = board.summary
     add("Duplicate", #selector(duplicateSelection))
     menu.addItem(.separator())
+    if !board.corners.isEmpty {
+      add("Larger", #selector(makeLarger), help: "Make the image larger (+)")
+      add("Smaller", #selector(makeSmaller), help: "Make the image smaller (-)")
+      menu.addItem(.separator())
+    }
     if summary.canStack {
       add("Bring to Front", #selector(bringToFront), isEnabled: !summary.isSelectionInFront)
       add("Send to Back", #selector(sendToBack), isEnabled: !summary.isSelectionAtBack)
@@ -71,11 +104,20 @@ extension BoardCanvas {
   }
 
   @objc private func duplicateSelection() { board.duplicateSelection() }
+  @objc private func makeLarger() { resize(by: Self.resizeStep) }
+  @objc private func makeSmaller() { resize(by: -Self.resizeStep) }
   @objc private func bringToFront() { board.bringSelectionToFront() }
   @objc private func sendToBack() { board.sendSelectionToBack() }
   @objc private func deleteSelection() { board.deleteSelection() }
 
   // MARK: Keyboard
+
+  /// How much wider a key makes an image, in points of the Board.
+  private static let resizeStep: CGFloat = 10
+
+  private func resize(by distance: CGFloat) {
+    board.resizeSelection(by: distance, at: ProcessInfo.processInfo.systemUptime)
+  }
 
   override func keyDown(with event: NSEvent) {
     if let direction = event.arrowDirection { return pressArrow(direction, with: event) }
@@ -109,6 +151,9 @@ extension BoardCanvas {
     switch insertString as? String {
     case "]": board.bringSelectionToFront()
     case "[": board.sendSelectionToBack()
+    // The first is the same key without ⇧.
+    case "=", "+": resize(by: Self.resizeStep)
+    case "-": resize(by: -Self.resizeStep)
     default: break
     }
   }

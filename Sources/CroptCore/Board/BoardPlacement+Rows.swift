@@ -59,7 +59,8 @@ extension BoardPlacement {
   // MARK: Sizes and places
 
   /// Puts every image in its place in the rows. In a row all have the same height, and rows of
-  /// nearly the same width get the same width, so all edges line up. None is ever enlarged.
+  /// nearly the same width get the same width, so all edges line up. None is ever enlarged, and a
+  /// size that the user chose stays.
   ///
   /// With `keepsSizes` they only move. While the user drags, rows that also change their scale would
   /// run away from the pointer.
@@ -82,7 +83,7 @@ extension BoardPlacement {
   }
 
   private static func setSizes(of images: inout [BoardImage], in rows: [[Int]]) {
-    for row in rows {
+    for row in rows.map({ $0.filter { !images[$0].isSized } }) {
       let heights = row.map { images[$0].naturalSize.height }.sorted()
       guard !heights.isEmpty else { continue }
       // The lowest one decides, unless it is so small that it would make the others tiny. That one
@@ -100,9 +101,11 @@ extension BoardPlacement {
   }
 
   /// Makes rows of nearly the same width as wide as the narrowest of them. A row that is much
-  /// shorter, such as the last one, stays short.
+  /// shorter, such as the last one, stays short. A row with a size that the user chose stays too, and
+  /// does not count for the others.
   private static func justify(_ rows: [[Int]], of images: inout [BoardImage]) {
     func gaps(_ row: [Int]) -> CGFloat { CGFloat(row.count - 1) * gap }
+    let rows = rows.filter { !$0.contains { images[$0].isSized } }
     let widths = rows.map { row in row.reduce(gaps(row)) { $0 + images[$1].frame.width } }
     guard let widest = widths.max(), let target = widths.filter({ $0 >= widest * 0.7 }).min()
     else { return }

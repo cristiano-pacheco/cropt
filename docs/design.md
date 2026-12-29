@@ -52,6 +52,18 @@ Before you call a new window or control finished, look at it in each of these st
 - A drag over the empty surface selects, unlike in the Editor, where it pans.
 - Every position goes through `BoardCanvas.place`, which turns points of the Board into points of the view.
 
+**Resizing.** A corner of the only selected image resizes it, always in proportion, and never below a size that can still be taken hold of. On small images the reach of the corners shrinks, so the middle stays free to move them.
+
+- In a tidy layout only the bottom right corner can be taken, because the rows hold the others. The image keeps the size that the user chose, the others make room, and its row no longer follows the width of the others. Choosing a layout takes such sizes back.
+- Without a pointer, `+` and `-` do it, and Larger and Smaller in the menu of the image.
+
+**Snapping.** `BoardSnapping` pulls a moved image to the edges, centres and spaces of others, and a resized one to their sizes and edges and to its own size at 100%. It has no control, and ⌘ turns it off during the drag.
+
+- It reaches equally far on screen at every zoom, and starts from where the pointer wants the image, never from the last snap. So letting go of a snap costs only that reach.
+- Only images in the window count. A snap to something nobody sees looks like a fault.
+- In a tidy layout only sizes snap, because the rows decide the places.
+- `DesignColor.guide` marks what it snapped to. In the blue of the selection the two would look the same.
+
 **Movement.** Core Animation takes the images to their places (`Motion.boardMakesRoom`), so the main thread does nothing for it. The layers have their final places at once, so a click during the movement counts there. What the pointer holds is never animated. The order of the layers says what lies on what. Do not use `zPosition`: macOS ignores it when it draws a view into a picture.
 
 **Bars.** They read `Board.summary`, which seldom changes. Reading `content` would lay them out again for each frame of a drag.

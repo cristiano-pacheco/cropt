@@ -80,13 +80,13 @@ struct BoardStory {
   }
 
   func click(_ image: Int, extending: Bool = false) async throws {
-    board.press(at: try await middle(of: image), extending: extending)
+    board.press(at: try await middle(of: image), zoom: 1, extending: extending)
     board.release()
   }
 
   /// Drags in a few steps, as macOS reports it.
   func drag(from start: CGPoint, to end: CGPoint, extending: Bool = false) {
-    board.press(at: start, extending: extending)
+    board.press(at: start, zoom: 1, extending: extending)
     move(from: start, to: end)
     board.release()
   }

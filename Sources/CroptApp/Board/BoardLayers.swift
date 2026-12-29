@@ -18,6 +18,12 @@ final class BoardLayers {
     var lifted: [BoardImage.ID: CGRect] = [:]
     /// The images that follow the pointer in Free.
     var held: Set<BoardImage.ID> = []
+    /// The image whose corner the pointer holds.
+    var resized: BoardImage.ID?
+    /// Where the only selected image can be resized.
+    var corners: [BoxHandle] = []
+    /// What the image in the hand has caught hold of.
+    var snap = BoardSnap()
     /// The area being drawn to select images.
     var marquee: CGRect?
   }
@@ -36,6 +42,7 @@ final class BoardLayers {
   private var slots: [CALayer] = []
   /// Around several selected images.
   private let group = CAShapeLayer()
+  private let guides = BoardGuideLayer()
   private let marquee = CALayer()
 
   init() {
@@ -60,7 +67,8 @@ final class BoardLayers {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     defer { CATransaction.commit() }
-    let motion = motion?.following(.current)
+    // While the user resizes an image, the others keep up with it.
+    let motion = marks.resized == nil ? motion?.following(.current) : nil
     // New ones fade in at their places instead of coming from somewhere.
     let known = Set(pictures.keys)
     let landing = scene.pictures.filter { marks.lifted[$0.id] != nil }
@@ -78,6 +86,9 @@ final class BoardLayers {
     }
     showSlots(landing, zoom: place.a)
     showGroup(of: scene, marks, zoom: place.a, screenScale: screenScale)
+    guides.show(
+      marks.snap, resized: scene.pictures.first { $0.id == marks.resized }?.frame, at: place,
+      within: root.superlayer?.bounds ?? .infinite, screenScale: screenScale)
     marquee.isHidden = marks.marquee == nil
     if let area = marks.marquee {
       marquee.frame = area
@@ -106,7 +117,7 @@ final class BoardLayers {
     let stack = ids.filter { lifted[$0] == nil } + ids.filter { lifted[$0] != nil }
     let new =
       [page] + slots + stack.compactMap { pictures[$0] } + ids.compactMap { outlines[$0] }
-      + [group, marquee]
+      + [group, guides, marquee]
     if world.sublayers?.elementsEqual(new, by: ===) != true { world.sublayers = new }
   }
 
@@ -149,7 +160,8 @@ final class BoardLayers {
     // It makes the same movement as its image.
     outline.move(to: frame, from: start, motion)
     outline.isSelected = marks.selection.contains(picture.id)
-    outline.layOut(radius: picture.cornerRadius, zoom: zoom)
+    outline.layOut(
+      radius: picture.cornerRadius, corners: outline.isSelected ? marks.corners : [], zoom: zoom)
   }
 
   private func showSlots(_ landing: [BoardScene.Picture], zoom: CGFloat) {
@@ -249,6 +261,7 @@ private final class PictureLayer: CALayer {
 private final class OutlineLayer: CALayer {
   private let halo = CALayer()
   private let line = CALayer()
+  private var handles: [CALayer] = []
   var isSelected = false
 
   override init() {
@@ -266,7 +279,7 @@ private final class OutlineLayer: CALayer {
   }
 
   /// Half of each line lies on the image. Borders stay sharp at every zoom, unlike a shape.
-  func layOut(radius: CGFloat, zoom: CGFloat) {
+  func layOut(radius: CGFloat, corners: [BoxHandle], zoom: CGFloat) {
     halo.isHidden = !isSelected
     line.borderColor = (isSelected ? DesignColor.accent : .accentHint).nsColor.cgColor
     for (layer, width) in [(halo, 3.5), (line, isSelected ? 1.5 : 2)] as [(CALayer, CGFloat)] {
@@ -275,7 +288,31 @@ private final class OutlineLayer: CALayer {
       layer.borderWidth = width / zoom
       layer.cornerRadius = radius + half
     }
+    showHandles(at: corners, zoom: zoom)
   }
+
+  /// White discs with a blue edge. They keep their size on screen.
+  private func showHandles(at corners: [BoxHandle], zoom: CGFloat) {
+    while handles.count < corners.count {
+      let handle = CALayer()
+      handle.backgroundColor = DesignColor.surface.nsColor.cgColor
+      handle.borderColor = DesignColor.accent.nsColor.cgColor
+      handles.append(handle)
+      addSublayer(handle)
+    }
+    let size = Self.handleSize / zoom
+    for (index, handle) in handles.enumerated() {
+      handle.isHidden = index >= corners.count
+      guard index < corners.count else { continue }
+      let place = corners[index].position(on: bounds)
+      handle.frame = CGRect(
+        x: place.x - size / 2, y: place.y - size / 2, width: size, height: size)
+      handle.cornerRadius = size / 2
+      handle.borderWidth = 1.5 / zoom
+    }
+  }
+
+  private static let handleSize: CGFloat = 10
 }
 
 extension CALayer {
