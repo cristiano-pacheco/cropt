@@ -29,13 +29,18 @@ struct BoardTopBar: View {
   }
 }
 
-/// The bar below the page: the ways out for the finished image.
+/// The bar below the page: the zoom, and the ways out for the finished image.
 struct BoardBottomBar: View {
   let board: Board
+  let view: BoardViewState
+  let zoom: (ZoomChange) -> Void
   let perform: (BoardAction) -> Void
 
   var body: some View {
     HStack(spacing: Metrics.Space.small) {
+      if !board.content.images.isEmpty {
+        ZoomSlot(zoom: view.zoom, isFitted: view.isFitted, change: zoom)
+      }
       Spacer(minLength: 0)
       if !board.content.images.isEmpty {
         ExportButton(

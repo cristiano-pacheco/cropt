@@ -14,6 +14,8 @@ final class BoardWindows: BoardPresenting {
     self.application = application
   }
 
+  var isOpen: Bool { window.map { $0.isVisible || $0.isMiniaturized } ?? false }
+
   func show(_ board: Board) {
     let window =
       window ?? BoardWindow(board: board, screen: .main) { [weak self] in self?.perform($0) }

@@ -29,7 +29,11 @@ Before you call a new window or control finished, look at it in each of these st
 - `BoardScene` says where everything is, how large, and with which corners and shadow. The window shows it with one Core Animation layer for each image, because drawing all of them again takes longer than a frame. `BoardRenderer` draws the Export from it. Put whatever is new to see in `BoardScene`, or the two will differ.
 - A layer shows `BoardImage.flat`, made once away from the main thread. Never call `AnnotatedImage.draw` for each frame of the window, because it makes a flat copy at full size every time.
 - The white page beneath the images is the whole Export, with its margin. Only the shadow around the page belongs to the window.
-- 100% is one point on the Board for one on the screen, because images have different pixels per point. The page is never enlarged to fill the window.
+- 100% is one point on the Board for one on the screen, because images have different pixels per point. The page is never enlarged to fill the window. The keys, steps and limits are those of the Editor.
+- `BoardViewport` says which part the window shows, and is the only conversion between the window and the Board. Zooming and panning change one transform and draw no image again. They never change the Export.
+- The Board opens fitted and stays so while the window changes its size, until the user zooms or pans. After that it moves by itself only when new images arrive, to show them.
+- Two fingers, the middle button, and Space with a drag pan. A plain drag does not, unlike in the Editor. Part of the images always stays in the window, because an empty surface says nothing about the way back.
+- The keys and the bar glide to the new zoom, so the user sees where they are. The pointer and the trackpad change it at once.
 - A small image gets smaller corners, or they would cut away its content.
 - An empty Board says what to do, and its blue button adds images. After that the blue button is Copy.
 

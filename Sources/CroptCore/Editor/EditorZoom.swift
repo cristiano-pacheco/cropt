@@ -2,7 +2,8 @@ import CoreGraphics
 
 /// Chooses how large the Editor shows the image: how many screen pixels each image pixel gets.
 ///
-/// All sizes are in pixels, not points.
+/// All sizes are in pixels, not points. The Board has the same steps and limits, but there all of it
+/// is in points (`BoardViewport`).
 public enum EditorZoom {
   private static let steps: [CGFloat] = [
     0.1, 0.15, 0.25, 0.33, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8,

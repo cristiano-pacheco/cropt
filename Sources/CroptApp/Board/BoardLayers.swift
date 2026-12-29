@@ -7,12 +7,15 @@ import CroptCore
 final class BoardLayers {
   /// Under the page, only in the window. The Export ends where the page does.
   private static let pageShadow = Elevation.image
+  private static let glide = "glide"
 
   /// The layer to put in a view whose y grows downwards.
   let root = CALayer()
   /// In points of the Board.
   private let world = CALayer()
   private let page = CALayer()
+  /// Screen pixels for each point of the Board.
+  private var density: CGFloat = 0
   private var pictures: [BoardImage.ID: PictureLayer] = [:]
 
   init() {
@@ -24,37 +27,70 @@ final class BoardLayers {
     world.addSublayer(page)
   }
 
-  /// Shows `scene`. `place` turns points of the Board into points of the view, and `screenScale` is
-  /// how many screen pixels fit in one of those.
-  func show(_ scene: BoardScene, at place: CGAffineTransform, screenScale: CGFloat) {
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    defer { CATransaction.commit() }
-    world.setAffineTransform(place)
-    showPage(scene.page, zoom: place.a)
-    let ids = Set(scene.pictures.map(\.id))
-    for (id, layer) in pictures where !ids.contains(id) {
-      layer.removeFromSuperlayer()
-      pictures[id] = nil
-    }
-    for (index, picture) in scene.pictures.enumerated() {
-      let layer = pictures[picture.id] ?? PictureLayer()
-      if pictures[picture.id] == nil {
-        pictures[picture.id] = layer
-        world.addSublayer(layer)
+  /// Shows `scene`, where `move` put it last.
+  func show(_ scene: BoardScene) {
+    change {
+      showPage(scene.page)
+      let ids = Set(scene.pictures.map(\.id))
+      for (id, layer) in pictures where !ids.contains(id) {
+        layer.removeFromSuperlayer()
+        pictures[id] = nil
       }
-      layer.zPosition = CGFloat(index + 1)
-      layer.show(picture, screenPixelsPerPoint: place.a * screenScale)
+      for (index, picture) in scene.pictures.enumerated() {
+        let layer = pictures[picture.id] ?? PictureLayer()
+        if pictures[picture.id] == nil {
+          pictures[picture.id] = layer
+          world.addSublayer(layer)
+        }
+        layer.zPosition = CGFloat(index + 1)
+        layer.show(picture)
+        layer.keepSharp(atDensity: density)
+      }
     }
   }
 
-  private func showPage(_ frame: CGRect, zoom: CGFloat) {
+  /// Moves everything with one transform, from points of the Board to points of the view, and draws
+  /// no image again. `screenScale` is how many screen pixels fit in a point of the view. With a
+  /// `motion`, everything glides there from where it is seen now.
+  func move(to place: CGAffineTransform, screenScale: CGFloat, motion: Motion? = nil) {
+    change {
+      let seen = (world.presentation() ?? world).transform
+      world.removeAnimation(forKey: Self.glide)
+      world.setAffineTransform(place)
+      if let motion, motion.moves {
+        let animation = CABasicAnimation(keyPath: "transform")
+        animation.fromValue = seen
+        animation.duration = motion.duration
+        animation.timingFunction = CAMediaTimingFunction(name: motion.timing)
+        world.add(animation, forKey: Self.glide)
+      }
+      guard density != place.a * screenScale else { return }
+      density = place.a * screenScale
+      showPageShadow()
+      for layer in pictures.values { layer.keepSharp(atDensity: density) }
+    }
+  }
+
+  /// Without the movements that Core Animation adds by itself.
+  private func change(_ change: () -> Void) {
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    change()
+    CATransaction.commit()
+  }
+
+  private func showPage(_ frame: CGRect) {
     page.isHidden = frame.isEmpty
+    guard page.frame != frame else { return }
     page.frame = frame
-    // The same on screen at every zoom, because it belongs to the window and not to the Board.
+    page.shadowPath = unsafe CGPath(rect: page.bounds, transform: nil)
+  }
+
+  /// The same on screen at every zoom, because it belongs to the window and not to the Board.
+  private func showPageShadow() {
+    let zoom = world.affineTransform().a
     page.shadowRadius = Self.pageShadow.blur / 2 / zoom
     page.shadowOffset = CGSize(width: 0, height: Self.pageShadow.y / zoom)
-    page.shadowPath = unsafe CGPath(rect: page.bounds, transform: nil)
   }
 }
 
@@ -62,6 +98,8 @@ final class BoardLayers {
 /// cuts its corners would also cut its shadow.
 private final class PictureLayer: CALayer {
   private let pixels = CALayer()
+  /// Points of the Board for each pixel of the image.
+  private var pointsPerPixel: CGFloat = 1
 
   override init() {
     super.init()
@@ -84,11 +122,16 @@ private final class PictureLayer: CALayer {
     fatalError("PictureLayer is only created in code")
   }
 
-  func show(_ picture: BoardScene.Picture, screenPixelsPerPoint: CGFloat) {
-    // Pixels enlarged in whole steps stay sharp squares, as in the Export. Otherwise some would be
-    // wider than others.
-    let zoom = picture.frame.width * screenPixelsPerPoint / CGFloat(picture.flat.width)
-    pixels.magnificationFilter = abs(zoom - zoom.rounded()) < 0.001 ? .nearest : .linear
+  /// Pixels enlarged in whole steps stay sharp squares, as in the Export. Otherwise some would be
+  /// wider than others. `density` is the number of screen pixels for each point of the Board.
+  func keepSharp(atDensity density: CGFloat) {
+    let zoom = density * pointsPerPixel
+    let filter: CALayerContentsFilter = abs(zoom - zoom.rounded()) < 0.001 ? .nearest : .linear
+    if pixels.magnificationFilter != filter { pixels.magnificationFilter = filter }
+  }
+
+  func show(_ picture: BoardScene.Picture) {
+    pointsPerPixel = picture.frame.width / CGFloat(picture.flat.width)
     if (pixels.contents as AnyObject?) !== picture.flat { pixels.contents = picture.flat }
     guard frame != picture.frame || cornerRadius != picture.cornerRadius else { return }
     frame = picture.frame
