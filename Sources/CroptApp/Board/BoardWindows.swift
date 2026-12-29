@@ -21,6 +21,8 @@ final class BoardWindows: BoardPresenting {
     self.application = application
   }
 
+  var isOpen: Bool { window.map { $0.isVisible || $0.isMiniaturized } ?? false }
+
   func show(_ board: Board) {
     let window =
       window

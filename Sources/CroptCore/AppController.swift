@@ -260,6 +260,7 @@ public final class AppController {
     case .showEditor(let id):
       await quickAccess.showEditor(id)
     case .openBoard:
+      if !boardWindow.isOpen { board.zoom(.fit) }
       boardWindow.show(board)
     case .addAllToBoard:
       await quickAccess.addAllToBoard()

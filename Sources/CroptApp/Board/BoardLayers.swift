@@ -52,10 +52,10 @@ final class BoardLayers {
 
   /// Shows `scene` with `marks`. `place` turns points of the Board into points of the view, and
   /// `screenScale` is how many screen pixels fit in one of those. `motion` is how things get to a new
-  /// place, or `nil` for at once.
+  /// place, or `nil` for at once, and `glide` is the same for the whole Board.
   func show(
     _ scene: BoardScene, marks: Marks, at place: CGAffineTransform, screenScale: CGFloat,
-    motion: Motion?
+    motion: Motion?, glide: Motion?
   ) {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
@@ -68,7 +68,7 @@ final class BoardLayers {
     // animations.
     makeLayers(for: scene, marks, slotCount: landing.count)
     order(scene.pictures.map(\.id), lifted: marks.lifted)
-    movePage(to: place, known.isEmpty ? nil : motion)
+    moveWorld(to: place, known.isEmpty ? nil : glide?.following(.current))
     // What follows the pointer in Free takes the page with it at once.
     showPage(scene.page, zoom: place.a, known.isEmpty || !marks.held.isEmpty ? nil : motion)
     for picture in scene.pictures {
@@ -112,12 +112,12 @@ final class BoardLayers {
 
   // MARK: Where they are
 
-  private func movePage(to place: CGAffineTransform, _ motion: Motion?) {
+  private func moveWorld(to place: CGAffineTransform, _ motion: Motion?) {
     guard world.affineTransform() != place else { return }
     let old = (world.presentation() ?? world).transform
     world.setAffineTransform(place)
-    world.removeAnimation(forKey: CALayer.flight)
-    world.fly(from: old, motion)
+    world.removeAnimation(forKey: CALayer.glide)
+    world.fly(from: old, motion, as: CALayer.glide)
   }
 
   private func showPage(_ frame: CGRect, zoom: CGFloat, _ motion: Motion?) {
@@ -281,6 +281,8 @@ private final class OutlineLayer: CALayer {
 extension CALayer {
   /// The name of the animation that takes a layer to its place.
   fileprivate static let flight = "flight"
+  /// The name of the animation that takes the whole Board to another zoom or place.
+  fileprivate static let glide = "glide"
 
   /// Gives the layer a new frame. With `motion`, it goes there from where it is seen now, or from
   /// `start`. Returns where that was.
@@ -304,13 +306,15 @@ extension CALayer {
   }
 
   /// Goes from `start` to its own transform.
-  fileprivate func fly(from start: CATransform3D, _ motion: Motion?) {
+  fileprivate func fly(
+    from start: CATransform3D, _ motion: Motion?, as name: String = CALayer.flight
+  ) {
     guard let motion, motion.moves else { return }
     let animation = CABasicAnimation(keyPath: "transform")
     animation.fromValue = start
     animation.duration = motion.duration
     animation.timingFunction = CAMediaTimingFunction(name: motion.timing)
-    add(animation, forKey: Self.flight)
+    add(animation, forKey: name)
   }
 }
 

@@ -194,7 +194,7 @@ struct BoardCaptureTests {
     #expect(cropt.controller.needsTimeToQuit)
     cropt.user.acceptsMessages = false
     #expect(await !cropt.controller.mayQuit())
-    #expect(cropt.user.messages.map(\.title) == ["Quit and lose 1 capture?"])
+    #expect(cropt.user.messages.map(\.title) == ["Quit and lose 1 capture and the Board?"])
   }
 
   @Test("A Thumbnail dropped on the Board stays, without a Receipt, and is not kept")
@@ -211,7 +211,7 @@ struct BoardCaptureTests {
     #expect(cropt.quickAccess.receipts.isEmpty)
     cropt.user.acceptsMessages = false
     #expect(await !cropt.controller.mayQuit())
-    #expect(cropt.user.messages.map(\.title) == ["Quit and lose 2 captures?"])
+    #expect(cropt.user.messages.map(\.title) == ["Quit and lose 2 captures and the Board?"])
   }
 
   @Test("The Export options do not touch what comes to the Board")
