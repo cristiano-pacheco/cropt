@@ -25,6 +25,7 @@ Copying, saving and dropping close the Thumbnail and its Editor, unless that is 
 - **Receipt.** It takes the place of the Thumbnail for 6 seconds, longer under the pointer. The other Thumbnails move only after it left, so nothing moves under the pointer.
 - **Recently Closed.** Cropt keeps the last five Captures for an hour, in memory only, each with its edits and Redaction key. Quitting does not ask about them.
 - **Save All and Close All.** Save All skips what is saved already and stops at the first failure. Close All leaves one Receipt that brings back the last five, and asks first when there are more.
+- **Board.** Adding Captures to the Board never closes a Thumbnail and leaves no Receipt. [Captures on the Board](#captures-on-the-board) says more.
 - **Pin.** A Capture counts as open while a Pin shows it. Copy and Save from it give exactly what it shows, even when the Capture was edited later. When its Thumbnail, Editor and Pins are all closed, the Capture goes to Recently Closed.
 
 ## Board
@@ -36,6 +37,14 @@ Copying, saving and dropping close the Thumbnail and its Editor, unless that is 
 - **Colours.** When all images have the same colour profile, the Export has it too. Otherwise it is Display P3, which holds every colour that a Mac's own displays can show.
 - **Too large.** `BoardRenderer` knows the limits. Beyond them Cropt shows a message and makes nothing, because a smaller or cut image would surprise the user.
 - The name of a file has the time of the Export. The Board stays open after every way out, whatever the setting for Thumbnails says. Closing its window keeps what is on it until Cropt quits.
+
+## Captures on the Board
+
+The menu of a Thumbnail adds its Capture or all open ones, the menu bar menu adds all, and the user can drag a Thumbnail or the image of an Editor there. An open Capture is one with a Thumbnail that is not closed, also while its Editor has the keyboard. One that is only in a Pin does not count.
+
+- The Board gets a flat copy of the current image, drawn when the user asks. It has no original, no Annotations as objects and no Redaction key, so nothing on the Board can bring back what was hidden. Later edits do not change it.
+- **It is no way out.** The Board is only in memory, so its Captures do not count as kept, and sharing the Board does not change that.
+- **A drop on the Board does not use the dragged file,** because that has the Export options and may be scaled down or a JPG. The Board asks `AppController` for the Capture instead. `DraggableImage` offers this drop as `boardDrop`, an operation of its own, so it is never taken for a drop into another app.
 
 ## Quitting
 

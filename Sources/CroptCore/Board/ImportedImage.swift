@@ -3,7 +3,7 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// An image that comes from outside Cropt, with only its pixels and its size on screen.
+/// An image on its way to the Board, with only its pixels and its size on screen.
 struct ImportedImage: Sendable {
   let levels: ImageLevels
   let pixelsPerPoint: CGFloat
@@ -31,6 +31,21 @@ struct ImportedImage: Sendable {
     else { return nil }
     self.levels = levels
     pixelsPerPoint = Self.pixelsPerPoint(for: facts[kCGImagePropertyDPIWidth] as? Double)
+  }
+
+  /// Draws a Capture as edited so far, away from the main thread. Only the flat result goes on, so
+  /// the Board has nothing of what a Redaction hides or a crop removes. Returns `nil` when there is
+  /// not enough memory.
+  @concurrent
+  init?(flattening capture: CurrentImage) async {
+    let (image, info) =
+      switch capture {
+      case .ready(let export): (export.image(), export.info)
+      case .snapshot(let snapshot): (snapshot.image.flatImage(), snapshot.info)
+      }
+    guard let image, let levels = await ImageLevels(of: image) else { return nil }
+    self.levels = levels
+    pixelsPerPoint = info.pixelsPerPoint
   }
 
   /// Whether no pixels are missing, as in a download that stopped. The function that turns the image

@@ -91,6 +91,19 @@ public struct AppMessage: Equatable, Sendable {
       actionTitle: nil)
   }
 
+  /// `count` Captures are not on the Board, and `others` that came with them are.
+  static func capturesNotAdded(_ count: Int, others: Int) -> AppMessage {
+    AppMessage(
+      title: count == 1
+        ? "Cropt could not add the capture to the Board"
+        : "Cropt could not add \(count) captures to the Board",
+      text: """
+        Your Mac may be low on memory. Close some windows and try again.\
+        \(others == 0 ? "" : " The other captures are on the Board.")
+        """,
+      actionTitle: nil)
+  }
+
   static let boardTooLarge = AppMessage(
     title: "The Board is too large for one image",
     text: """
