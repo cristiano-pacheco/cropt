@@ -357,6 +357,7 @@ extension Scenario {
           report.append("\(layout), \(selectsAll ? "20 images" : "1 image"): \(times)")
         }
       }
+      report.append("Memory: \(Computing.megabytes) MB")
       Evidence.save(report.joined(separator: "\n"), as: "measures")
       user.losesBoard = true
     },

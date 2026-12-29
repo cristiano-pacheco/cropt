@@ -34,8 +34,9 @@ extension User {
     var picture = try await restingDrawing { self.drawing(of: window, part: part) }
     if let random, let drawn = picture {
       let scale = mac.screen.scale
+      let area = part ?? window.frame
       let place = CGRect(
-        x: (random.minX - window.frame.minX) * scale, y: (window.frame.maxY - random.maxY) * scale,
+        x: (random.minX - area.minX) * scale, y: (area.maxY - random.maxY) * scale,
         width: random.width * scale, height: random.height * scale)
       picture = drawn.covering(place.integral)
     }

@@ -7,8 +7,10 @@ extension Scenario {
   /// How fluid the Board is with many large images. Only by name, because it needs a lot of memory
   /// and the numbers depend on what else this Mac does. `--keep` leaves them in `times.txt`.
   static let boardSpeed = [
-    Scenario("Speed of zooming and panning 20 Retina images", showing: .light, onlyByName: true) {
-      user in
+    Scenario(
+      "Speed of zooming, panning and typing with 20 Retina images", showing: .light,
+      onlyByName: true
+    ) { user in
       // As large as the screen of a 16-inch MacBook Pro.
       guard let picture = Picture.ofPlaces(width: 3456, height: 2234) else {
         throw Failure("there is no image")
@@ -25,7 +27,7 @@ extension Scenario {
       let point = window.convertPoint(toScreen: middle)
       let whole = canvas.board.viewport.zoom
       let clock = FrameClock(canvas)
-      var report: [String] = []
+      var report = ["Memory with 20 images: \(Computing.megabytes) MB"]
 
       @MainActor
       func play(_ name: String, _ step: @escaping @MainActor (Double) -> Gesture) async throws {
@@ -58,6 +60,32 @@ extension Scenario {
           return gesture
         }
       }
+
+      // A letter for each frame is far faster than a person, first on an image, then above all.
+      await user.pressCommand("9")
+      let first = window.imagesOnBoard[0].frame
+      for (name, place) in [
+        ("on an image", first.point(0.1, 0.5)),
+        ("beside the images", CGPoint(x: first.minX, y: first.maxY + 14)),
+      ] {
+        await user.type("t")
+        await user.click(at: place, in: window)
+        await user.type("a")
+        guard let view = window.firstResponder as? NSTextView else {
+          throw Failure("no text is being written")
+        }
+        var count = 0
+        let result = await clock.play(seconds: 2) { _ in
+          count += 1
+          let letter = count.isMultiple(of: 12) ? "\n" : "e"
+          view.insertText(letter, replacementRange: view.selectedRange())
+        }
+        report.append("Type \(name): \(result)")
+        await user.press(.escape)
+        await user.press(.escape)
+      }
+      report.append("Memory at the end: \(Computing.megabytes) MB")
+      Evidence.save(report.joined(separator: "\n"), as: "times")
       user.losesBoard = true
     }
   ]

@@ -86,7 +86,15 @@ Marks have an outline and a shadow, so a red arrow stays visible on red. After y
 
 ### Put several images in one
 
-Open the Board from the menu bar icon to tell a story that needs more than one image. Drag thumbnails onto it, or add all open captures at once from the ⋯ menu of a thumbnail. You can also add image files, drop images from Finder or another app, or paste one with ⌘V. Cropt lines them up on a white page. You can also choose a light grey, dark or transparent background. Choose Row, Column, Two Rows or Grid to keep them tidy, and drag an image to change the order: the others make room. Choose Free to put each one where you like: it snaps into line with the others, unless you hold ⌘. Drag a corner to resize an image. Pinch, or use ⌘+ and ⌘−, to look closer, and ⌘9 to see everything again. Copy the result, save it or drag it into another app as one image. Clear empties the Board, and one undo brings everything back. You can close the Board and go on later, until you quit Cropt.
+Open the Board from the menu bar icon to tell a story that needs more than one image.
+
+- **Add images.** Drag thumbnails onto it, or add all open captures at once from the ⋯ menu of a thumbnail. You can also choose image files, drop images from Finder or another app, or paste one with ⌘V.
+- **Arrange them.** Choose Row, Column, Two Rows or Grid to keep them tidy, and drag an image to change the order: the others make room. Choose Free to put each one where you like: it snaps into line with the others, unless you hold ⌘. Drag a corner to resize an image.
+- **Explain them.** Every tool of the editor works here too. An arrow can lead from one image to another, the numbers go on across all images, and a mark moves with its image. Write titles in the space around the images. Crop works on one image at a time.
+- **Look closer.** Pinch, or use ⌘+ and ⌘−. ⌘9 shows everything again.
+- **Share the result.** Copy it, save it or drag it into another app as one image, on a white, light grey, dark or transparent background.
+
+Clear empties the Board, and one undo brings everything back. You can close the Board and go on later, until you quit Cropt.
 
 ### Share
 
@@ -114,6 +122,7 @@ Copies made before you edited the image do not change. If Cropt copies or saves 
 - **No third-party packages.** It uses only Apple frameworks.
 - **Copies stay on this Mac.** Cropt keeps images you copy out of Universal Clipboard, unless you change that in Settings. Text you copy while you write on an image follows macOS, which may offer it to your other devices.
 - **The clipboard is yours.** Cropt reads it only when you paste.
+- **The Board is only in memory.** It holds copies of your images, and never changes the files they came from. An edited capture arrives as the finished image, without what you hid. Quitting Cropt deletes the Board.
 - **Temporary files are deleted.** Dragging or copying can put an image in Cropt's private folder for a while. Cropt deletes a dropped file after 10 minutes, and the others when you no longer need them or when you quit. After a crash, or if you quit within those 10 minutes, files stay until you open Cropt again. [The details](docs/exports.md#files-for-other-apps) cover every case.
 
 To report a vulnerability, read [SECURITY.md](SECURITY.md).

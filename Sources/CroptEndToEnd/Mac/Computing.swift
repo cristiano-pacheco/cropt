@@ -11,6 +11,19 @@ enum Computing {
     TimeInterval(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1e9
   }
 
+  /// The memory that macOS counts for this process, in megabytes, as Activity Monitor shows it.
+  static var megabytes: Int {
+    var info = task_vm_info_data_t()
+    let words = MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size
+    var count = mach_msg_type_number_t(words)
+    let status = unsafe withUnsafeMutablePointer(to: &info) { info in
+      unsafe info.withMemoryRebound(to: integer_t.self, capacity: words) {
+        unsafe task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+      }
+    }
+    return status == KERN_SUCCESS ? Int(info.phys_footprint / 1_000_000) : 0
+  }
+
   /// Whether a thread besides the main one has something to do, also while it waits for its turn.
   static var isBackgroundBusy: Bool {
     var list: thread_act_array_t?
