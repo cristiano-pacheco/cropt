@@ -1,6 +1,7 @@
 import Foundation
 
-/// What Cropt needs from the disk for files that other apps read, such as dragged and copied ones.
+/// What Cropt needs from the disk for files that other apps read, such as dragged and copied ones,
+/// and for those that other apps write for Cropt.
 ///
 /// Everything is kept in one folder that belongs to Cropt alone, so `removeAll` cannot touch the
 /// user's files.
@@ -16,6 +17,10 @@ public protocol TemporaryFileStoring: AnyObject {
   func isUnchanged(_ file: URL) -> Bool
   /// Deletes a file that `write` returned. Does nothing when the file is already gone.
   func remove(_ file: URL) throws
+  /// Makes a new folder in which another app writes a file for Cropt.
+  func makeFolder() throws -> URL
+  /// Deletes a folder that `makeFolder` returned, with everything in it.
+  func removeFolder(_ folder: URL) throws
   /// Deletes every file, including those an earlier run of Cropt left behind.
   func removeAll() throws
 }

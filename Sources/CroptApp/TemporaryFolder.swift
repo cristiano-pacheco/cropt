@@ -32,15 +32,7 @@ final class TemporaryFolder: TemporaryFileStoring {
   private nonisolated static func write(
     _ data: Data, named name: String, inNewFolderOf folder: URL
   ) throws -> URL {
-    // Only this user may open the folders, even if the sandbox is ever turned off.
-    let onlyThisUser: [FileAttributeKey: Any] = [.posixPermissions: 0o700]
-    try FileManager.default.createDirectory(
-      at: folder, withIntermediateDirectories: true, attributes: onlyThisUser)
-    excludeFromBackups(folder)
-    // A random name that is never used twice, so no app ever finds another image in its place.
-    let ownFolder = folder.appending(component: UUID().uuidString, directoryHint: .isDirectory)
-    try FileManager.default.createDirectory(
-      at: ownFolder, withIntermediateDirectories: true, attributes: onlyThisUser)
+    let ownFolder = try makeFolder(in: folder)
     let file = ownFolder.appending(component: name)
     do {
       try data.write(to: file, options: .withoutOverwriting)
@@ -52,10 +44,25 @@ final class TemporaryFolder: TemporaryFileStoring {
     return file
   }
 
+  func makeFolder() throws -> URL { try Self.makeFolder(in: folder) }
+
+  private nonisolated static func makeFolder(in folder: URL) throws -> URL {
+    // Only this user may open the folders, even if the sandbox is ever turned off.
+    let onlyThisUser: [FileAttributeKey: Any] = [.posixPermissions: 0o700]
+    try FileManager.default.createDirectory(
+      at: folder, withIntermediateDirectories: true, attributes: onlyThisUser)
+    excludeFromBackups(folder)
+    // A random name that is never used twice, so no app ever finds another image in its place.
+    let ownFolder = folder.appending(component: UUID().uuidString, directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(
+      at: ownFolder, withIntermediateDirectories: true, attributes: onlyThisUser)
+    return ownFolder
+  }
+
   /// Keeps `folder`, with everything in it, out of Time Machine backups. An image that a drop or a
   /// crash leaves behind would otherwise live on in a backup after Cropt deletes it.
   ///
-  /// `write` calls it every time, because `removeAll` deletes the folder and its mark with it.
+  /// `makeFolder` calls it every time, because `removeAll` deletes the folder and its mark with it.
   private nonisolated static func excludeFromBackups(_ folder: URL) {
     var folder = folder
     var values = URLResourceValues()
@@ -82,13 +89,16 @@ final class TemporaryFolder: TemporaryFileStoring {
   }
 
   func remove(_ file: URL) throws {
-    let ownFolder = file.deletingLastPathComponent()
+    dates[file] = nil
+    try removeFolder(file.deletingLastPathComponent())
+  }
+
+  func removeFolder(_ ownFolder: URL) throws {
     guard ownFolder.deletingLastPathComponent().path == folder.path else {
-      // Stops debug builds only: `write` puts every file in a folder of its own.
+      // Stops debug builds only: `makeFolder` puts every folder there.
       assertionFailure("The file is not one of Cropt's temporary files")
       return
     }
-    dates[file] = nil
     try removeIfPresent(ownFolder)
   }
 

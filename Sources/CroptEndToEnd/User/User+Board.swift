@@ -25,18 +25,24 @@ extension User {
 
   /// Puts a picture on the disk of the user, as an app that knows the resolution writes it.
   func writeImage(_ picture: Picture, as name: String, pixelsPerPoint: CGFloat) throws {
+    let data = try imageFile(picture, pixelsPerPoint: pixelsPerPoint)
+    try data.write(to: mac.imageFiles.folder.appending(component: name))
+  }
+
+  /// A PNG file with `picture`, as an app that knows the resolution writes it.
+  func imageFile(_ picture: Picture, pixelsPerPoint: CGFloat) throws -> Data {
     let data = NSMutableData()
     guard let image = picture.image,
       let destination = CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil)
-    else { throw Failure("macOS cannot write \(name)") }
+    else { throw Failure("macOS cannot write a PNG") }
     let facts: [CFString: Any] = [
       kCGImagePropertyDPIWidth: 72 * pixelsPerPoint, kCGImagePropertyDPIHeight: 72 * pixelsPerPoint,
     ]
     CGImageDestinationAddImage(destination, image, facts as CFDictionary)
     guard CGImageDestinationFinalize(destination) else {
-      throw Failure("macOS cannot write \(name)")
+      throw Failure("macOS cannot write a PNG")
     }
-    try (data as Data).write(to: mac.imageFiles.folder.appending(component: name))
+    return data as Data
   }
 }
 
