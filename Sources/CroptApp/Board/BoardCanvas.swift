@@ -120,7 +120,8 @@ final class BoardCanvas: NSView {
     layers.show(
       scene,
       marks: BoardLayers.Marks(
-        selection: board.selection, hovered: showsHovered ? hovered : nil,
+        // The frame of the crop stands for the selection, which would show at the corners behind it.
+        selection: board.crop == nil ? board.selection : [], hovered: showsHovered ? hovered : nil,
         lifted: board.lifted, held: board.held, resized: board.resized,
         annotation: board.tools.selectedAnnotation?.id, corners: board.corners,
         snap: board.snap, marquee: board.marquee),

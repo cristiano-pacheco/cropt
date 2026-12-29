@@ -111,9 +111,10 @@ struct BoardBottomBar: View {
             title: "Save", doneTitle: "Saved", help: "Save the Board as one image (⌘S)",
             isRunning: board.runningAction == .save, isDone: board.confirmed == .save
           ) { perform(.save) }
+          // During a crop the blue button is Apply, as in the Editor.
           ExportButton(
             title: "Copy", doneTitle: "Copied", symbol: "doc.on.doc",
-            help: "Copy the Board as one image (⌘C)", isPrimary: true,
+            help: "Copy the Board as one image (⌘C)", isPrimary: board.crop == nil,
             isRunning: board.runningAction == .copy, isDone: board.confirmed == .copy
           ) { perform(.copy) }
         }

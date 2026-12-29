@@ -114,7 +114,7 @@ Choosing Crop starts a `CropSession`. The whole image comes back with the presen
 
 - All of the image lies over the others meanwhile, with what the crop keeps in its place. New images wait until the end.
 - In Free the rest of the image and all others then keep their place and scale. A tidy layout lines the images up again after the new proportions.
-- Marks that lie only in what was cut wait there unseen. A caption beside the image was never part of it, so it stays.
+- Marks that lie only in what was cut wait there unseen. A caption beside the image was never part of it, so it follows the edge it lies beyond, or it could lie on the next image.
 - Copy, Save, dragging out, a layout, a background, Clear and closing the window also apply the crop.
 
 ## Left out on purpose
