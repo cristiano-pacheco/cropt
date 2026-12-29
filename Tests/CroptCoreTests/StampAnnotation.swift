@@ -5,6 +5,10 @@ import CroptCore
 protocol FixedAnnotation: Annotation {}
 
 extension FixedAnnotation {
+  var anchors: [CGPoint] {
+    get { [] }
+    set {}
+  }
   static var controls: StyleControls { .none }
   var style: AnnotationStyle {
     get { AnnotationStyle() }

@@ -39,6 +39,17 @@ struct ImageLevels: Sendable {
     self.size = CGSize(width: full.width, height: full.height)
   }
 
+  /// A surface of this size without anything on it, for the tools on the Board.
+  init(blank size: CGSize) {
+    guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+      let dot = CGContext.canvas(
+        width: 1, height: 1, in: space, layout: CGImageAlphaInfo.premultipliedLast.rawValue)?
+        .makeImage()
+    else { preconditionFailure("There is always memory for one pixel") }
+    levels = [dot]
+    self.size = size
+  }
+
   /// Draws the pixels of the full image that are in `area`. `context` has one unit for each of
   /// them, with y growing downwards, and shows them at `zoom`.
   func draw(_ area: CGRect, in context: CGContext, zoom: CGFloat) {

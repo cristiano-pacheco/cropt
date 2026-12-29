@@ -31,6 +31,8 @@ struct MarkScale {
   /// What all sizes are multiples of, in pixels of the original image.
   let unit: CGFloat
   let pixelsPerPoint: CGFloat
+  /// What all sizes are whole multiples of.
+  private var grain: CGFloat = 1
 
   init(imageSize: CGSize, pixelsPerPoint: CGFloat) {
     let (width, height) = (imageSize.width, imageSize.height)
@@ -40,9 +42,18 @@ struct MarkScale {
     self.pixelsPerPoint = pixelsPerPoint
   }
 
+  /// For the Board, whose images fill `boardSize`, in points. There is no upper limit, because a
+  /// large Board is seen from further away. Sizes are whole points.
+  init(boardSize: CGSize, pixelsPerPoint: CGFloat) {
+    let side = (boardSize.width * boardSize.height).squareRoot()
+    unit = max(1, (max(side / 220, 2.5) * pixelsPerPoint).rounded())
+    self.pixelsPerPoint = pixelsPerPoint
+    grain = pixelsPerPoint
+  }
+
   /// The size of `kind` at `step`, in whole pixels.
   func pixels(_ step: MarkStep, of kind: any Annotation.Type) -> CGFloat {
-    max(1, (kind.usualSize * unit * step.factor).rounded())
+    max(1, (kind.usualSize * unit * step.factor / grain).rounded() * grain)
   }
 
   /// The step that gives `pixels` for `kind`, or `nil` when none does.

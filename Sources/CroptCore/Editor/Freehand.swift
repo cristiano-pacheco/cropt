@@ -9,6 +9,11 @@ protocol Freehand: Annotation {
 }
 
 extension Freehand {
+  var anchors: [CGPoint] {
+    get { points }
+    set { points = newValue }
+  }
+
   private var stroke: FreehandStroke { FreehandStroke(points: points, width: style.thickness) }
 
   /// What the stroke itself covers.

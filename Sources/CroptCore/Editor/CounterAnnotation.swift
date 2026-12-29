@@ -13,6 +13,12 @@ struct CounterAnnotation: ScaledFromCorners {
   var style: AnnotationStyle
 
   static let sizeLimits: ClosedRange<CGFloat> = 12...512
+
+  var anchors: [CGPoint] {
+    get { [center] }
+    set { center = newValue[0] }
+  }
+
   static var usualSize: CGFloat { 4.4 }
   static var sharesColor: Bool { false }
   static var controls: StyleControls {

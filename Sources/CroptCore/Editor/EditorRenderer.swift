@@ -34,7 +34,13 @@ public struct EditorRenderer: Sendable {
   /// cut must not get into such a mix. So the crop, and everything up to the highest Annotation that
   /// hides, first become flat at the size of the original image. The Annotations above are drawn at
   /// the full resolution of `context`.
-  func draw(_ content: EditorContent, in target: CGRect, on context: CGContext) -> Bool {
+  ///
+  /// With a `cornerRadius`, in the units of `context`, the corners are round and Annotations may
+  /// reach beyond the image.
+  func draw(
+    _ content: EditorContent, in target: CGRect, on context: CGContext,
+    cornerRadius: CGFloat? = nil
+  ) -> Bool {
     let area = content.crop
     let cache = PixelCache()
     let flatCount = (content.annotations.lastIndex { $0.hidesBeneath } ?? -1) + 1
@@ -44,13 +50,55 @@ public struct EditorRenderer: Sendable {
     context.saveGState()
     defer { context.restoreGState() }
     context.show(area, in: target)
-    context.clip(to: area)
+    let radius = (cornerRadius ?? 0) * area.width / target.width
+    context.saveGState()
+    context.clip(to: area, cornerRadius: radius)
     setInterpolation(of: context, at: context.zoom)
     context.drawUpright(flat, in: area)
-    draw(
-      content.annotations.dropFirst(flatCount), of: content,
-      in: context.boundingBoxOfClipPath, of: context, with: cache)
+    context.restoreGState()
+    if cornerRadius == nil { context.clip(to: area) }
+    for index in content.annotations.indices.dropFirst(flatCount) {
+      context.saveGState()
+      if content.annotations[index].staysInImage { context.clip(to: area, cornerRadius: radius) }
+      draw(
+        content.annotations[index...index], of: content, in: context.boundingBoxOfClipPath,
+        of: context, with: cache)
+      context.restoreGState()
+    }
     return true
+  }
+
+  /// A picture of only the Annotation at `index`. See `AnnotatedImage.picture`.
+  func picture(
+    of index: Int, in content: EditorContent, scale: CGFloat, cornerRadius: CGFloat
+  ) -> AnnotationPicture? {
+    let annotation = content.annotations[index]
+    var area = annotation.bounds
+    if annotation.staysInImage { area = area.intersection(content.crop) }
+    guard !area.isEmpty else { return nil }
+    area = area.integral
+    // A larger picture than this costs more than its last bit of sharpness is worth.
+    let scale = min(scale, 4096 / max(area.width, area.height))
+    let width = max(1, Int((area.width * scale).rounded(.up)))
+    let height = max(1, Int((area.height * scale).rounded(.up)))
+    // Transparent, also when the image is not.
+    guard let space = CGColorSpace(name: CGColorSpace.displayP3),
+      let context = CGContext.canvas(
+        width: width, height: height, in: space, layout: CGImageAlphaInfo.premultipliedLast.rawValue
+      )
+    else { return nil }
+    context.translateBy(x: 0, y: CGFloat(height))
+    context.scaleBy(x: 1, y: -1)
+    context.show(area, in: CGRect(x: 0, y: 0, width: width, height: height))
+    let cache = PixelCache()
+    if annotation.staysInImage {
+      context.clip(to: content.crop, cornerRadius: cornerRadius)
+      // It darkens what is beneath it, which a layer above cannot do. So it brings that along.
+      draw(content.annotations[...index], of: content, showing: area, in: context, with: cache)
+    } else {
+      draw(content.annotations[index...index], of: content, in: area, of: context, with: cache)
+    }
+    return context.makeImage().map { AnnotationPicture(image: $0, area: area) }
   }
 
   /// The flat image to export.
@@ -142,6 +190,15 @@ extension CGContext {
   fileprivate var zoom: CGFloat {
     let unit = convertToDeviceSpace(CGSize(width: 1, height: 1))
     return max(abs(unit.width), abs(unit.height))
+  }
+
+  /// Leaves everything outside `area` as it is, and also its corners.
+  fileprivate func clip(to area: CGRect, cornerRadius: CGFloat) {
+    let radius = min(cornerRadius, min(area.width, area.height) / 2)
+    guard radius > 0 else { return clip(to: area) }
+    addPath(
+      unsafe CGPath(roundedRect: area, cornerWidth: radius, cornerHeight: radius, transform: nil))
+    clip()
   }
 
   /// Changes the units so that `area` fills `target`.

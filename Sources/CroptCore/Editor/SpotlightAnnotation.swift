@@ -15,6 +15,7 @@ struct SpotlightAnnotation: BoxShaped {
   var box: CGRect
   /// There is nothing to choose, because the darkening belongs to all Spotlights.
   var style: AnnotationStyle
+  var staysInImage: Bool { true }
 
   static var controls: StyleControls { .none }
 

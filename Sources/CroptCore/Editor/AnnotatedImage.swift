@@ -30,10 +30,35 @@ public struct AnnotatedImage: Sendable {
     renderer.draw(content, in: area, on: context)
   }
 
+  /// The same for an image on the Board. Its corners are round, with a radius in the units of
+  /// `context`, and Annotations may reach beyond it.
+  func draw(in area: CGRect, cornerRadius: CGFloat, on context: CGContext) -> Bool {
+    renderer.draw(content, in: area, on: context, cornerRadius: cornerRadius)
+  }
+
+  /// A picture of only the Annotation with this `id`, for a layer above the image, with about
+  /// `scale` pixels for each pixel of the image. `cornerRadius` is in pixels of the image. Returns
+  /// `nil` when there is nothing to see, or no memory for it.
+  public func picture(
+    of id: AnnotationID, scale: CGFloat, cornerRadius: CGFloat
+  ) -> AnnotationPicture? {
+    content.annotations.firstIndex { $0.id == id }.flatMap {
+      renderer.picture(of: $0, in: content, scale: scale, cornerRadius: cornerRadius)
+    }
+  }
+
   /// The flat image to export, with one pixel for each pixel of the original image.
   func flatImage() -> CGImage? {
     renderer.flatImage(of: content)
   }
+}
+
+/// What one Annotation looks like, and where that is.
+public struct AnnotationPicture: Sendable {
+  /// The picture.
+  public let image: CGImage
+  /// What it covers, in pixels of the image.
+  public let area: CGRect
 }
 
 extension AnnotatedImage: Equatable {

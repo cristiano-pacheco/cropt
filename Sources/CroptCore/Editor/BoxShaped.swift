@@ -9,6 +9,15 @@ protocol BoxShaped: DrawnByDragging {
 }
 
 extension BoxShaped {
+  var anchors: [CGPoint] {
+    get { [box.origin, CGPoint(x: box.maxX, y: box.maxY)] }
+    set {
+      box = CGRect(
+        x: newValue[0].x, y: newValue[0].y, width: newValue[1].x - newValue[0].x,
+        height: newValue[1].y - newValue[0].y)
+    }
+  }
+
   static var drawingHandle: AnnotationHandle.Kind { .box(.bottomRight) }
 
   init(at point: CGPoint, style: AnnotationStyle) {

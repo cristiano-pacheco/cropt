@@ -31,14 +31,33 @@ public final class Board {
     didSet {
       updateSummary()
       rememberLayout()
+      followWithTools()
     }
   }
   /// The images the user chose. They are not part of `content`, so undo does not change them.
   public private(set) var selection: Set<BoardImage.ID> = [] {
-    didSet { updateSummary() }
+    didSet {
+      // The user has either images or an Annotation, so each key and button means one thing.
+      if !selection.isEmpty {
+        isChoosingImages = true
+        defer { isChoosingImages = false }
+        if tools.tool != .select { tools.choose(.select) }
+        tools.deselect()
+      }
+      updateSummary()
+    }
   }
   /// What the bars of the window show.
   public private(set) var summary = BoardSummary()
+  /// Draws and changes the Annotations. Their bars and the typing use it directly.
+  public let tools: BoardTools
+  /// The Annotations before what the tools are in the middle of, such as a drag or the typing.
+  private var annotationsBefore: [BoardAnnotation]?
+  /// The image on which the user began to draw the last Annotation.
+  private var drawnOn: BoardImage.ID?
+  private var isChoosingImages = false
+  /// Whether the Board is taking over what the tools changed.
+  private var isAdopting = false
   /// The only history of the Board. What changes an image or an Annotation records here too, with
   /// `recordStep`.
   private var history = EditHistory<BoardContent>()
@@ -74,10 +93,13 @@ public final class Board {
   /// Starts empty, with the layout that the user chose last, also before Cropt was opened again.
   init(settings: AppSettings) {
     self.settings = settings
+    tools = BoardTools(settings: settings)
     var start = BoardContent()
     start.layout = settings[.boardLayout]
     start.tidyLayout = settings[.boardTidyLayout]
     content = start
+    tools.board = self
+    followWithTools()
     updateSummary()
   }
 
@@ -112,7 +134,8 @@ public final class Board {
   }
 
   private func updateSummary() {
-    let new = BoardSummary(content, selection: selection)
+    let new = BoardSummary(
+      content, selection: selection, annotation: tools.selectedAnnotation?.id)
     if new != summary { summary = new }
   }
 
@@ -120,7 +143,8 @@ public final class Board {
 
   /// Makes one change that the user can undo. During a drag it does nothing.
   func change(_ body: (inout BoardContent) -> Void) {
-    guard running == nil else { return }
+    guard !isBusy else { return }
+    tools.finishTyping()
     var new = content
     body(&new)
     guard !new.isSame(as: content) else { return }
@@ -131,10 +155,12 @@ public final class Board {
   /// Remembers `before` as one step to undo, for whoever changes `content` in more than one go.
   func recordStep(from before: BoardContent) {
     lastNudge = nil
+    annotationsBefore = nil
     history.record(before)
   }
 
   private func show(_ version: BoardContent) {
+    annotationsBefore = nil
     content = version
     selection.formIntersection(version.images.map(\.id))
     followContent()
@@ -142,7 +168,8 @@ public final class Board {
 
   /// Puts new images on the Board.
   func add(_ images: [ImportedImage]) {
-    guard running == nil else { return waiting += images }
+    // Nobody wants to be stopped in the middle of a word.
+    guard !isBusy, !tools.isTyping else { return waiting += images }
     guard !images.isEmpty else { return }
     change { BoardPlacement.add(images.map(BoardImage.init), to: &$0) }
     selection = []
@@ -165,27 +192,31 @@ public final class Board {
   /// Takes every image away, without a question because undo brings them back. The layout and the
   /// background stay for the next story.
   public func clear() {
+    tools.choose(.select)
     change { BoardPlacement.remove(Set($0.images.map(\.id)), from: &$0) }
   }
 
   // MARK: Undo
 
   /// Whether there is a change to undo.
-  public var canUndo: Bool { !history.earlier.isEmpty }
+  public var canUndo: Bool { tools.canUndoUnfinished ?? !history.earlier.isEmpty }
   /// Whether there is a change to redo.
-  public var canRedo: Bool { !history.later.isEmpty }
+  public var canRedo: Bool { tools.canRedoUnfinished ?? !history.later.isEmpty }
 
-  /// Takes the last change back. During a drag, takes back only that.
+  /// Takes the last change back. During a drag or while typing, takes back only that.
   public func undo() {
     lastNudge = nil
     if running != nil { return cancelDrag() }
+    if tools.undoUnfinished() { return }
     if let previous = history.undo(from: content) { show(previous) }
   }
 
   /// Makes the last undone change again.
   public func redo() {
     lastNudge = nil
-    guard running == nil, let next = history.redo(from: content) else { return }
+    guard canRedo, !isBusy, !tools.redoUnfinished(), let next = history.redo(from: content) else {
+      return
+    }
     show(next)
   }
 
@@ -196,19 +227,19 @@ public final class Board {
 
   /// Chooses only this image.
   public func select(_ id: BoardImage.ID) {
-    if running == nil, content.images.contains(where: { $0.id == id }) { selection = [id] }
+    if !isBusy, content.images.contains(where: { $0.id == id }) { selection = [id] }
   }
 
   /// Chooses every image.
   public func selectAll() {
-    if running == nil { selection = Set(content.images.map(\.id)) }
+    if !isBusy { selection = Set(content.images.map(\.id)) }
   }
 
   /// Chooses the image after the chosen ones in reading order, or before them. Without a pointer
   /// this is the way to reach each image.
   public func selectNext(forward: Bool) {
     let order = content.readingOrder
-    guard running == nil, !order.isEmpty else { return }
+    guard !isBusy, !order.isEmpty else { return }
     let chosen = order.indices.filter { selection.contains(order[$0]) }
     let index =
       forward
@@ -217,31 +248,45 @@ public final class Board {
     selection = [order[index]]
   }
 
-  /// Leaves what the user is doing: first the drag, then the selection.
+  /// Leaves what the user is doing, one thing at a time: the typing, then the drag, then the tool,
+  /// then the selection.
   public func stepBack() {
-    if running != nil { cancelDrag() } else { selection = [] }
+    if running != nil {
+      cancelDrag()
+    } else if selection.isEmpty {
+      tools.stepBack()
+      addWaiting()
+    } else {
+      selection = []
+    }
   }
 
-  /// Deletes the chosen images.
+  /// Deletes the chosen images, with their Annotations, or the chosen Annotation.
   public func deleteSelection() {
+    if hasAnnotation { return tools.deleteSelection() }
     change { BoardPlacement.remove(selection, from: &$0) }
   }
 
-  /// Puts a copy of each chosen image after it, or beside it in Free, and chooses the copies.
+  /// Puts a copy of each chosen image after it, or beside it in Free, and chooses the copies. A copy
+  /// of the chosen Annotation goes beside it.
   public func duplicateSelection() {
-    guard running == nil, !selection.isEmpty else { return }
+    if hasAnnotation { return tools.duplicateSelection() }
+    guard !isBusy, !selection.isEmpty else { return }
     var copies: Set<BoardImage.ID> = []
     change { copies = BoardPlacement.duplicate(selection, in: &$0) }
     selection = copies
   }
 
-  /// Puts the chosen images on all others. Only in Free, because in rows nothing overlaps.
+  /// Puts the chosen images on all others. Only in Free, because in rows nothing overlaps. The chosen
+  /// Annotation goes on the others of its image.
   public func bringSelectionToFront() {
+    if hasAnnotation { return tools.bringSelectionToFront() }
     stack { chosen, others in others + chosen }
   }
 
-  /// Puts the chosen images below all others. Only in Free.
+  /// The same for the bottom.
   public func sendSelectionToBack() {
+    if hasAnnotation { return tools.sendSelectionToBack() }
     stack { chosen, others in chosen + others }
   }
 
@@ -258,7 +303,12 @@ public final class Board {
   /// layout. `time`, in seconds, is when it was pressed: keys within a second of each other are one
   /// step to undo.
   public func nudgeSelection(by distance: CGVector, at time: TimeInterval) {
-    guard running == nil, !selection.isEmpty else { return }
+    if hasAnnotation {
+      let scale = BoardSurface.pixelsPerPoint
+      return tools.nudgeSelection(
+        by: CGVector(dx: distance.dx * scale, dy: distance.dy * scale), at: time)
+    }
+    guard !isBusy, !selection.isEmpty else { return }
     var new = content
     if content.layout.isTidy {
       BoardPlacement.step(selection, by: distance, in: &new)
@@ -271,7 +321,7 @@ public final class Board {
   /// Makes the chosen image wider by `distance`, or narrower when it is negative, for somebody
   /// without a pointer. `time` is as for `nudgeSelection`.
   public func resizeSelection(by distance: CGFloat, at time: TimeInterval) {
-    guard running == nil, let image = onlySelected else { return }
+    guard !isBusy, let image = onlySelected else { return }
     var new = content
     // On the diagonal, so exactly this much is added.
     let natural = image.naturalSize
@@ -312,7 +362,9 @@ public final class Board {
   // All points are in points of the Board.
 
   /// Whether the user holds something, or draws an area to choose images.
-  public var isDragging: Bool { running?.isMoving == true }
+  public var isDragging: Bool { running?.isMoving == true || tools.isDragging }
+  /// Whether the pointer holds something, also when it has not moved yet.
+  private var isBusy: Bool { running != nil || tools.isDragging }
   /// The images that follow the pointer over a tidy layout, and where each one is. Their frames in
   /// `scene` are the places where they will land.
   public var lifted: [BoardImage.ID: CGRect] { running?.lifted ?? [:] }
@@ -354,6 +406,7 @@ public final class Board {
   public func press(at point: CGPoint, zoom: CGFloat, extending: Bool = false) {
     cancelDrag()
     lastNudge = nil
+    if pressTools(at: point, zoom: zoom) { return }
     let before = selection
     if let corner = corner(at: point, zoom: zoom), let image = onlySelected {
       running = BoardDrag(
@@ -380,11 +433,16 @@ public final class Board {
 
   /// Follows the pointer to `point`. `zoom` is as for `press`, and `visible` the part of the Board
   /// that the window shows. A snap to something outside it would look like a fault. Without `snaps`
-  /// nothing snaps. Returns whether other images made room or the image caught hold of something.
+  /// nothing snaps. The tools follow `modifiers`. Returns whether other images made room or the image caught hold of something.
   @discardableResult
   public func drag(
-    to point: CGPoint, zoom: CGFloat, visible: CGRect = .infinite, snaps: Bool = true
+    to point: CGPoint, zoom: CGFloat, visible: CGRect = .infinite, snaps: Bool = true,
+    with modifiers: DragModifiers = []
   ) -> Bool {
+    if tools.isDragging {
+      tools.drag(to: point.applying(BoardSurface.fromBoard), with: modifiers)
+      return false
+    }
     guard var drag = running, drag.follow(point, zoom: zoom) else { return false }
     defer { running = drag }
     switch drag.kind {
@@ -439,6 +497,11 @@ public final class Board {
 
   /// Ends the click or the drag. All of a drag is one step to undo.
   public func release() {
+    if tools.isDragging {
+      tools.release()
+      if !tools.isTyping { annotationsBefore = nil }
+      return addWaiting()
+    }
     guard let drag = running else { return }
     running = nil
     switch drag.kind {
@@ -464,6 +527,7 @@ public final class Board {
 
   /// Ends the drag and puts everything back as it was before.
   public func cancelDrag() {
+    tools.cancelDrag()
     guard let drag = running else { return }
     running = nil
     if drag.isMoving {
@@ -474,9 +538,106 @@ public final class Board {
   }
 
   private func addWaiting() {
+    guard !waiting.isEmpty, !isBusy, !tools.isTyping else { return }
     let images = waiting
     waiting = []
     add(images)
+  }
+
+  // MARK: The tools
+  // They change the Annotations on `BoardSurface`. The Board keeps them with their owners.
+
+  private var hasAnnotation: Bool { selection.isEmpty && tools.selectedAnnotation != nil }
+
+  /// How far the pointer may miss an Annotation, in pixels of `BoardSurface`.
+  private func tolerance(zoom: CGFloat) -> CGFloat {
+    ImageEditing.pointerTolerance / zoom * BoardSurface.pixelsPerPoint
+  }
+
+  /// What a press at `point` would take hold of, or `nil` when it is no Annotation.
+  public func annotationPart(at point: CGPoint, zoom: CGFloat) -> AnnotationPart? {
+    guard corner(at: point, zoom: zoom) == nil else { return nil }
+    return tools.annotationPart(
+      at: point.applying(BoardSurface.fromBoard), tolerance: tolerance(zoom: zoom))
+  }
+
+  /// Selects the topmost Annotation at `point`, whatever the tool. Returns whether there is one.
+  public func selectAnnotation(at point: CGPoint, zoom: CGFloat) -> Bool {
+    tools.select(at: point.applying(BoardSurface.fromBoard), tolerance: tolerance(zoom: zoom))
+  }
+
+  /// Starts typing in the text at `point`. Returns `false` when something else is there.
+  public func editText(at point: CGPoint, zoom: CGFloat) -> Bool {
+    tools.editText(at: point.applying(BoardSurface.fromBoard), tolerance: tolerance(zoom: zoom))
+  }
+
+  /// Gives a press to the tools. Returns `false` when it is about the images.
+  private func pressTools(at point: CGPoint, zoom: CGFloat) -> Bool {
+    let isOnAnnotation = annotationPart(at: point, zoom: zoom) != nil
+    if tools.tool == .select, !isOnAnnotation {
+      tools.finishTyping()
+      tools.deselect()
+      return false
+    }
+    drawnOn = tools.tool == .select ? nil : image(at: point)
+    if drawnOn == nil, !isOnAnnotation {
+      // There is nothing here that an Annotation could belong to.
+      tools.finishTyping()
+      tools.deselect()
+    } else {
+      _ = tools.press(
+        at: point.applying(BoardSurface.fromBoard), tolerance: tolerance(zoom: zoom))
+    }
+    return true
+  }
+
+  /// Takes over what the tools changed: Annotations, the tool, the selected one or the typing.
+  func toolsChanged() {
+    let isUnfinished = tools.isDragging || tools.isTyping
+    if isUnfinished, annotationsBefore == nil { annotationsBefore = content.annotations }
+    let surface = tools.content.annotations
+    if !surface.isEqual(to: content.annotationsOnSurface) {
+      var new = content
+      if let before = annotationsBefore { new.annotations = before }
+      if !isUnfinished, new.annotationsOnSurface.isEqual(to: surface) {
+        // It was taken back, and so is what it belonged to meanwhile.
+        annotationsBefore = nil
+      } else {
+        let known = Set((annotationsBefore ?? content.annotations).map(\.annotation.id))
+        new = content
+        new.adopt(surface, known: known, start: drawnOn, source: tools.selectedAnnotation?.id)
+      }
+      isAdopting = isUnfinished
+      content = new
+      isAdopting = false
+      if !isUnfinished, !isPageInWindow { followContent() }
+    }
+    if !isChoosingImages, !selection.isEmpty,
+      tools.tool != .select || tools.selectedAnnotation != nil
+    {
+      selection = []
+    }
+    updateSummary()
+  }
+
+  /// Adds what arrived while the user was typing. Not at once: a press may have ended the typing, and
+  /// nothing should move under the pointer.
+  func typingEnded() {
+    guard !waiting.isEmpty else { return }
+    Task { addWaiting() }
+  }
+
+  /// Remembers one step to undo for the tools, which know only the Annotations.
+  func recordToolStep() {
+    var before = content
+    if let annotationsBefore { before.annotations = annotationsBefore }
+    recordStep(from: before)
+  }
+
+  /// Shows the tools the Annotations as they are now. While images move it can wait.
+  private func followWithTools() {
+    guard running == nil, !isAdopting else { return }
+    tools.follow(content.annotationsOnSurface, size: content.imageBounds.size)
   }
 }
 
@@ -490,9 +651,9 @@ public struct BoardSummary: Equatable, Sendable {
   public private(set) var layout = BoardLayout.grid
   /// What lies beneath the images.
   public private(set) var background = BoardBackground.white
-  /// Whether an image is chosen.
+  /// Whether an image or an Annotation is chosen.
   public private(set) var hasSelection = false
-  /// Whether the order of the chosen images matters. In rows nothing overlaps.
+  /// Whether the order of what is chosen matters. Images in rows do not overlap.
   public private(set) var canStack = false
   /// Whether the chosen images lie on all others.
   public private(set) var isSelectionInFront = false
@@ -501,12 +662,19 @@ public struct BoardSummary: Equatable, Sendable {
 
   init() {}
 
-  init(_ content: BoardContent, selection: Set<BoardImage.ID>) {
+  init(_ content: BoardContent, selection: Set<BoardImage.ID>, annotation: AnnotationID?) {
     isEmpty = content.images.isEmpty
     layout = BoardPlacement.shownLayout(of: content)
     background = content.background
     hasSelection = !selection.isEmpty
     canStack = hasSelection && !content.layout.isTidy
+    if let one = content.annotations.first(where: { $0.annotation.id == annotation }) {
+      let others = content.annotations.filter { $0.owner == one.owner }
+      (hasSelection, canStack) = (true, true)
+      isSelectionInFront = others.last?.annotation.id == annotation
+      isSelectionAtBack = others.first?.annotation.id == annotation
+      return
+    }
     guard canStack else { return }
     let ids = content.images.map(\.id)
     isSelectionInFront = ids.suffix(selection.count).allSatisfy(selection.contains)

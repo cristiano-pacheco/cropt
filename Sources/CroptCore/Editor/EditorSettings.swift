@@ -51,10 +51,15 @@ extension AppSettings {
 
   /// The styles of new Annotations when an Editor opens on an image of `size` pixels.
   func editorStartingStyles(for size: CGSize, pixelsPerPoint: CGFloat) -> NewAnnotationStyles {
+    startingStyles(at: MarkScale(imageSize: size, pixelsPerPoint: pixelsPerPoint))
+  }
+
+  /// The styles of new Annotations with these sizes.
+  func startingStyles(at scale: MarkScale) -> NewAnnotationStyles {
     NewAnnotationStyles(
       color: self[.editorColor], step: self[.editorStep], hasOutline: self[.outlinesMarks],
       remembered: rememberedStyles,
-      scale: MarkScale(imageSize: size, pixelsPerPoint: pixelsPerPoint))
+      scale: scale)
   }
 }
 

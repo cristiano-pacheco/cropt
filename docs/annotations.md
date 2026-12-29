@@ -14,6 +14,8 @@ An Annotation is a value in the list of an `EditorContent`, ordered from bottom 
 
 2. Draw in `draw(on:)`. The window and the Export both use it.
    - `canvas.fill` and `canvas.stroke` add the outline and shadow that keep a mark visible on any image. `bounds` must then include them, through `MarkOutline.bounds(around:)`, or strips are left behind. `contains` ignores the shadow.
+   - `staysInImage` says that nothing of the kind may show beside its image on the Board. It is `true` for what hides, and has to be for whatever only changes how the image looks.
+   - `anchors` are the points that say where it is. `BoxShaped`, `LineShaped` and `Freehand` have them. The Board moves an Annotation between the image and `BoardSurface` with them, and scales `style.thickness` itself, so a size stored elsewhere has to follow in `sizeChanged`.
    - `hidesBeneath` says that the kind is there to hide something, as a Redaction does. Give `true` for every such kind, or a drawing at another scale lets a trace through.
    - `canvas.pixelsBeneath(in:)` can reveal what a Redaction hides. Read [redaction.md](redaction.md) before you use it.
 3. Say in `controls` what the bar offers: a colour, a size, and one more `AnnotationChoice`. The bar needs no change. Optional:

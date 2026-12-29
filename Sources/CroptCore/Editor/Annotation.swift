@@ -26,6 +26,10 @@ public protocol Annotation: Equatable, Sendable {
   /// Whether it is there to hide what is beneath it. No trace of that may then show, also when the
   /// image is drawn smaller or larger.
   var hidesBeneath: Bool { get }
+  /// Whether nothing of it may be seen outside its image on the Board. That holds for what only
+  /// changes how the image looks.
+  var staysInImage: Bool { get }
+
   /// Draws it. The Editor's window and the Export both use this, at any zoom.
   func draw(on canvas: AnnotationCanvas)
 
@@ -41,6 +45,10 @@ public protocol Annotation: Equatable, Sendable {
   static var sharesColor: Bool { get }
   /// How it looks. The toolbar changes only what `controls` offers.
   var style: AnnotationStyle { get set }
+
+  /// The points that say where it is. Setting as many others puts it there. The Board moves an
+  /// Annotation with its image this way, and enlarges `style.thickness` itself.
+  var anchors: [CGPoint] { get set }
 
   /// Moves it as a whole. `distance` is in whole pixels.
   mutating func move(by distance: CGVector)
@@ -106,6 +114,9 @@ extension Annotation {
   public var isSeeThrough: Bool { false }
   /// Most kinds only point at something.
   public var hidesBeneath: Bool { false }
+  /// What hides the image has nothing to do beside it.
+  public var staysInImage: Bool { hidesBeneath }
+
   /// Most kinds show all they draw in their frame.
   public var selectionFrame: CGRect? { bounds }
 }

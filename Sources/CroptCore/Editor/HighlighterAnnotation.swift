@@ -9,6 +9,7 @@ struct HighlighterAnnotation: Freehand {
   var id = AnnotationID()
   var points: [CGPoint]
   var style: AnnotationStyle
+  var staysInImage: Bool { true }
 
   static var controls: StyleControls {
     StyleControls(hasColor: true, sizes: StyleControls.Sizes(title: "Thickness"))
