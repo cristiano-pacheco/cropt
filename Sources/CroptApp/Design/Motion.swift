@@ -12,6 +12,8 @@ struct Motion {
   static let hoverLayerLeaves = Self(duration: 0.1, timing: .easeOut)
   static let thumbnailToReceipt = Self(duration: 0.16, timing: .easeInEaseOut)
   static let stackClosesGap = Self(duration: 0.2, timing: .easeInEaseOut, moves: true)
+  /// An image goes to its place on the Board, or the others make room for it.
+  static let boardMakesRoom = Self(duration: 0.28, timing: .easeOut, moves: true)
   static let cropZoom = Self(duration: 0.2, timing: .easeInEaseOut, moves: true)
 
   /// How far a Thumbnail travels when it appears, in points.

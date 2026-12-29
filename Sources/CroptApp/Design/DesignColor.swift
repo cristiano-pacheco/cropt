@@ -59,6 +59,13 @@ struct DesignColor: ShapeStyle, Equatable {
   /// Behind the chosen row of a popover.
   static let accentTint = Self(0xDCE8FD)
 
+  /// Around what the pointer is over, when a click would choose it.
+  static let accentHint = Self(0x0B63E5, opacity: 0.45)
+  /// Inside the area that a drag over an empty surface draws.
+  static let accentArea = Self(0x0B63E5, opacity: 0.1)
+  /// Beside a line in `accent`, so it shows on every image.
+  static let accentHalo = Self(0xFFFFFF, opacity: 0.85)
+
   // MARK: Surfaces
 
   /// The bars above and below the image.

@@ -9,9 +9,20 @@ struct BoardTopBar: View {
 
   var body: some View {
     HStack(spacing: Metrics.Space.medium) {
+      // In a tidy layout nothing overlaps, so there is no order to change.
+      if board.summary.canStack {
+        IconPillGroup(items: [
+          .init(
+            title: "Bring to Front (])", symbol: "square.3.layers.3d.top.filled",
+            isEnabled: !board.summary.isSelectionInFront, action: board.bringSelectionToFront),
+          .init(
+            title: "Send to Back ([)", symbol: "square.3.layers.3d.bottom.filled",
+            isEnabled: !board.summary.isSelectionAtBack, action: board.sendSelectionToBack),
+        ])
+      }
       Spacer(minLength: 0)
       // An empty Board has this button in its middle.
-      if !board.content.images.isEmpty {
+      if !board.summary.isEmpty {
         ExportButton(
           title: "Add Images", doneTitle: "Add Images", symbol: "plus",
           help: "Choose images to add (⌘O)", isRunning: board.arrivingImages > 0, isDone: false
@@ -29,25 +40,40 @@ struct BoardTopBar: View {
   }
 }
 
-/// The bar below the page: the ways out for the finished image.
+/// The bar below the page: what was done last, how the images lie, and the ways out for the finished
+/// image.
 struct BoardBottomBar: View {
   let board: Board
   let perform: (BoardAction) -> Void
 
   var body: some View {
-    HStack(spacing: Metrics.Space.small) {
-      Spacer(minLength: 0)
-      if !board.content.images.isEmpty {
-        ExportButton(
-          title: "Save", doneTitle: "Saved", help: "Save the Board as one image (⌘S)",
-          isRunning: board.runningAction == .save, isDone: board.confirmed == .save
-        ) { perform(.save) }
-        ExportButton(
-          title: "Copy", doneTitle: "Copied", symbol: "doc.on.doc",
-          help: "Copy the Board as one image (⌘C)", isPrimary: true,
-          isRunning: board.runningAction == .copy, isDone: board.confirmed == .copy
-        ) { perform(.copy) }
+    ZStack {
+      HStack(spacing: Metrics.Space.small) {
+        IconPillGroup(items: [
+          .init(
+            title: "Undo (⌘Z)", symbol: "arrow.uturn.backward", isEnabled: board.canUndo,
+            action: board.undo),
+          .init(
+            title: "Redo (⇧⌘Z)", symbol: "arrow.uturn.forward", isEnabled: board.canRedo,
+            action: board.redo),
+        ])
+        Spacer(minLength: 0)
+        if board.summary.hasSelection {
+          IconPill(title: "Delete (⌫)", symbol: "trash", action: board.deleteSelection)
+        }
+        if !board.summary.isEmpty {
+          ExportButton(
+            title: "Save", doneTitle: "Saved", help: "Save the Board as one image (⌘S)",
+            isRunning: board.runningAction == .save, isDone: board.confirmed == .save
+          ) { perform(.save) }
+          ExportButton(
+            title: "Copy", doneTitle: "Copied", symbol: "doc.on.doc",
+            help: "Copy the Board as one image (⌘C)", isPrimary: true,
+            isRunning: board.runningAction == .copy, isDone: board.confirmed == .copy
+          ) { perform(.copy) }
+        }
       }
+      if !board.summary.isEmpty { BoardLayoutPicker(board: board) }
     }
     .padding(.horizontal, Metrics.barMargin)
     .frame(maxWidth: .infinity)
