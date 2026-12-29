@@ -31,7 +31,7 @@ Copying, saving and dropping close the Thumbnail and its Editor, unless that is 
 
 - **Coming in.** Cropt reads a chosen file once, at once and into memory, and never writes to it. It keeps the pixels, turned as the file says, and the resolution. Everything else in the file is dropped, so none of it can be in the Export.
 - **Size on screen.** 72 pixels per inch are one pixel per point. A file that says nothing counts as 1x, and so does one with a value that no display or scanner has.
-- **Unreadable files.** The others are added first. Then one message names those that are missing.
+- **Unreadable files.** A file that was cut off counts as one, because half a picture could mislead. macOS shows it without an error, so `ImportedImage` checks it. For a few rare kinds, such as BMP, nothing says that a part is missing. The others are added first. Then one message names those that are missing.
 - **Pixels per point.** The Export has as many as the sharpest image. So a scan at 300 pixels per inch makes the whole Export large.
 - **Colours.** When all images have the same colour profile, the Export has it too. Otherwise it is Display P3, which holds every colour that a Mac's own displays can show.
 - **Too large.** `BoardRenderer` knows the limits. Beyond them Cropt shows a message and makes nothing, because a smaller or cut image would surprise the user.

@@ -20,8 +20,8 @@ final class ExportSaver {
     self.kept = kept
   }
 
-  /// Saves `export`, which comes from `source`, in a new file, and tells the user when it cannot or when there is nothing.
-  /// Returns whether it worked.
+  /// Saves `export`, which comes from `source`, in a new file, and tells the user when it cannot or
+  /// when there is nothing. Returns whether it worked.
   ///
   /// Asks for the folder the first time, and again when the folder is gone.
   func save(_ export: Export?, from source: ExportSource) async -> Bool {
