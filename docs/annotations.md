@@ -33,7 +33,7 @@ An Annotation is a value in the list of an `EditorContent`, ordered from bottom 
    }
    ```
 
-5. Add the tool to `marking` in `EditorToolGroups.swift`. The toolbar and the Annotate tab take it from there. `canStart: false` keeps it out of the "Start with" setting.
+5. Add the tool to `marking` in `EditorToolGroups.swift`. The Editor, the Board and the Annotate tab take it from there. `BoardTools.all` leaves out what the Board cannot do yet. `canStart: false` keeps it out of the "Start with" setting.
 6. Test the drawing through the Export, as `EditorShapeTests` does. When one drag draws it and it changes only its own place, add its key to its group in `EditorSelectionTests`. Otherwise test selection in a file of its own, as Spotlight does. Add it to the pictures in `Tests/Pictures/marks`.
 
 All Spotlights share one darkening, at the place of the lowest one. It darkens the image and the Annotations below it. A Spotlight leaves the darkening out and never draws the image again, so it cannot show what a Redaction hides.

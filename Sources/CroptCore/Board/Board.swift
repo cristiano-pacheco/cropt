@@ -566,6 +566,26 @@ public final class Board {
     tools.select(at: point.applying(BoardSurface.fromBoard), tolerance: tolerance(zoom: zoom))
   }
 
+  /// The selected Annotation as it is drawn, in the measures of its owner, and the way from there to
+  /// the Board. Handles and the insertion point go by it and not by `BoardSurface`: macOS spaces
+  /// letters differently at each size, so there a long text would end somewhere else.
+  public var selectedAnnotation: (annotation: any Annotation, toBoard: CGAffineTransform)? {
+    tools.selectedAnnotation.map {
+      content.inOwnMeasures($0.id) ?? ($0, BoardSurface.toBoard)
+    }
+  }
+
+  /// The text being written, in the same measures.
+  public var typingField: TypingField? {
+    guard tools.isTyping else { return nil }
+    return (selectedAnnotation?.annotation as? TextAnnotation).map(TypingField.init)
+  }
+
+  /// Selects this Annotation, for somebody without a pointer.
+  public func selectAnnotation(_ id: AnnotationID) {
+    if !isBusy { tools.select(id) }
+  }
+
   /// Starts typing in the text at `point`. Returns `false` when something else is there.
   public func editText(at point: CGPoint, zoom: CGFloat) -> Bool {
     tools.editText(at: point.applying(BoardSurface.fromBoard), tolerance: tolerance(zoom: zoom))

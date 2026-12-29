@@ -7,7 +7,7 @@ import SwiftUI
 /// It also answers the main menu's items, such as Copy and Save.
 @MainActor
 final class BoardWindow: NSWindow, NSWindowDelegate {
-  private static let smallestSize = CGSize(width: 940, height: 500)
+  private static let smallestSize = CGSize(width: 980, height: 500)
 
   private let board: Board
   private let dragOut: DragOutHandlers
@@ -60,7 +60,8 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
     let topBar = host(BoardTopBar(board: board, view: viewState, perform: perform))
     let bottomBar = host(
       BoardBottomBar(
-        board: board, view: viewState, zoom: { [weak canvas] in canvas?.zoom($0) },
+        board: board, view: viewState, undo: { [weak canvas] in canvas?.undo() },
+        redo: { [weak canvas] in canvas?.redo() }, zoom: { [weak canvas] in canvas?.zoom($0) },
         dragOut: dragOut, perform: perform))
     let emptyState = host(BoardEmptyState(board: board, view: viewState, perform: perform))
     emptyState.sizingOptions = [.intrinsicContentSize]
@@ -107,6 +108,7 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
   private func followBoard() {
     let changes = Observations { [board] in
       _ = (board.content, board.selection, board.lifted, board.marquee, board.viewport)
+      _ = (board.tools.tool, board.tools.selectedAnnotation?.id, board.tools.style)
     }
     updates = Task { [weak self] in
       for await _ in changes {
@@ -164,11 +166,14 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
 
   @objc func addImages(_ sender: Any?) { perform(.add) }
   /// Always possible, because looking first whether there is an image would read the clipboard.
-  @objc func paste(_ sender: Any?) { perform(.paste) }
+  @objc func paste(_ sender: Any?) {
+    // Also when a bar has the keyboard meanwhile.
+    if let text = canvas.typing.view { text.paste(sender) } else { perform(.paste) }
+  }
   @objc func copy(_ sender: Any?) { perform(.copy) }
   @objc func saveDocument(_ sender: Any?) { perform(.save) }
-  @objc func undo(_ sender: Any?) { board.undo() }
-  @objc func redo(_ sender: Any?) { board.redo() }
+  @objc func undo(_ sender: Any?) { canvas.undo() }
+  @objc func redo(_ sender: Any?) { canvas.redo() }
   @objc func duplicate(_ sender: Any?) { board.duplicateSelection() }
   @objc override func selectAll(_ sender: Any?) { board.selectAll() }
   @objc func zoomIn(_ sender: Any?) { canvas.zoom(.larger) }
@@ -181,7 +186,7 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
     case #selector(copy(_:)), #selector(saveDocument), #selector(selectAll):
       !board.summary.isEmpty
     case #selector(undo): board.canUndo
-    case #selector(redo): board.canRedo
+    case #selector(redo): viewState.canRedo(on: board)
     case #selector(duplicate): board.summary.hasSelection
     default: super.validateMenuItem(item)
     }

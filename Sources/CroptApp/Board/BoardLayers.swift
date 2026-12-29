@@ -64,10 +64,11 @@ final class BoardLayers {
 
   /// Shows `scene` with `marks`. `place` turns points of the Board into points of the view, and
   /// `screenScale` is how many screen pixels fit in one of those. `motion` is how things get to a new
-  /// place, or `nil` for at once, and `glide` is the same for the whole Board.
+  /// place, or `nil` for at once, and `glide` is the same for the whole Board. While nothing is
+  /// `isResting`, Annotations may stay a little rough.
   func show(
     _ scene: BoardScene, marks: Marks, at place: CGAffineTransform, screenScale: CGFloat,
-    motion: Motion?, glide: Motion?
+    isResting: Bool, motion: Motion?, glide: Motion?
   ) {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
@@ -87,7 +88,7 @@ final class BoardLayers {
     for picture in scene.pictures {
       show(
         picture, isNew: !known.contains(picture.id), marks: marks, zoom: place.a,
-        screenScale: screenScale, motion)
+        screenScale: screenScale, isResting: isResting, motion)
     }
     showSlots(landing, zoom: place.a)
     showGroup(of: scene, marks, zoom: place.a, screenScale: screenScale)
@@ -154,7 +155,7 @@ final class BoardLayers {
 
   private func show(
     _ picture: BoardScene.Picture, isNew: Bool, marks: Marks, zoom: CGFloat, screenScale: CGFloat,
-    _ motion: Motion?
+    isResting: Bool, _ motion: Motion?
   ) {
     guard let layer = pictures[picture.id] else { return }
     let lifted = marks.lifted[picture.id]
@@ -166,6 +167,8 @@ final class BoardLayers {
     var start = frame
     if isNew { layer.appear(motion, at: frame) } else { start = layer.move(to: frame, motion) }
     layer.layOut()
+    layer.showAnnotations(
+      of: picture, screenPixelsPerPoint: zoom * screenScale, isResting: isResting)
     guard let outline = outlines[picture.id] else { return }
     // It makes the same movement as its image.
     outline.move(to: frame, from: start, motion)
@@ -202,6 +205,8 @@ final class BoardLayers {
 /// cuts its corners would also cut its shadow.
 private final class PictureLayer: CALayer {
   private let pixels = CALayer()
+  /// Above the pixels, and not cut at the edge of the image. Images in front cover them too.
+  private var annotations: [AnnotationID: AnnotationLayer] = [:]
   /// The corners that `shadowPath` was made for.
   private var pathRadius: CGFloat = -1
   /// Whether the user holds it over the others. It is then further away from the page.
@@ -255,6 +260,23 @@ private final class PictureLayer: CALayer {
     // Without a path, Core Animation works out the shadow from the pixels for each frame.
     shadowPath = unsafe CGPath(
       roundedRect: bounds, cornerWidth: cornerRadius, cornerHeight: cornerRadius, transform: nil)
+  }
+
+  /// Puts the Annotations on the image. It draws only those that look different now.
+  func showAnnotations(
+    of picture: BoardScene.Picture, screenPixelsPerPoint: CGFloat, isResting: Bool
+  ) {
+    let ids = picture.image.content.annotations.map(\.id)
+    guard !ids.isEmpty || !annotations.isEmpty else { return }
+    annotations = Dictionary(
+      uniqueKeysWithValues: ids.map { ($0, annotations[$0] ?? AnnotationLayer()) })
+    let new = [pixels] + ids.compactMap { annotations[$0] }
+    if sublayers?.elementsEqual(new, by: ===) != true { sublayers = new }
+    for (id, layer) in annotations {
+      layer.show(
+        id, of: picture, on: bounds.size, screenPixelsPerPoint: screenPixelsPerPoint,
+        isResting: isResting)
+    }
   }
 
   /// Fades in, and grows a little.

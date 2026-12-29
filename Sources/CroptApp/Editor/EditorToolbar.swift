@@ -14,7 +14,7 @@ struct EditorToolbar: View {
   var body: some View {
     HStack(spacing: Metrics.Space.medium) {
       IconPill(
-        title: tooltip(of: .crop), symbol: EditorTool.crop.symbol, isChosen: editor.isCropping
+        title: EditorTool.crop.tooltip, symbol: EditorTool.crop.symbol, isChosen: editor.isCropping
       ) {
         guard editor.isCropping else { return editor.choose(.crop) }
         // As Apply does: the tool from before comes back.
@@ -27,14 +27,7 @@ struct EditorToolbar: View {
         Spacer(minLength: 0)
         CropFinish(editor: editor, focusImage: focusImage)
       } else {
-        ToolCapsule(
-          items: EditorTool.marking.map {
-            .init(id: $0.id, title: tooltip(of: $0), symbol: $0.symbol)
-          },
-          chosen: editor.tool.id
-        ) { id in
-          if let tool = EditorTool.marking.first(where: { $0.id == id }) { editor.choose(tool) }
-        }
+        MarkingTools(tools: EditorTool.marking, editing: editor)
         StyleSlots(editor: editor)
         Spacer(minLength: 0)
         finish
@@ -61,10 +54,26 @@ struct EditorToolbar: View {
       }
     }
   }
+}
 
-  private func tooltip(of tool: EditorTool) -> String {
-    "\(tool.title) (\(tool.key.uppercased()))"
+/// The tools that draw, in an Editor and on the Board.
+struct MarkingTools: View {
+  let tools: [EditorTool]
+  let editing: ImageEditing
+
+  var body: some View {
+    ToolCapsule(
+      items: tools.map { .init(id: $0.id, title: $0.tooltip, symbol: $0.symbol) },
+      chosen: editing.tool.id
+    ) { id in
+      if let tool = tools.first(where: { $0.id == id }) { editing.choose(tool) }
+    }
   }
+}
+
+extension EditorTool {
+  /// Its name and its key.
+  fileprivate var tooltip: String { "\(title) (\(key.uppercased()))" }
 }
 
 /// Moves the window, as a title bar does.

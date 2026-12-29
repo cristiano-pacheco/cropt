@@ -33,9 +33,17 @@ final class EditorCanvas: NSView {
   /// crop drag does not redraw the image, and the handles can never be in the Export.
   private let overlay = EditorOverlay()
   /// Takes the keys while the user writes on the image.
-  private(set) var textView: EditorTextView?
-  /// The style of the text being written, to notice when the toolbar changes it.
-  private var typingStyle = AnnotationStyle()
+  private lazy var typing = CanvasTyping(
+    editor, on: self, below: overlay,
+    handlers: CanvasTyping.Handlers(
+      // At once, so the letters are never behind the insertion point.
+      changed: { [weak self] in self?.editorChanged() },
+      escaped: { [weak self] in
+        self?.editor.stepBack()
+        self?.showTextView()  // At once, so the next key already chooses a tool.
+      },
+      canRedoChanged: { [weak self] in self?.viewState.canRedoTyping = $0 }))
+  var textView: EditorTextView? { typing.view }
 
   init(editor: Editor) {
     self.editor = editor
@@ -197,6 +205,13 @@ final class EditorCanvas: NSView {
       y: (point.y - area.minY) * pointsPerPixel + Self.margin)
   }
 
+  /// The same for everything on the image.
+  var imageToView: CGAffineTransform {
+    let origin = viewPoint(of: .zero)
+    return CGAffineTransform(
+      a: pointsPerPixel, b: 0, c: 0, d: pointsPerPixel, tx: origin.x, ty: origin.y)
+  }
+
   func viewRect(of rect: CGRect) -> CGRect {
     CGRect(
       origin: viewPoint(of: rect.origin),
@@ -212,74 +227,17 @@ final class EditorCanvas: NSView {
   // MARK: Writing
 
   /// Shows the view for the keys over the text being written, or removes it.
-  func showTextView() {
-    let field = editor.typingField
-    if let textView, textView.fieldID != field?.id { remove(textView) }
-    guard let field else { return }
-    let view = textView ?? addTextView(for: field)
-    followTypingStyle(in: view)
-    view.show(field, at: viewPoint(of: field.box.origin), scale: pointsPerPixel)
-  }
-
-  /// Puts a change of colour or size among the letters to undo, in the order they were made.
-  private func followTypingStyle(in view: EditorTextView) {
-    let old = typingStyle
-    guard editor.style != old else { return }
-    typingStyle = editor.style
-    view.breakUndoCoalescing()
-    // Undoing comes back here, and that is what makes it possible to redo.
-    view.undoManager?.registerUndo(withTarget: self) { canvas in
-      canvas.editor.restyle { $0 = old }
-      canvas.showTextView()
-    }
-  }
-
-  private func addTextView(for field: TypingField) -> EditorTextView {
-    let view = EditorTextView(
-      field,
-      handlers: EditorTextView.Handlers(
-        textChanged: { [weak self] in self?.textChanged(to: $0) },
-        escaped: { [weak self] in
-          self?.editor.stepBack()
-          self?.showTextView()  // At once, so the next key already chooses a tool.
-        }))
-    typingStyle = editor.style
-    textView = view
-    addSubview(view, positioned: .below, relativeTo: overlay)
-    unsafe window?.makeFirstResponder(view)
-    return view
-  }
-
-  private func remove(_ view: EditorTextView) {
-    textView = nil
-    viewState.canRedoTyping = false
-    view.inputContext?.discardMarkedText()
-    if unsafe window?.firstResponder === view { unsafe window?.makeFirstResponder(self) }
-    view.removeFromSuperview()
-  }
-
-  private func textChanged(to text: String) {
-    editor.write(text)
-    updateRedo()
-    // At once, so the letters are never behind the insertion point.
-    editorChanged()
-  }
+  func showTextView() { typing.show(editor.typingField, at: imageToView) }
 
   /// While the user types, takes back the last letters or their style, and then the typing as a
   /// whole.
   func undo() {
-    if let typing = textView?.undoManager, typing.canUndo { typing.undo() } else { editor.undo() }
-    updateRedo()
+    if !typing.undo() { editor.undo() }
   }
 
   /// Makes the last undone change again.
   func redo() {
-    if let typing = textView?.undoManager, typing.canRedo { typing.redo() } else { editor.redo() }
-    updateRedo()
-  }
-
-  private func updateRedo() {
-    viewState.canRedoTyping = textView?.undoManager?.canRedo == true
+    if !typing.redo() { editor.redo() }
   }
 
   // MARK: Keyboard

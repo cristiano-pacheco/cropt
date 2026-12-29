@@ -297,6 +297,12 @@ public class ImageEditing {
     return true
   }
 
+  /// Selects the Annotation with this `id`, if there is one.
+  func select(_ id: AnnotationID) {
+    endAction()
+    if content.annotation(id) != nil { selection = id }
+  }
+
   /// Selects no Annotation, unless the user is typing in it or drags it.
   func deselect() {
     if running == nil, typing == nil { selection = nil }

@@ -47,6 +47,20 @@ public struct AnnotatedImage: Sendable {
     }
   }
 
+  /// Whether `picture` would draw the Annotation with this `id` in `other` as it does here.
+  public func hasSamePicture(of id: AnnotationID, as other: AnnotatedImage) -> Bool {
+    guard let index = content.annotations.firstIndex(where: { $0.id == id }),
+      let otherIndex = other.content.annotations.firstIndex(where: { $0.id == id })
+    else { return false }
+    let annotation = content.annotations[index]
+    // These draw with what is beneath them.
+    if annotation.isSeeThrough || annotation.staysInImage {
+      return Array(content.annotations[...index])
+        .isEqual(to: Array(other.content.annotations[...otherIndex]))
+    }
+    return annotation.isEqual(to: other.content.annotations[otherIndex])
+  }
+
   /// The flat image to export, with one pixel for each pixel of the original image.
   func flatImage() -> CGImage? {
     renderer.flatImage(of: content)

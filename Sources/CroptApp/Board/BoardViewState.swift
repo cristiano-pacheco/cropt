@@ -10,9 +10,14 @@ final class BoardViewState {
   var isFullScreen = false
   /// Whether the user holds something over the window that the Board takes.
   var isDropTarget = false
+  /// Whether some of the typing was undone and can come back.
+  var canRedoTyping = false
   /// What the bar says about the zoom. See `BoardViewport`.
   private(set) var zoom: CGFloat = 1
   private(set) var isFitted = true
+
+  /// Whether `BoardCanvas.redo` would do something.
+  func canRedo(on board: Board) -> Bool { canRedoTyping || board.canRedo }
 
   /// Only says what is new. To lay out a bar costs more than to move all images, and panning
   /// changes nothing in it.

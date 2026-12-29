@@ -95,6 +95,16 @@ extension BoardContent {
     }
   }
 
+  /// The Annotation with this `id` in the measures of its owner, and the way from there to the
+  /// Board.
+  func inOwnMeasures(_ id: AnnotationID) -> (
+    annotation: any Annotation, toBoard: CGAffineTransform
+  )? {
+    guard let one = annotations.first(where: { $0.annotation.id == id }) else { return nil }
+    let toSurface = image(one.owner)?.toSurface ?? .identity
+    return (one.annotation, toSurface.concatenating(BoardSurface.toBoard))
+  }
+
   /// The Annotations that belong to this image, from bottom to top.
   func annotations(of image: BoardImage.ID) -> [any Annotation] {
     annotations.filter { $0.owner == .image(image) }.map(\.annotation)
