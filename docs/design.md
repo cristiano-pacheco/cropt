@@ -32,7 +32,36 @@ Before you call a new window or control finished, look at it in each of these st
 - 100% is one point on the Board for one on the screen, because images have different pixels per point. The page is never enlarged to fill the window.
 - A small image gets smaller corners, or they would cut away its content.
 - An empty Board says what to do, and its blue button adds images. After that the blue button is Copy.
+- The bottom bar has the layouts in its middle, so Drag out shows only its grip in a narrow window. Undo, Redo and Delete are on the left, as in the Editor. The ways out are on the right.
 - A bar without a control at first needs an `onHover` of its own, or SwiftUI never tells the controls that come later about the pointer.
+
+**Layouts.** The user chooses how the images lie, and the choice lasts. The names stand beside the icons, because icons alone did not tell Two Rows from Grid.
+
+- `BoardPlacement` is the only code that gives an image a place or a size.
+- Row, Column, Two Rows and Grid are tidy. In a row all images have the same height, and rows of about the same width get the same width, because loose images of different sizes look careless. An image gets smaller for this but never larger, and one that is much lower than the others keeps its size, or it would make them all tiny.
+- Free leaves every image where the user put it. New ones arrive at the size they had on screen.
+- `BoardContent.rows` is the reading order, and `images` the stacking order. Keep them apart: bringing an image to the front must not change the order of the story.
+- After a drag to another row, the picker shows what the rows look like now. New images still follow what the user chose.
+
+**Dragging.** In a tidy layout the image in the hand follows the pointer, a blue place shows where it will land, and the others make room.
+
+- The others only move when that place still holds after they did, and after the pointer went 8 points further. Without this they jump to and fro.
+- Sizes stay the same until the user lets go, or the rows would run away from the pointer.
+- The page never moves while the user drags. It is fitted again only when images came, another layout was chosen or a part would be outside.
+- A drag over the empty surface selects, unlike in the Editor, where it pans.
+- Every position goes through `BoardCanvas.place`, which turns points of the Board into points of the view.
+
+**Movement.** Core Animation takes the images to their places (`Motion.boardMakesRoom`), so the main thread does nothing for it. The layers have their final places at once, so a click during the movement counts there. What the pointer holds is never animated. The order of the layers says what lies on what. Do not use `zPosition`: macOS ignores it when it draws a view into a picture.
+
+**Bars.** They read `Board.summary`, which seldom changes. Reading `content` would lay them out again for each frame of a drag.
+
+**Keys.** An arrow key moves the selected images: by 1 point in Free, or 10 with ⇧, and by one place in a tidy layout. With ⌥, or when nothing is selected, it selects the next image, so each one can be reached without a pointer.
+
+**Order and copies.** Bring to Front and Send to Back are there only in Free, because in rows nothing overlaps. Duplicate has no button, against the rule above: the maintainer decided that the menu of the image and ⌘D are enough.
+
+**Undo.** There is one history for the whole Board. Whatever changes an image or an Annotation records its step with `Board.change` or `Board.recordStep`.
+
+`scripts/e2e.sh "Measure dragging" --keep` drags 20 Retina images and writes what each frame costs to `.build/e2e`.
 
 ## Marks
 

@@ -9,9 +9,20 @@ struct BoardTopBar: View {
 
   var body: some View {
     HStack(spacing: Metrics.Space.medium) {
+      // In a tidy layout nothing overlaps, so there is no order to change.
+      if board.summary.canStack {
+        IconPillGroup(items: [
+          .init(
+            title: "Bring to Front (])", symbol: "square.3.layers.3d.top.filled",
+            isEnabled: !board.summary.isSelectionInFront, action: board.bringSelectionToFront),
+          .init(
+            title: "Send to Back ([)", symbol: "square.3.layers.3d.bottom.filled",
+            isEnabled: !board.summary.isSelectionAtBack, action: board.sendSelectionToBack),
+        ])
+      }
       Spacer(minLength: 0)
       // An empty Board has this button in its middle.
-      if !board.content.images.isEmpty {
+      if !board.summary.isEmpty {
         ExportButton(
           title: "Add Images", doneTitle: "Add Images", symbol: "plus",
           help: "Choose images to add (⌘O)", isRunning: board.arrivingImages > 0, isDone: false
@@ -30,17 +41,35 @@ struct BoardTopBar: View {
   }
 }
 
-/// The bar below the page: the ways out for the finished image.
+/// The bar below the page: what was done last, how the images lie, and the ways out for the finished
+/// image.
 struct BoardBottomBar: View {
   let board: Board
   let dragOut: DragOutHandlers
   let perform: (BoardAction) -> Void
+  /// A narrower bar has no room between the picker in its middle and Save for the words "Drag out".
+  private static let widthForWords: CGFloat = 1070
+  @State private var width: CGFloat = 0
 
   var body: some View {
     ZStack {
       HStack(spacing: Metrics.Space.small) {
+        IconPillGroup(items: [
+          .init(
+            title: "Undo (⌘Z)", symbol: "arrow.uturn.backward", isEnabled: board.canUndo,
+            action: board.undo),
+          .init(
+            title: "Redo (⇧⌘Z)", symbol: "arrow.uturn.forward", isEnabled: board.canRedo,
+            action: board.redo),
+        ])
+        if board.summary.hasSelection {
+          IconPill(title: "Delete (⌫)", symbol: "trash", action: board.deleteSelection)
+        }
         Spacer(minLength: 0)
-        if !board.content.images.isEmpty {
+        if !board.summary.isEmpty {
+          DragOut(
+            label: "Board as one image. Drag it into another app.", handlers: dragOut,
+            isCompact: width < Self.widthForWords)
           ExportButton(
             title: "Save", doneTitle: "Saved", help: "Save the Board as one image (⌘S)",
             isRunning: board.runningAction == .save, isDone: board.confirmed == .save
@@ -52,16 +81,18 @@ struct BoardBottomBar: View {
           ) { perform(.copy) }
         }
       }
-      if !board.content.images.isEmpty {
-        DragOut(label: "Board as one image. Drag it into another app.", handlers: dragOut)
-      }
+      if !board.summary.isEmpty { BoardLayoutPicker(board: board) }
     }
     .padding(.horizontal, Metrics.barMargin)
     .frame(maxWidth: .infinity)
     .frame(height: Metrics.barHeight)
     .background(DesignColor.bar)
     .overlay(alignment: .top) { BarEdge() }
-    .noticingThePointer()
+    .onGeometryChange(for: CGFloat.self) {
+      $0.size.width
+    } action: {
+      width = $0
+    }
     .followingDisplayOptions()
   }
 }
@@ -69,7 +100,7 @@ struct BoardBottomBar: View {
 extension View {
   /// For a bar that has no control at first. SwiftUI decides once for each window part whether it
   /// follows the pointer. Without this, controls that appear later never know that the pointer is
-  /// over them, and `DragOut` would not prepare its image.
+  /// over them.
   fileprivate func noticingThePointer() -> some View {
     onHover { _ in }
   }

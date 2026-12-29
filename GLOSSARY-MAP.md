@@ -35,4 +35,4 @@ This repository has one context, [Cropt](GLOSSARY.md). The tables name the types
 | Board | `Board`, `BoardContent`, `BoardScene` | `BoardWindow`, `BoardCanvas`, `BoardLayers` |
 | Export | `Export`, `ExportOptions` | `Clipboard`, `SaveFolders`, `DraggableImage` |
 
-On the **Board**, `BoardIntake` brings images in, `BoardPlacement` gives them their places, `BoardRenderer` draws the **Export**, and `BoardSharing` copies, saves and drags it out.
+On the **Board**, `BoardIntake` brings images in, `BoardPlacement` gives them their places in a `BoardLayout`, `BoardDrag` follows the pointer, `BoardRenderer` draws the **Export**, and `BoardSharing` copies, saves and drags it out.

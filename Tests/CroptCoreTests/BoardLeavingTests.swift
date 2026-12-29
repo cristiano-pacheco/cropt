@@ -211,6 +211,34 @@ struct BoardQuittingTests {
     #expect(!controller.needsTimeToQuit)
   }
 
+  @Test("Every change counts, and undoing it makes the Board kept again")
+  func undo() async throws {
+    let board = controller.board
+    try await addImage()
+    try await addImage()
+    board.choose(.free)
+    await controller.perform(BoardAction.save)
+    let changes: [(String, () -> Void)] = [
+      ("move", { board.nudgeSelection(by: CGVector(dx: 1, dy: 0), at: 0) }),
+      ("arrange", { board.choose(.column) }),
+      ("stack", { board.sendSelectionToBack() }),
+      ("duplicate", { board.duplicateSelection() }),
+      ("delete", { board.deleteSelection() }),
+    ]
+    for (name, change) in changes {
+      board.select(try #require(board.scene.pictures.last?.id))
+      #expect(!controller.needsTimeToQuit, "Selecting before \(name) is no change")
+
+      change()
+      #expect(controller.needsTimeToQuit, "\(name)")
+      board.undo()
+      #expect(!controller.needsTimeToQuit, "\(name), undone")
+    }
+    board.selectAll()
+    board.deleteSelection()
+    #expect(!controller.needsTimeToQuit, "An empty Board")
+  }
+
   @Test("A Board copied only as a file, or whose drag no app took, is not kept")
   func notKept() async throws {
     controller.settings[.copyMode] = .file
