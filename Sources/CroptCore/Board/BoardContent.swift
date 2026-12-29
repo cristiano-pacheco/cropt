@@ -10,7 +10,8 @@ public struct BoardImage: Identifiable, Sendable {
 
   /// Tells this image from the others.
   public private(set) var id = ID()
-  /// The pixels, with the crop, the Annotations and the Redaction key that belong to them.
+  /// The pixels, with the crop and the Redaction key that belong to them. The Annotations are in
+  /// `BoardContent.annotations`, and `BoardScene` adds them.
   private(set) var image: AnnotatedImage
   /// What the crop keeps, as plain pixels, for the window, which cannot draw `image` again for each frame. It
   /// was made away from the main thread. Whatever changes `image` has to replace both together.

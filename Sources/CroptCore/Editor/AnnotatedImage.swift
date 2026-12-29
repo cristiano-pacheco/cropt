@@ -24,14 +24,10 @@ public struct AnnotatedImage: Sendable {
     redactionKey = key
   }
 
-  /// Draws what the crop keeps so that it fills `area`, at any place and scale. The y of `context`
-  /// must grow downwards. Returns `false`, and draws nothing, when there is not enough memory.
-  public func draw(in area: CGRect, on context: CGContext) -> Bool {
-    renderer.draw(content, in: area, on: context)
-  }
-
-  /// The same for an image on the Board. Its corners are round, with a radius in the units of
-  /// `context`, and Annotations may reach beyond it.
+  /// Draws what the crop keeps so that it fills `area`, at any place and scale, for the Export of the
+  /// Board. The y of `context` must grow downwards. The corners are round, with a radius in the units
+  /// of `context`, and Annotations may reach beyond them. Returns `false`, and draws nothing, when
+  /// there is not enough memory.
   func draw(in area: CGRect, cornerRadius: CGFloat, on context: CGContext) -> Bool {
     renderer.draw(content, in: area, on: context, cornerRadius: cornerRadius)
   }

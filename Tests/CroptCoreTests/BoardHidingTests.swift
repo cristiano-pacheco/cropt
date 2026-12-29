@@ -286,6 +286,43 @@ struct BoardHidingTests {
     try await expectHidden(key, "apart")
   }
 
+  @Test(
+    "A mark that is resized by its handles while its image is cropped still hides all of it",
+    arguments: ["f", "b"], [BoxHandle.left, .top, .bottom, .topLeft, .bottomLeft])
+  func resizedWhileCropped(key: String, handle: BoxHandle) async throws {
+    try await add(2, for: key)
+    board.choose(.row)
+    hide(1...1, with: key)
+    hide(0...0, with: key)
+    // The other image comes nearer, beneath the part of the mark that the crop does not show.
+    try crop(0, to: CGRect(x: 10, y: 10, width: 140, height: 180))
+    let image = frame(0)
+    let inside = CGPoint(x: image.minX + 120 * image.width / 140, y: image.midY)
+    #expect(board.selectAnnotation(at: inside, zoom: 1))
+    let before = try #require(board.scene.pictures[0].image.content.annotations.first).bounds
+    let selected = try #require(board.selectedAnnotation)
+    let place = try #require(selected.annotation.handles.first { $0.kind == .box(handle) })
+      .position.applying(selected.toBoard)
+    board.press(at: place, zoom: 1)
+    // Away from the secret, so all of it has to stay hidden.
+    let way = CGVector(
+      dx: [.left, .topLeft, .bottomLeft].contains(handle) ? -9 : 0,
+      dy: [.top, .topLeft].contains(handle) ? -9 : handle == .left ? 0 : 9)
+    for part in [0.5, 1] {
+      board.drag(
+        to: CGPoint(x: place.x + way.dx * part, y: place.y + way.dy * part), zoom: 1, snaps: false)
+    }
+    board.release()
+    let after = try #require(board.scene.pictures[0].image.content.annotations.first).bounds
+    #expect(after.width > before.width || after.height > before.height, "it was resized")
+    try await expectHidden(key, "resized")
+    try crop(0, to: nil)
+    try await expectHidden(key, "cropped wider")
+    board.choose(.free)
+    move(1, by: CGVector(dx: 300, dy: 0))
+    try await expectHidden(key, "apart")
+  }
+
   /// Every run does the same. A failure says after which steps.
   @Test("After many steps in any order", arguments: ["f", "b"])
   func anyOrder(key: String) async throws {

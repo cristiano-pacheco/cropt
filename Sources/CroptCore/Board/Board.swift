@@ -22,9 +22,6 @@ public enum BoardAction: Equatable, Sendable {
 @MainActor
 @Observable
 public final class Board {
-  /// How long after an arrow key the next one belongs to the same step to undo, in seconds. The same
-  /// as in the Editor.
-  private static let nudgePause: TimeInterval = 1
 
   /// Everything on the Board as it is now. `change` changes it, as one step to undo.
   public private(set) var content = BoardContent() {
@@ -387,7 +384,7 @@ public final class Board {
   private func nudge(to new: BoardContent, isResize: Bool, at time: TimeInterval) {
     guard !new.isSame(as: content) else { return }
     let isNext = lastNudge.map {
-      $0.ids == selection && $0.isResize == isResize && time - $0.time <= Self.nudgePause
+      $0.ids == selection && $0.isResize == isResize && time - $0.time <= Nudging.pause
     }
     if isNext != true { recordStep(from: content) }
     lastNudge = Nudge(ids: selection, isResize: isResize, time: time)
@@ -579,7 +576,7 @@ public final class Board {
   }
 
   /// Ends the drag and puts everything back as it was before.
-  public func cancelDrag() {
+  func cancelDrag() {
     tools.cancelDrag()
     guard let drag = running else { return }
     running = nil

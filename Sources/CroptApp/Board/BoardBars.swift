@@ -28,14 +28,14 @@ struct BoardTopBar: View {
       }
       if let crop = board.crop {
         Spacer(minLength: 0)
-        CropControls(editor: crop, focusImage: focusCanvas)
+        CropControls(editing: crop, focusImage: focusCanvas)
         Spacer(minLength: 0)
-        CropFinish(editor: crop, focusImage: focusCanvas)
+        CropFinish(editing: crop, focusImage: focusCanvas)
       } else {
         // Every Annotation belongs to an image, so an empty Board has nothing to draw on.
         if !board.summary.isEmpty {
           MarkingTools(tools: BoardTools.all, editing: board.tools)
-          StyleSlots(editor: board.tools)
+          StyleSlots(editing: board.tools)
         }
         // In a tidy layout nothing overlaps, so images have no order to change.
         if board.summary.canStack {

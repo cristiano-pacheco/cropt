@@ -257,7 +257,6 @@ extension Scenario {
           board.controls.contains { $0.name == "Add Images…" },
           "the button still works after \(time) ms")
       }
-      user.losesBoard = true
     },
 
     Scenario("Pictures of arranging the Board", showing: .light) { user in

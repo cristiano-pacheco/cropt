@@ -35,11 +35,11 @@ public struct EditorRenderer: Sendable {
   /// hides, first become flat at the size of the original image. The Annotations above are drawn at
   /// the full resolution of `context`.
   ///
-  /// With a `cornerRadius`, in the units of `context`, the corners are round and Annotations may
-  /// reach beyond the image.
+  /// The corners are round, with `cornerRadius` in the units of `context`, and Annotations may reach
+  /// beyond the image.
   func draw(
     _ content: EditorContent, in target: CGRect, on context: CGContext,
-    cornerRadius: CGFloat? = nil
+    cornerRadius: CGFloat
   ) -> Bool {
     let area = content.crop
     let cache = PixelCache()
@@ -50,18 +50,14 @@ public struct EditorRenderer: Sendable {
     context.saveGState()
     defer { context.restoreGState() }
     context.show(area, in: target)
-    let radius = (cornerRadius ?? 0) * area.width / target.width
+    let radius = cornerRadius * area.width / target.width
     context.saveGState()
     context.clip(to: area, cornerRadius: radius)
     setInterpolation(of: context, at: context.zoom)
     context.drawUpright(flat, in: area)
     context.restoreGState()
-    if cornerRadius == nil {
-      context.clip(to: area)
-    } else {
-      for index in 0..<flatCount where !content.annotations[index].staysInImage {
-        drawOutside(index, of: content, cornerRadius: radius, on: context, with: cache)
-      }
+    for index in 0..<flatCount where !content.annotations[index].staysInImage {
+      drawOutside(index, of: content, cornerRadius: radius, on: context, with: cache)
     }
     for index in content.annotations.indices.dropFirst(flatCount) {
       context.saveGState()

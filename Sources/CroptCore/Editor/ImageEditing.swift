@@ -15,8 +15,6 @@ public class ImageEditing {
   public nonisolated static let pointerTolerance: CGFloat = 7
   /// The same for the handles of the selected Annotation.
   nonisolated static let handleReach: CGFloat = 10
-  /// How long after an arrow key the next one belongs to the same step to undo, in seconds.
-  private nonisolated static let nudgePause: TimeInterval = 1
 
   /// The image as it is now. It can be drawn anywhere, also when this is gone.
   public private(set) var image: AnnotatedImage
@@ -349,7 +347,7 @@ public class ImageEditing {
     var new = content
     new.replace(with: selected)
     guard new != content else { return }
-    let isNext = lastNudge.map { $0.id == selected.id && time - $0.time <= Self.nudgePause }
+    let isNext = lastNudge.map { $0.id == selected.id && time - $0.time <= Nudging.pause }
     if isNext != true { record(content) }
     lastNudge = (selected.id, time)
     content = new

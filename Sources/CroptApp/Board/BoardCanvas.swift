@@ -57,9 +57,8 @@ final class BoardCanvas: NSView {
     wantsLayer = true
     clipsToBounds = true
     layer?.backgroundColor = DesignColor.canvas.nsColor.cgColor
+    // Before the views on the canvas, so it lies beneath them.
     layer?.addSublayer(layers.root)
-    // Beneath the views on the canvas.
-    layers.root.zPosition = -1
     cropView.frame = bounds
     cropView.autoresizingMask = [.width, .height]
     cropView.isHidden = true

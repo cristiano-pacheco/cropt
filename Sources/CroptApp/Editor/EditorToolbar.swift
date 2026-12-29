@@ -23,12 +23,12 @@ struct EditorToolbar: View {
       }
       if editor.isCropping {
         Spacer(minLength: 0)
-        CropControls(editor: editor, focusImage: focusImage)
+        CropControls(editing: editor, focusImage: focusImage)
         Spacer(minLength: 0)
-        CropFinish(editor: editor, focusImage: focusImage)
+        CropFinish(editing: editor, focusImage: focusImage)
       } else {
         MarkingTools(tools: EditorTool.marking, editing: editor)
-        StyleSlots(editor: editor)
+        StyleSlots(editing: editor)
         Spacer(minLength: 0)
         finish
       }

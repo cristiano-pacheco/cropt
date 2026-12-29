@@ -19,9 +19,25 @@ extension FixedAnnotation {
   func resize(with handle: AnnotationHandle.Kind, to point: CGPoint) {}
 }
 
+/// One that fills its bounds, so it goes to other places and sizes with an image on the Board.
+protocol FixedBox: FixedAnnotation {
+  var bounds: CGRect { get set }
+}
+
+extension FixedBox {
+  var anchors: [CGPoint] {
+    get { [bounds.origin, CGPoint(x: bounds.maxX, y: bounds.maxY)] }
+    set {
+      bounds = CGRect(
+        x: newValue[0].x, y: newValue[0].y, width: newValue[1].x - newValue[0].x,
+        height: newValue[1].y - newValue[0].y)
+    }
+  }
+}
+
 /// The simplest Annotation: one flat colour. It stands in for the real kinds, which have their own
 /// tests, so the Editor's own rules can be tested without them.
-struct StampAnnotation: FixedAnnotation {
+struct StampAnnotation: FixedBox {
   var id = AnnotationID()
   var bounds: CGRect
   var color = CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
@@ -37,7 +53,7 @@ struct StampAnnotation: FixedAnnotation {
 }
 
 /// Shows what is beneath it upside down, as a Redaction would show it blurred.
-struct MirrorAnnotation: FixedAnnotation {
+struct MirrorAnnotation: FixedBox {
   var id = AnnotationID()
   var bounds: CGRect
 
