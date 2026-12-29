@@ -27,12 +27,7 @@ public struct BoardScene: Equatable, Sendable {
 
     /// Where `area`, in pixels of the image, is on the Board.
     public func frame(of area: CGRect) -> CGRect {
-      let crop = image.content.crop
-      let scale = frame.width / crop.width
-      return CGRect(
-        x: frame.minX + (area.minX - crop.minX) * scale,
-        y: frame.minY + (area.minY - crop.minY) * scale,
-        width: area.width * scale, height: area.height * scale)
+      BoardImage.frame(of: area, whenSeeing: image.content.crop, at: frame)
     }
   }
 
@@ -74,9 +69,7 @@ public struct BoardScene: Equatable, Sendable {
   init(_ content: BoardContent) {
     let above = content.annotationsAbove
     // One numbering for the whole Board, whatever the Counters belong to.
-    let counters = content.annotations.map(\.annotation).filter { $0 is CounterAnnotation }
-    let numbers = Dictionary(
-      zip(counters.map(\.id), 1...), uniquingKeysWith: { first, _ in first })
+    let numbers = content.counterNumbers
     overlays = content.annotations.filter { above.contains($0.annotation.id) }
       .map { Overlay(content: $0, number: numbers[$0.annotation.id]) }
     pictures = content.images.map { image in

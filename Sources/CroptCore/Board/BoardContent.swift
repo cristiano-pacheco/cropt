@@ -11,10 +11,10 @@ public struct BoardImage: Identifiable, Sendable {
   /// Tells this image from the others.
   public private(set) var id = ID()
   /// The pixels, with the crop, the Annotations and the Redaction key that belong to them.
-  let image: AnnotatedImage
-  /// The same as plain pixels, for the window, which cannot draw `image` again for each frame. It
+  private(set) var image: AnnotatedImage
+  /// What the crop keeps, as plain pixels, for the window, which cannot draw `image` again for each frame. It
   /// was made away from the main thread. Whatever changes `image` has to replace both together.
-  let flat: CGImage
+  private(set) var flat: CGImage
   /// Where it is and how large, in points of the Board. The y grows downwards. Only
   /// `BoardPlacement` changes it.
   var frame: CGRect
@@ -35,6 +35,32 @@ public struct BoardImage: Identifiable, Sendable {
     flat = imported.levels.full
     frame = .zero
     frame.size = naturalSize
+  }
+
+  /// Where `area`, in pixels of the original image, lies on the Board.
+  func frame(of area: CGRect) -> CGRect {
+    Self.frame(of: area, whenSeeing: image.content.crop, at: frame)
+  }
+
+  /// The same for any image, of which `crop` is seen at `frame`.
+  static func frame(of area: CGRect, whenSeeing crop: CGRect, at frame: CGRect) -> CGRect {
+    let scale = frame.width / crop.width
+    return CGRect(
+      x: frame.minX + (area.minX - crop.minX) * scale,
+      y: frame.minY + (area.minY - crop.minY) * scale,
+      width: area.width * scale, height: area.height * scale)
+  }
+
+  /// Keeps only `crop`, in whole pixels of the original image. What is left stays where it was.
+  /// Returns `false`, and changes nothing, when there are no such pixels.
+  mutating func crop(to crop: CGRect, ratio: CropRatio) -> Bool {
+    // It shares the pixels with the original, so nothing is copied here.
+    guard let flat = image.renderer.levels.full.cropping(to: crop) else { return false }
+    frame = frame(of: crop)
+    self.flat = flat
+    image.content.crop = crop
+    image.content.cropRatio = ratio
+    return true
   }
 
   /// The same image once more. It keeps the Redaction key: the same pixels hidden with another key

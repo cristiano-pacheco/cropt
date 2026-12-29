@@ -31,9 +31,12 @@ struct BoardAnnotation: Sendable {
   /// In the measures of its owner.
   var annotation: any Annotation
   var owner: Owner
+  /// Whether it lies in a part of its image that the crop took away. It waits there, unseen, and
+  /// returns with a wider crop.
+  var isCut = false
 
   func isSame(as other: Self) -> Bool {
-    owner == other.owner && annotation.isEqual(to: other.annotation)
+    owner == other.owner && isCut == other.isCut && annotation.isEqual(to: other.annotation)
   }
 }
 

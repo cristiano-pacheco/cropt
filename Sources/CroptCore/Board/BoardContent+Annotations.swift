@@ -32,14 +32,27 @@ extension BoardContent {
   func annotations(
     of image: BoardImage.ID, without above: Set<AnnotationID>
   ) -> [any Annotation] {
-    annotations.filter { $0.owner == .image(image) && !above.contains($0.annotation.id) }
-      .map(\.annotation)
+    annotations.filter {
+      $0.owner == .image(image) && !$0.isCut && !above.contains($0.annotation.id)
+    }
+    .map(\.annotation)
+  }
+
+  /// All Annotations in the measures of this image, also those that its crop took away.
+  func allAnnotations(of image: BoardImage.ID) -> [any Annotation] {
+    annotations.filter { $0.owner == .image(image) || $0.owner == .over(image) }.map(\.annotation)
+  }
+
+  /// One numbering for the whole Board. As in the Editor, a crop does not change it.
+  var counterNumbers: [AnnotationID: Int] {
+    let counters = annotations.map(\.annotation).filter { $0 is CounterAnnotation }
+    return Dictionary(zip(counters.map(\.id), 1...), uniquingKeysWith: { first, _ in first })
   }
 
   /// What the Annotations cover, in points of the Board. Null when there is none.
   var annotationBounds: CGRect {
-    annotationsOnSurface.reduce(CGRect.null) {
-      $0.union($1.area.applying(BoardSurface.toBoard))
+    annotations.filter { !$0.isCut }.reduce(CGRect.null) {
+      $0.union(onSurface($1).area.applying(BoardSurface.toBoard))
     }
   }
 
@@ -48,7 +61,7 @@ extension BoardContent {
   var annotationsAbove: Set<AnnotationID> {
     var above: Set<AnnotationID> = []
     var areas: [CGRect] = []
-    for one in annotations {
+    for one in annotations where !one.isCut {
       if case .image(let id) = one.owner {
         // What changes how its image looks has to stay on it.
         if areas.isEmpty || one.annotation.staysInImage { continue }
@@ -70,7 +83,7 @@ extension BoardContent {
   func annotation(at point: CGPoint, tolerance: CGFloat) -> AnnotationID? {
     func top(where isMeant: (BoardAnnotation) -> Bool) -> AnnotationID? {
       annotations.last {
-        isMeant($0) && onSurface($0).contains(point, tolerance: tolerance)
+        !$0.isCut && isMeant($0) && onSurface($0).contains(point, tolerance: tolerance)
       }?.annotation.id
     }
     let above = annotationsAbove
@@ -158,6 +171,20 @@ extension BoardContent {
   }
 
   // MARK: With their images
+
+  /// Hides the Annotations that lie only in what the crop of their image took away, and shows those
+  /// again that a wider one brings back. A caption beside the image was never part of it, so it
+  /// stays.
+  mutating func annotationsFollowCrop(
+    of image: BoardImage.ID, from old: CGRect, to new: CGRect
+  ) {
+    let (before, after) = (EditorContent(crop: old), EditorContent(crop: new))
+    for index in annotations.indices where annotations[index].owner == .image(image) {
+      let one = annotations[index]
+      annotations[index].isCut =
+        (one.isCut || before.shows(one.annotation)) && !after.shows(one.annotation)
+    }
+  }
 
   /// Takes away what belongs to these images. A line goes with either of its images.
   mutating func removeAnnotations(of ids: Set<BoardImage.ID>) {
