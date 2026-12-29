@@ -10,11 +10,12 @@ struct BoardBackgroundSlot: View {
     Slot(
       title: "Background", value: chosen.title,
       menu: PopoverMenu(
-        layout: .list(width: 190),
+        layout: .list(width: 160),
         options: BoardBackground.allCases.map { background in
           .init(
             title: background.title, isChosen: background == chosen,
-            example: { _ in AnyView(BackgroundSwatch(background: background)) }
+            example: { _ in AnyView(BackgroundSwatch(background: background)) },
+            exampleWidth: 26
           ) { board.setBackground(background) }
         })
     ) {

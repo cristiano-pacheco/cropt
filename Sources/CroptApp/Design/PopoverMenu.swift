@@ -8,6 +8,8 @@ struct PopoverMenu {
     var isChosen = false
     /// Draws the example. It gets the colour of the text beside it.
     var example: ((DesignColor) -> AnyView)?
+    /// The room for the example, so that all titles begin at the same place.
+    var exampleWidth: CGFloat = 62
     let choose: () -> Void
     var id: String { title }
   }
@@ -101,7 +103,7 @@ struct PopoverRow: View {
           state == .chosen ? .accent : state == .disabled ? .disabled : .text
         HStack(spacing: 0) {
           if let example = option.example {
-            example(color).frame(width: 62, alignment: .leading)
+            example(color).frame(width: option.exampleWidth, alignment: .leading)
           }
           label.font(.design(Typeface.pill)).foregroundStyle(color).lineLimit(1).fixedSize()
           Spacer(minLength: 0)
