@@ -1,60 +1,178 @@
 import AppKit
 import CroptCore
 
-/// Shows a `BoardScene` with one layer for each image. Moving the page then changes one transform,
-/// and nothing is drawn again.
+/// Shows a `BoardScene` with one layer for each image. Moving the page or an image then changes one
+/// transform, and nothing is drawn again.
+///
+/// What goes to a new place by itself is moved by Core Animation, without work on the main thread.
+/// The layers have their final places at once, so a click during the movement counts.
 @MainActor
 final class BoardLayers {
+  /// What the window shows about the images. None of it is in the Export.
+  struct Marks {
+    var selection: Set<BoardImage.ID> = []
+    /// The image under the pointer.
+    var hovered: BoardImage.ID?
+    /// The images that follow the pointer over a tidy layout, and where they are. The scene has the
+    /// places where they will land.
+    var lifted: [BoardImage.ID: CGRect] = [:]
+    /// The images that follow the pointer in Free.
+    var held: Set<BoardImage.ID> = []
+    /// The area being drawn to select images.
+    var marquee: CGRect?
+  }
+
   /// Under the page, only in the window. The Export ends where the page does.
   private static let pageShadow = Elevation.image
 
   /// The layer to put in a view whose y grows downwards.
   let root = CALayer()
-  /// In points of the Board.
+  /// In points of the Board. Lines in it are divided by the zoom, so they keep their width on screen.
   private let world = CALayer()
   private let page = CALayer()
   private var pictures: [BoardImage.ID: PictureLayer] = [:]
+  private var outlines: [BoardImage.ID: OutlineLayer] = [:]
+  /// Where the lifted images will land.
+  private var slots: [CALayer] = []
+  /// Around several selected images.
+  private let group = CAShapeLayer()
+  private let marquee = CALayer()
 
   init() {
     world.anchorPoint = .zero
     page.backgroundColor = BoardScene.paper
     page.shadowColor = DesignColor.text.nsColor.cgColor
     page.shadowOpacity = Float(Self.pageShadow.opacity)
+    group.fillColor = nil
+    group.strokeColor = DesignColor.accent.nsColor.cgColor
+    marquee.backgroundColor = DesignColor.accentArea.nsColor.cgColor
+    marquee.borderColor = DesignColor.accent.nsColor.cgColor
     root.addSublayer(world)
-    world.addSublayer(page)
   }
 
-  /// Shows `scene`. `place` turns points of the Board into points of the view, and `screenScale` is
-  /// how many screen pixels fit in one of those.
-  func show(_ scene: BoardScene, at place: CGAffineTransform, screenScale: CGFloat) {
+  /// Shows `scene` with `marks`. `place` turns points of the Board into points of the view, and
+  /// `screenScale` is how many screen pixels fit in one of those. `motion` is how things get to a new
+  /// place, or `nil` for at once.
+  func show(
+    _ scene: BoardScene, marks: Marks, at place: CGAffineTransform, screenScale: CGFloat,
+    motion: Motion?
+  ) {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     defer { CATransaction.commit() }
-    world.setAffineTransform(place)
-    showPage(scene.page, zoom: place.a)
-    let ids = Set(scene.pictures.map(\.id))
-    for (id, layer) in pictures where !ids.contains(id) {
-      layer.removeFromSuperlayer()
-      pictures[id] = nil
+    let motion = motion?.following(.current)
+    // New ones fade in at their places instead of coming from somewhere.
+    let known = Set(pictures.keys)
+    let landing = scene.pictures.filter { marks.lifted[$0.id] != nil }
+    // The order comes first, because a layer that changes its place among the others may lose its
+    // animations.
+    makeLayers(for: scene, marks, slotCount: landing.count)
+    order(scene.pictures.map(\.id), lifted: marks.lifted)
+    movePage(to: place, known.isEmpty ? nil : motion)
+    // What follows the pointer in Free takes the page with it at once.
+    showPage(scene.page, zoom: place.a, known.isEmpty || !marks.held.isEmpty ? nil : motion)
+    for picture in scene.pictures {
+      show(
+        picture, isNew: !known.contains(picture.id), marks: marks, zoom: place.a,
+        screenScale: screenScale, motion)
     }
-    for (index, picture) in scene.pictures.enumerated() {
-      let layer = pictures[picture.id] ?? PictureLayer()
-      if pictures[picture.id] == nil {
-        pictures[picture.id] = layer
-        world.addSublayer(layer)
-      }
-      layer.zPosition = CGFloat(index + 1)
-      layer.show(picture, screenPixelsPerPoint: place.a * screenScale)
+    showSlots(landing, zoom: place.a)
+    showGroup(of: scene, marks, zoom: place.a, screenScale: screenScale)
+    marquee.isHidden = marks.marquee == nil
+    if let area = marks.marquee {
+      marquee.frame = area
+      marquee.borderWidth = 1 / place.a
     }
   }
 
-  private func showPage(_ frame: CGRect, zoom: CGFloat) {
+  // MARK: Which layers there are
+
+  private func makeLayers(for scene: BoardScene, _ marks: Marks, slotCount: Int) {
+    let ids = scene.pictures.map(\.id)
+    pictures = Dictionary(uniqueKeysWithValues: ids.map { ($0, pictures[$0] ?? PictureLayer()) })
+    let outlined = ids.filter { marks.selection.contains($0) || marks.hovered == $0 }
+    outlines = Dictionary(
+      uniqueKeysWithValues: outlined.map { ($0, outlines[$0] ?? OutlineLayer()) })
+    while slots.count < slotCount {
+      let slot = CALayer()
+      slot.backgroundColor = DesignColor.accentTint.nsColor.cgColor
+      slot.borderColor = DesignColor.accent.nsColor.cgColor
+      slots.append(slot)
+    }
+  }
+
+  /// Puts the layers on each other: the page, the images, and above all of them what marks them.
+  private func order(_ ids: [BoardImage.ID], lifted: [BoardImage.ID: CGRect]) {
+    let stack = ids.filter { lifted[$0] == nil } + ids.filter { lifted[$0] != nil }
+    let new =
+      [page] + slots + stack.compactMap { pictures[$0] } + ids.compactMap { outlines[$0] }
+      + [group, marquee]
+    if world.sublayers?.elementsEqual(new, by: ===) != true { world.sublayers = new }
+  }
+
+  // MARK: Where they are
+
+  private func movePage(to place: CGAffineTransform, _ motion: Motion?) {
+    guard world.affineTransform() != place else { return }
+    let old = (world.presentation() ?? world).transform
+    world.setAffineTransform(place)
+    world.removeAnimation(forKey: CALayer.flight)
+    world.fly(from: old, motion)
+  }
+
+  private func showPage(_ frame: CGRect, zoom: CGFloat, _ motion: Motion?) {
     page.isHidden = frame.isEmpty
-    page.frame = frame
+    page.move(to: frame, motion)
     // The same on screen at every zoom, because it belongs to the window and not to the Board.
     page.shadowRadius = Self.pageShadow.blur / 2 / zoom
     page.shadowOffset = CGSize(width: 0, height: Self.pageShadow.y / zoom)
-    page.shadowPath = unsafe CGPath(rect: page.bounds, transform: nil)
+    if page.shadowPath?.boundingBoxOfPath != page.bounds {
+      page.shadowPath = unsafe CGPath(rect: page.bounds, transform: nil)
+    }
+  }
+
+  private func show(
+    _ picture: BoardScene.Picture, isNew: Bool, marks: Marks, zoom: CGFloat, screenScale: CGFloat,
+    _ motion: Motion?
+  ) {
+    guard let layer = pictures[picture.id] else { return }
+    let lifted = marks.lifted[picture.id]
+    let frame = lifted ?? picture.frame
+    // What the pointer holds goes with it at once.
+    let motion = lifted != nil || marks.held.contains(picture.id) ? nil : motion
+    layer.isLifted = lifted != nil
+    layer.show(picture, at: frame, screenPixelsPerPoint: zoom * screenScale)
+    var start = frame
+    if isNew { layer.appear(motion, at: frame) } else { start = layer.move(to: frame, motion) }
+    layer.layOut()
+    guard let outline = outlines[picture.id] else { return }
+    // It makes the same movement as its image.
+    outline.move(to: frame, from: start, motion)
+    outline.isSelected = marks.selection.contains(picture.id)
+    outline.layOut(radius: picture.cornerRadius, zoom: zoom)
+  }
+
+  private func showSlots(_ landing: [BoardScene.Picture], zoom: CGFloat) {
+    for (index, slot) in slots.enumerated() {
+      slot.isHidden = index >= landing.count
+      guard index < landing.count else { continue }
+      slot.frame = landing[index].frame
+      slot.cornerRadius = landing[index].cornerRadius
+      slot.borderWidth = 2 / zoom
+    }
+  }
+
+  private func showGroup(of scene: BoardScene, _ marks: Marks, zoom: CGFloat, screenScale: CGFloat)
+  {
+    let frames = scene.pictures.filter { marks.selection.contains($0.id) }
+      .map { marks.lifted[$0.id] ?? $0.frame }
+    group.isHidden = frames.count < 2
+    guard frames.count > 1 else { return }
+    let all = frames.reduce(CGRect.null) { $0.union($1) }.insetBy(dx: -6 / zoom, dy: -6 / zoom)
+    group.contentsScale = screenScale * max(1, zoom)
+    group.lineWidth = 1 / zoom
+    group.lineDashPattern = [4 / zoom, 3 / zoom].map { NSNumber(value: Double($0)) }
+    group.path = unsafe CGPath(rect: all, transform: nil)
   }
 }
 
@@ -62,14 +180,16 @@ final class BoardLayers {
 /// cuts its corners would also cut its shadow.
 private final class PictureLayer: CALayer {
   private let pixels = CALayer()
+  /// Whether the user holds it over the others. It is then further away from the page.
+  var isLifted = false {
+    didSet { if isLifted != oldValue { updateShadow() } }
+  }
 
   override init() {
     super.init()
     backgroundColor = BoardScene.paper
     shadowColor = .black
-    shadowOpacity = Float(BoardScene.shadow.opacity)
-    shadowRadius = BoardScene.shadow.blur / 2
-    shadowOffset = CGSize(width: 0, height: BoardScene.shadow.y)
+    updateShadow()
     pixels.masksToBounds = true
     // Smaller copies for the graphics hardware. Without them, small text flickers.
     pixels.minificationFilter = .trilinear
@@ -84,19 +204,112 @@ private final class PictureLayer: CALayer {
     fatalError("PictureLayer is only created in code")
   }
 
-  func show(_ picture: BoardScene.Picture, screenPixelsPerPoint: CGFloat) {
+  private func updateShadow() {
+    let (scene, lifted) = (BoardScene.shadow, Elevation.lifted)
+    shadowOpacity = isLifted ? Float(lifted.opacity) : Float(scene.opacity)
+    shadowRadius = (isLifted ? lifted.blur : scene.blur) / 2
+    shadowOffset = CGSize(width: 0, height: isLifted ? lifted.y : scene.y)
+  }
+
+  func show(
+    _ picture: BoardScene.Picture, at frame: CGRect, screenPixelsPerPoint: CGFloat
+  ) {
     // Pixels enlarged in whole steps stay sharp squares, as in the Export. Otherwise some would be
     // wider than others.
-    let zoom = picture.frame.width * screenPixelsPerPoint / CGFloat(picture.flat.width)
+    let zoom = frame.width * screenPixelsPerPoint / CGFloat(picture.flat.width)
     pixels.magnificationFilter = abs(zoom - zoom.rounded()) < 0.001 ? .nearest : .linear
     if (pixels.contents as AnyObject?) !== picture.flat { pixels.contents = picture.flat }
-    guard frame != picture.frame || cornerRadius != picture.cornerRadius else { return }
-    frame = picture.frame
-    pixels.frame = bounds
     cornerRadius = picture.cornerRadius
-    pixels.cornerRadius = picture.cornerRadius
+  }
+
+  /// Puts the pixels and the shadow around the size it has now.
+  func layOut() {
+    guard pixels.frame != bounds || pixels.cornerRadius != cornerRadius else { return }
+    pixels.frame = bounds
+    pixels.cornerRadius = cornerRadius
     // Without a path, Core Animation works out the shadow from the pixels for each frame.
     shadowPath = unsafe CGPath(
       roundedRect: bounds, cornerWidth: cornerRadius, cornerHeight: cornerRadius, transform: nil)
+  }
+
+  /// Fades in, and grows a little.
+  func appear(_ motion: Motion?, at frame: CGRect) {
+    self.frame = frame
+    guard let motion else { return }
+    let fade = CABasicAnimation(keyPath: "opacity")
+    fade.fromValue = 0
+    fade.duration = motion.duration
+    fade.timingFunction = CAMediaTimingFunction(name: motion.timing)
+    add(fade, forKey: "fade")
+    fly(from: CATransform3DMakeScale(0.96, 0.96, 1), motion)
+  }
+}
+
+/// The line around an image that is selected, or that the pointer is over.
+private final class OutlineLayer: CALayer {
+  private let halo = CALayer()
+  private let line = CALayer()
+  var isSelected = false
+
+  override init() {
+    super.init()
+    halo.borderColor = DesignColor.accentHalo.nsColor.cgColor
+    addSublayer(halo)
+    addSublayer(line)
+  }
+
+  override init(layer: Any) { super.init(layer: layer) }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) {
+    fatalError("OutlineLayer is only created in code")
+  }
+
+  /// Half of each line lies on the image. Borders stay sharp at every zoom, unlike a shape.
+  func layOut(radius: CGFloat, zoom: CGFloat) {
+    halo.isHidden = !isSelected
+    line.borderColor = (isSelected ? DesignColor.accent : .accentHint).nsColor.cgColor
+    for (layer, width) in [(halo, 3.5), (line, isSelected ? 1.5 : 2)] as [(CALayer, CGFloat)] {
+      let half = width / 2 / zoom
+      layer.frame = bounds.insetBy(dx: -half, dy: -half)
+      layer.borderWidth = width / zoom
+      layer.cornerRadius = radius + half
+    }
+  }
+}
+
+extension CALayer {
+  /// The name of the animation that takes a layer to its place.
+  fileprivate static let flight = "flight"
+
+  /// Gives the layer a new frame. With `motion`, it goes there from where it is seen now, or from
+  /// `start`. Returns where that was.
+  @discardableResult
+  fileprivate func move(to new: CGRect, from start: CGRect? = nil, _ motion: Motion?) -> CGRect {
+    guard frame != new else {
+      // Taken in the hand on its way: it stops there at once.
+      if motion == nil { removeAnimation(forKey: Self.flight) }
+      return start ?? new
+    }
+    let old = start ?? (presentation() ?? self).frame
+    frame = new
+    removeAnimation(forKey: Self.flight)
+    guard old != new, old.width > 0, new.width > 0, new.height > 0 else { return old }
+    fly(
+      from: CATransform3DMakeAffineTransform(
+        CGAffineTransform(
+          a: old.width / new.width, b: 0, c: 0, d: old.height / new.height,
+          tx: old.midX - new.midX, ty: old.midY - new.midY)), motion)
+    return old
+  }
+
+  /// Goes from `start` to its own transform.
+  fileprivate func fly(from start: CATransform3D, _ motion: Motion?) {
+    guard let motion, motion.moves else { return }
+    let animation = CABasicAnimation(keyPath: "transform")
+    animation.fromValue = start
+    animation.duration = motion.duration
+    animation.timingFunction = CAMediaTimingFunction(name: motion.timing)
+    add(animation, forKey: Self.flight)
   }
 }

@@ -49,7 +49,7 @@ final class BoardIntake {
       }
     }
     board.arrivingImages -= urls.count
-    if !images.isEmpty { board.content.add(images) }
+    board.add(images)
     if !unreadable.isEmpty {
       _ = await messages.present(.unreadableImages(unreadable, others: images.count))
     }

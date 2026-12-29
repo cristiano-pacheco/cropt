@@ -44,6 +44,7 @@ enum QuietMac {
     replacePointer()
     replaceMonitors()
     refuseMenuBarIcons()
+    refuseTaps()
     showScrollBars()
   }
 
@@ -51,6 +52,14 @@ enum QuietMac {
   private static func showScrollBars() {
     let style: @convention(block) (AnyClass) -> Int = { _ in NSScroller.Style.legacy.rawValue }
     MethodReplacement.replaceStatic("preferredScrollerStyle", of: NSScroller.self, with: style)
+  }
+
+  /// The person at this Mac may have a finger on the trackpad.
+  private static func refuseTaps() {
+    let tap: @convention(block) (AnyObject, Int, Int) -> Void = { _, _, _ in }
+    let performer: AnyClass? = object_getClass(NSHapticFeedbackManager.defaultPerformer)
+    guard let performer else { return }
+    MethodReplacement.replace("performFeedbackPattern:performanceTime:", of: performer, with: tap)
   }
 
   /// `TestMenuBar` takes the place of the menu bar, so nothing should ask for a real icon.

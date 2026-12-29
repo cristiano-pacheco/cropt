@@ -66,6 +66,8 @@ struct Elevation {
   /// Under the cards of the settings.
   static let card = Self(y: 1, blur: 3, opacity: 0.06)
   static let popover = Self(y: 6, blur: 20, opacity: 0.25)
+  /// Under an image of the Board that the user holds over the others.
+  static let lifted = Self(y: 14, blur: 48, opacity: 0.2)
   /// Under the image in the Editor.
   static let image = Self(y: 2, blur: 10, opacity: 0.18)
 
