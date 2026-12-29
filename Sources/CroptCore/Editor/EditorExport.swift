@@ -12,14 +12,13 @@ struct EditedCapture: Sendable {
 
 /// What an Editor showed when the user asked for an Export.
 struct EditorSnapshot: Sendable {
-  let content: EditorContent
-  let renderer: EditorRenderer
+  let image: AnnotatedImage
   let info: CaptureInfo
   let imageID: Export.ID
 
   /// Draws and encodes the image. Returns `nil` when macOS cannot do it.
   func export() -> Export? {
-    renderer.flatImage(of: content).flatMap { Export(encoding: $0, info: info, id: imageID) }
+    image.flatImage().flatMap { Export(encoding: $0, info: info, id: imageID) }
   }
 
   /// The same, away from the main thread because large images take a while.

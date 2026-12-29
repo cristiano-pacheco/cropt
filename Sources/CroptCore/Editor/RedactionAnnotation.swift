@@ -14,6 +14,8 @@ struct RedactionAnnotation: BoxShaped {
     advice: StyleControls.Advice(
       text: "For passwords, use Filled Rectangle", tool: .filledRectangle))
 
+  var hidesBeneath: Bool { true }
+
   func contains(_ point: CGPoint, tolerance: CGFloat) -> Bool {
     box.insetBy(dx: -tolerance, dy: -tolerance).contains(point)
   }

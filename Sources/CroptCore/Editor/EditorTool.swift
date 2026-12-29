@@ -77,7 +77,7 @@ struct EditorPress {
   var isCropUntouched = false
 
   /// One point on screen, in pixels of the image.
-  var pointLength: CGFloat { tolerance / Editor.pointerTolerance }
+  var pointLength: CGFloat { tolerance / ImageEditing.pointerTolerance }
 
   /// How far `other` is from the press.
   func distance(to other: CGPoint) -> CGVector {

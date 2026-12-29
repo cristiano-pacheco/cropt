@@ -9,6 +9,8 @@ struct FilledRectangleAnnotation: BoxShaped {
 
   static var controls: StyleControls { StyleControls(hasColor: true) }
 
+  var hidesBeneath: Bool { true }
+
   func contains(_ point: CGPoint, tolerance: CGFloat) -> Bool {
     box.insetBy(dx: -tolerance, dy: -tolerance).contains(point)
   }

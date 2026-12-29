@@ -47,7 +47,7 @@ func cancel() async {
 }
 ```
 
-`CroptCoreTests` does not use `@testable`. A few declarations are `public` only for it: `Editor.finishTyping`, `Editor.change(_:)`, the setter of `EditorContent.annotations`, and the named choices such as `.filled`. Add another only when a test cannot do the same as the user, and list it here.
+`CroptCoreTests` does not use `@testable`. A few declarations are `public` only for it: `ImageEditing.finishTyping`, `ImageEditing.change(_:)`, `ImageEditing.image`, `AnnotatedImage.draw(in:on:)`, the setter of `EditorContent.annotations`, and the named choices such as `.filled`. Add another only when a test cannot do the same as the user, and list it here.
 
 `CroptAppTests` is only for the parts of CroptApp that work on real files, such as `NewFile`. It uses `@testable`, writes in a temporary folder of its own and never opens a window.
 
