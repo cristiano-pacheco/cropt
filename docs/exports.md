@@ -30,9 +30,11 @@ Copying, saving and dropping close the Thumbnail and its Editor, unless that is 
 
 ## Board
 
-- **Coming in.** Cropt reads a chosen file once, at once and into memory, and never writes to it. It keeps the pixels, turned as the file says, and the resolution. Everything else in the file is dropped, so none of it can be in the Export.
+- **Coming in.** Images come from the Add button, a drop or ⌘V, and all go through `BoardIntake`. Cropt reads a file once, at once and into memory, and never writes to it. It keeps the pixels, turned as the file says, and the resolution. Everything else in the file is dropped, so none of it can be in the Export.
+- **From another app.** `NSPasteboard.incomingImages` takes files first, because Finder adds a picture of the icon to a copied file. Then it takes image data, and last a promised file, which the other app writes only during the drop. Cropt never follows a link to an image, because it has no network access.
+- **Clipboard.** Cropt reads it only when the user pastes.
 - **Size on screen.** 72 pixels per inch are one pixel per point. A file that says nothing counts as 1x, and so does one with a value that no display or scanner has.
-- **Unreadable files.** A file that was cut off counts as one, because half a picture could mislead. macOS shows it without an error, so `ImportedImage` checks it. For a few rare kinds, such as BMP, nothing says that a part is missing. The others are added first. Then one message names those that are missing.
+- **Unreadable files.** A file that was cut off counts as one, because half a picture could mislead. macOS shows it without an error, so `ImportedImage` checks it. For a few rare kinds, such as BMP, nothing says that a part is missing. The others are added first. Then one message names those that are missing, and counts those that came without a file.
 - **Pixels per point.** The Export has as many as the sharpest image. So a scan at 300 pixels per inch makes the whole Export large.
 - **Colours.** When all images have the same colour profile, the Export has it too. Otherwise it is Display P3, which holds every colour that a Mac's own displays can show.
 - **Too large.** `BoardRenderer` knows the limits. Beyond them Cropt shows a message and makes nothing, because a smaller or cut image would surprise the user.
@@ -79,6 +81,8 @@ Other people may be able to write in the folder the user chose, such as a shared
 
 ## Files for other apps
 
+They are in Cropt's private folder, and so are the files that other apps write for the Board.
+
 Cropt never changes a file after a drag or a copy, because the other app may read it much later. Each version of an image gets a folder with a random name, so no app can find an earlier version that still shows what the user hid.
 
 These files hold Captures, so Cropt deletes each one as early as it can:
@@ -90,6 +94,7 @@ These files hold Captures, so Cropt deletes each one as early as it can:
 | Copied | When its Thumbnail is closed and the clipboard no longer offers it |
 | Copied from the Board | When the clipboard no longer offers it |
 | Copied and dropped | At the later of the two, up to 10 minutes after the clipboard stops offering it |
+| Written by another app during a drop on the Board | As soon as Cropt has read it |
 | Any, when Cropt quits | At once, except those dropped less than 10 minutes ago |
 | Whatever is left, also after a forced quit | At the next start |
 

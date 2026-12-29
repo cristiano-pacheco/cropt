@@ -121,7 +121,7 @@ public final class AppController {
     windowSelector: any WindowSelecting,
     scrollingControls: any ScrollingControlsPresenting,
     selfTimer: any SelfTimerPresenting,
-    clipboard: any ClipboardWriting,
+    clipboard: any ClipboardWriting & ClipboardReading,
     quickAccess: any QuickAccessPresenting,
     pins: any PinPresenting,
     temporaryFiles: any TemporaryFileStoring,
@@ -175,7 +175,8 @@ public final class AppController {
     let pinBoard = PinBoard(presenter: pins, messages: messages, kept: kept)
     self.pinBoard = pinBoard
     let boardIntake = BoardIntake(
-      board: board, window: boardWindow, files: imageFiles, messages: messages)
+      board: board, window: boardWindow, files: imageFiles, clipboard: clipboard,
+      temporaryFiles: temporaryFiles, messages: messages)
     self.boardIntake = boardIntake
     self.quickAccess = QuickAccess(
       presenter: quickAccess, settings: settings, copier: copier, saver: saver,
@@ -543,11 +544,18 @@ public final class AppController {
   public func perform(_ action: BoardAction) async {
     switch action {
     case .add: await boardIntake.chooseFiles()
+    case .paste: await boardIntake.paste()
     case .copy:
       await boardSharing.copy()
       await quickAccess.deleteUnusedFiles()
     case .save: await boardSharing.save()
     }
+  }
+
+  /// Adds the images that the user dropped on the Board, in this order. Tells the user which ones
+  /// could not be read. Returns when all are there.
+  public func dropOnBoard(_ images: [IncomingImage]) async {
+    await boardIntake.add(images)
   }
 
   /// Puts a copy of one Capture on the Board, after the user dropped its image there from the

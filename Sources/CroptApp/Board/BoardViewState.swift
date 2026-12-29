@@ -6,4 +6,6 @@ import Observation
 final class BoardViewState {
   /// Without the buttons that close, minimise and enlarge the window.
   var isFullScreen = false
+  /// Whether the user holds something over the window that the Board takes.
+  var isDropTarget = false
 }

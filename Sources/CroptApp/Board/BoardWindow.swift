@@ -11,15 +11,21 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
 
   private let board: Board
   private let perform: (BoardAction) -> Void
+  private let dropTarget: BoardDropTarget
   private let canvas = BoardCanvas()
+  private let dropFrame = BoardDropFrame()
   private let viewState = BoardViewState()
   private var emptyState: NSView?
   private var buttons: WindowButtons?
   private var updates: Task<Void, Never>?
 
-  /// Opens in the middle of `screen`.
-  init(board: Board, screen: NSScreen?, perform: @escaping (BoardAction) -> Void) {
+  /// Opens in the middle of `screen`. `drops` is what the user can drop on it.
+  init(
+    board: Board, screen: NSScreen?, drops: [BoardDrop],
+    perform: @escaping (BoardAction) -> Void
+  ) {
     self.board = board
+    dropTarget = BoardDropTarget(drops)
     self.perform = perform
     let contentFrame = Self.contentFrame(on: screen)
     super.init(
@@ -50,16 +56,16 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
   private func layOutContent() {
     let topBar = host(BoardTopBar(board: board, view: viewState, perform: perform))
     let bottomBar = host(BoardBottomBar(board: board, perform: perform))
-    let emptyState = host(BoardEmptyState(board: board, perform: perform))
+    let emptyState = host(BoardEmptyState(board: board, view: viewState, perform: perform))
     emptyState.sizingOptions = [.intrinsicContentSize]
     self.emptyState = emptyState
-    let content = NSView()
+    let content = dropTarget
     // In the order of the Tab key. What an empty Board says lies over the canvas.
-    for view in [topBar, canvas, emptyState, bottomBar] {
+    for view in [topBar, canvas, emptyState, dropFrame, bottomBar] {
       view.translatesAutoresizingMaskIntoConstraints = false
       content.addSubview(view)
     }
-    for view in [topBar, canvas, bottomBar] {
+    for view in [topBar, canvas, dropFrame, bottomBar] {
       view.leadingAnchor.constraint(equalTo: content.leadingAnchor).isActive = true
       view.trailingAnchor.constraint(equalTo: content.trailingAnchor).isActive = true
     }
@@ -68,12 +74,18 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
       topBar.heightAnchor.constraint(equalToConstant: Metrics.barHeight),
       canvas.topAnchor.constraint(equalTo: topBar.bottomAnchor),
       canvas.bottomAnchor.constraint(equalTo: bottomBar.topAnchor),
+      dropFrame.topAnchor.constraint(equalTo: canvas.topAnchor),
+      dropFrame.bottomAnchor.constraint(equalTo: canvas.bottomAnchor),
       bottomBar.heightAnchor.constraint(equalToConstant: Metrics.barHeight),
       bottomBar.bottomAnchor.constraint(equalTo: content.bottomAnchor),
       emptyState.centerXAnchor.constraint(equalTo: canvas.centerXAnchor),
       emptyState.centerYAnchor.constraint(equalTo: canvas.centerYAnchor),
     ])
     contentView = content
+    content.isTargetedChanged = { [weak self] in
+      self?.viewState.isDropTarget = $0
+      self?.updateDropFrame()
+    }
     show(board.scene)
     content.layoutSubtreeIfNeeded()
   }
@@ -99,6 +111,12 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
   private func show(_ scene: BoardScene) {
     canvas.scene = scene
     emptyState?.isHidden = !scene.pictures.isEmpty
+    updateDropFrame()
+  }
+
+  /// An empty Board shows with `BoardEmptyState` that it takes a drop.
+  private func updateDropFrame() {
+    dropFrame.isHidden = !viewState.isDropTarget || board.content.images.isEmpty
   }
 
   /// Most of `screen`, because several images lie side by side.
@@ -134,6 +152,8 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
   // MARK: Main menu
 
   @objc func addImages(_ sender: Any?) { perform(.add) }
+  /// Always possible, because looking first whether there is an image would read the clipboard.
+  @objc func paste(_ sender: Any?) { perform(.paste) }
   @objc func copy(_ sender: Any?) { perform(.copy) }
   @objc func saveDocument(_ sender: Any?) { perform(.save) }
 
