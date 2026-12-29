@@ -146,6 +146,27 @@ extension Scenario {
         "the width of the Export after Larger")
     },
 
+    Scenario("Hold an image at the edge of the Board, and it scrolls") { user in
+      let board = try await user.openBoardWithPlainImages(2)
+      try await user.click("Free", in: board)
+      let canvas = try find(board.allViews.lazy.compactMap { $0 as? BoardCanvas }.first, "canvas")
+      let start = canvas.board.viewport.transform.tx
+      let frames = board.imagesOnBoard.map(\.frame)
+      user.press(at: frames[1].center, in: board)
+      user.move(to: CGPoint(x: board.frame.maxX - 4, y: frames[1].midY))
+      // The pointer rests. The Board must go on without another event.
+      try await user.wait(for: "the Board to scroll") {
+        canvas.board.viewport.transform.tx < start - 200
+      }
+      user.release()
+      await user.settle()
+      let ended = board.imagesOnBoard.map(\.frame)
+      try check(ended[1].midX - ended[0].midX > board.frame.width / 2, "the image went along")
+      await user.settle()
+      try check(board.imagesOnBoard.map(\.frame), is: ended, "the places after the drag")
+      user.losesBoard = true
+    },
+
     Scenario("A click that brings the Board to the front moves nothing") { user in
       let board = try await user.openBoardWithPlainImages(3)
       await user.clickAnotherApp()
@@ -269,9 +290,11 @@ extension Scenario {
         from: frames[2].center, to: CGPoint(x: frames[2].midX, y: frames[2].midY - 200), in: board)
 
       // As far from the second image as that is from the first, and on one line with both.
-      let moved = board.imagesOnBoard[2].frame
+      // The drop fitted the page again, so everything has a new place in the window.
+      let now = board.imagesOnBoard.map(\.frame)
+      let moved = now[2]
       user.press(at: moved.center, in: board)
-      user.move(to: CGPoint(x: frames[2].midX + 3, y: frames[2].midY + 3))
+      user.move(to: CGPoint(x: 2 * now[1].midX - now[0].midX + 3, y: now[1].midY + 3))
       await user.settle()
       try await user.checkPicture(of: board, as: "board/snapping")
       user.move(to: CGPoint(x: moved.midX - 40, y: moved.midY))
@@ -284,10 +307,13 @@ extension Scenario {
       await user.drag(from: corner, to: CGPoint(x: corner.x - 40, y: corner.y + 33), in: board)
       let small = board.imagesOnBoard[2].frame
       user.press(at: CGPoint(x: small.maxX, y: small.minY), in: board)
-      user.move(to: CGPoint(x: corner.x + 3, y: corner.y - 3))
+      let other = board.imagesOnBoard[0].frame
+      user.move(
+        to: CGPoint(x: small.minX + other.width + 3, y: small.maxY - other.height - 3))
       await user.settle()
       try await user.checkPicture(of: board, as: "board/resizing")
       user.release()
+      user.losesBoard = true
     },
 
     Scenario("Measure dragging 20 Retina images on the Board", onlyByName: true) { user in

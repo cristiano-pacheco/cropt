@@ -54,7 +54,7 @@ Before you call a new window or control finished, look at it in each of these st
 
 - The others only move when that place still holds after they did, and after the pointer went 8 points further. Without this they jump to and fro.
 - Sizes stay the same until the user lets go, or the rows would run away from the pointer.
-- The page never moves while the user drags. After the drop, and after every other change, `Board.followContent` fits it again if it was fitted. Arrow keys do that only when a part would be outside, or an image in Free would seem to stand still.
+- The page never moves while the user drags, except at the edge of the window. There the Board scrolls (`Board.scrollAtEdge`), faster the further out, also while the pointer rests. In a tidy layout and for a selection it stops at the end of the page, because nothing can go beyond. After the drop, and after every other change, `Board.followContent` fits it again if it was fitted. Arrow keys do that only when a part would be outside, or an image in Free would seem to stand still.
 - A drag over the empty surface selects, unlike in the Editor, where it pans.
 
 **Resizing.** A corner of the only selected image resizes it, always in proportion, and never below a size that can still be taken hold of. On small images the reach of the corners shrinks, so the middle stays free to move them.
