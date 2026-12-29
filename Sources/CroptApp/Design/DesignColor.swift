@@ -66,6 +66,12 @@ struct DesignColor: ShapeStyle, Equatable {
   /// Beside a line in `accent`, so it shows on every image.
   static let accentHalo = Self(0xFFFFFF, opacity: 0.85)
 
+  // MARK: Snapping
+
+  /// The lines that show what a dragged image lines up with. Not the blue of the selection, so the
+  /// two are easy to tell apart.
+  static let guide = Self(0xE61C6B)
+
   // MARK: Surfaces
 
   /// The bars above and below the image.

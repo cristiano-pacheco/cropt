@@ -103,6 +103,48 @@ extension Scenario {
       try check(board.imagesOnBoard.count, is: 6, "the images after ⌘D for all")
     },
 
+    Scenario("Resize an image on the Board, and snap it to its neighbours") { user in
+      let board = try await user.openBoardWithPlainImages(2)
+      try await user.click("Free", in: board)
+      let scale = user.mac.screen.scale
+      // An image is 120 points wide on the Board, whatever the zoom.
+      let zoom = board.imagesOnBoard[0].frame.width / 120
+
+      // Four points are too few to leave the line of the other image, but not with ⌘.
+      for (flags, wanted) in [([], 0), (.command, 4)] as [(NSEvent.ModifierFlags, CGFloat)] {
+        let frame = board.imagesOnBoard[1].frame
+        user.modifiers = flags
+        await user.drag(
+          from: frame.center, to: CGPoint(x: frame.midX + 60, y: frame.midY - 4), in: board)
+        user.modifiers = []
+        try check(
+          CGFloat(try await user.copyOfBoard().height),
+          is: ((48 + 100 + wanted / zoom + 48) * scale).rounded(), "the height of the Export")
+        await user.pressCommand("z")
+      }
+
+      // A corner makes the selected image half as large. One step to undo brings it back.
+      let before = try await user.copyOfBoard()
+      let frame = board.imagesOnBoard[1].frame
+      await user.click(at: frame.center, in: board)
+      await user.drag(
+        from: CGPoint(x: frame.maxX, y: frame.minY),
+        to: CGPoint(x: frame.midX, y: frame.midY), in: board)
+      try check(board.imagesOnBoard[1].frame.width, is: frame.width / 2, "the width on screen")
+      try check(
+        try await user.copyOfBoard().width, is: Int((48 + 120 + 24 + 60 + 48) * scale),
+        "the width of the Export")
+      await user.pressCommand("z")
+      try check(try await user.copyOfBoard(), is: before, "the Export after undo")
+
+      // The same without a pointer.
+      user.mac.menus.choice = "Larger"
+      await user.click(at: frame.center, in: board, button: .right)
+      try check(
+        try await user.copyOfBoard().width, is: Int((48 + 120 + 24 + 130 + 48) * scale),
+        "the width of the Export after Larger")
+    },
+
     Scenario("A click that brings the Board to the front moves nothing") { user in
       let board = try await user.openBoardWithPlainImages(3)
       await user.clickAnotherApp()
@@ -211,6 +253,35 @@ extension Scenario {
       user.move(to: CGPoint(x: corner.minX + 160, y: corner.maxY - 90))
       await user.settle()
       try await user.checkPicture(of: board, as: "board/area")
+      user.release()
+    },
+
+    Scenario("Pictures of resizing and snapping on the Board", showing: .light) { user in
+      let board = try await user.openBoardWithPlainImages(3)
+      try await user.click("Free", in: board)
+      let frames = board.imagesOnBoard.map(\.frame)
+      await user.drag(
+        from: frames[2].center, to: CGPoint(x: frames[2].midX, y: frames[2].midY - 200), in: board)
+
+      // As far from the second image as that is from the first, and on one line with both.
+      let moved = board.imagesOnBoard[2].frame
+      user.press(at: moved.center, in: board)
+      user.move(to: CGPoint(x: frames[2].midX + 3, y: frames[2].midY + 3))
+      await user.settle()
+      try await user.checkPicture(of: board, as: "board/snapping")
+      user.move(to: CGPoint(x: moved.midX - 40, y: moved.midY))
+      user.release()
+      await user.settle()
+
+      // Smaller, and then nearly as wide as the others.
+      let frame = board.imagesOnBoard[2].frame
+      let corner = CGPoint(x: frame.maxX, y: frame.minY)
+      await user.drag(from: corner, to: CGPoint(x: corner.x - 40, y: corner.y + 33), in: board)
+      let small = board.imagesOnBoard[2].frame
+      user.press(at: CGPoint(x: small.maxX, y: small.minY), in: board)
+      user.move(to: CGPoint(x: corner.x + 3, y: corner.y - 3))
+      await user.settle()
+      try await user.checkPicture(of: board, as: "board/resizing")
       user.release()
     },
 

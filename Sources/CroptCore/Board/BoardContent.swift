@@ -18,6 +18,8 @@ public struct BoardImage: Identifiable, Sendable {
   /// Where it is and how large, in points of the Board. The y grows downwards. Only
   /// `BoardPlacement` changes it.
   var frame: CGRect
+  /// Whether the user chose this size, so a tidy layout leaves it.
+  var isSized = false
 
   /// How large it was on screen, in points. A layout may show it smaller.
   var naturalSize: CGSize {

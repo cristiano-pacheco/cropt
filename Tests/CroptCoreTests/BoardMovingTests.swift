@@ -35,11 +35,11 @@ struct BoardMovingTests {
 
     // Image 0 goes over image 1, but below it in the stack.
     try await story.drag(0, by: CGVector(dx: 80, dy: 0))
-    board.press(at: story.onBoard(CGPoint(x: 80, y: 40)))
+    board.press(at: story.onBoard(CGPoint(x: 80, y: 40)), zoom: 1)
     board.release()
     #expect(try await selected() == [1])
 
-    board.press(at: CGPoint(x: -20, y: -20))
+    board.press(at: CGPoint(x: -20, y: -20), zoom: 1)
     board.release()
     #expect(!board.summary.hasSelection)
   }
@@ -133,7 +133,7 @@ struct BoardMovingTests {
     let before = try await story.places()
     let start = try await story.middle(of: 0)
     for cancel in [{ board.undo() }, { board.stepBack() }] {
-      board.press(at: start)
+      board.press(at: start, zoom: 1)
       story.move(from: start, to: CGPoint(x: 300, y: 300))
       cancel()
       board.release()
@@ -146,7 +146,7 @@ struct BoardMovingTests {
   func arriving() async throws {
     try await addFree(1)
     let start = try await story.middle(of: 0)
-    board.press(at: start)
+    board.press(at: start, zoom: 1)
     story.move(from: start, to: CGPoint(x: start.x + 40, y: start.y))
     try await story.add([(100, 80)])
     #expect(try await story.places().count == 1)
@@ -183,7 +183,7 @@ struct BoardMovingTests {
   func makingRoom() async throws {
     try await story.add([(100, 80), (100, 80), (100, 80)])
     let start = try await story.middle(of: 0)
-    board.press(at: start)
+    board.press(at: start, zoom: 1)
     story.move(from: start, to: CGPoint(x: start.x + 250, y: start.y))
     #expect(board.lifted.count == 1)
     #expect(board.lifted.values.first?.minX == 250, "It follows the pointer")

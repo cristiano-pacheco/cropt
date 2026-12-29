@@ -7,6 +7,8 @@ struct BoardDrag {
     case select(before: Set<BoardImage.ID>)
     /// Moves images from the places in `start`. A click alone chooses `clicked`.
     case move(start: [BoardImage.ID: CGRect], clicked: BoardImage.ID?)
+    /// Resizes an image from where it is in `start`.
+    case resize(BoardImage.ID, start: CGRect, corner: BoxHandle)
   }
 
   /// How far the pointer has to go to drag, in points on screen. A hand that shakes during a click
@@ -26,6 +28,8 @@ struct BoardDrag {
   private(set) var isMoving = false
   /// Where the pointer was when the others last made room.
   var lastMove: CGPoint?
+  /// What the image has caught hold of now.
+  var snap = BoardSnap()
 
   init(
     _ kind: Kind, from start: CGPoint, content: BoardContent, selection: Set<BoardImage.ID>
@@ -49,6 +53,12 @@ struct BoardDrag {
   func isWorthMoving(zoom: CGFloat) -> Bool {
     guard let lastMove else { return true }
     return hypot(point.x - lastMove.x, point.y - lastMove.y) * zoom >= Self.leastMove
+  }
+
+  /// The image that the pointer resizes.
+  var resized: BoardImage.ID? {
+    guard isMoving, case .resize(let id, _, _) = kind else { return nil }
+    return id
   }
 
   /// The images that the pointer moves in Free.

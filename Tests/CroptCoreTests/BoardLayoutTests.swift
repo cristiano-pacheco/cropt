@@ -152,7 +152,7 @@ struct BoardLayoutTests {
     try await story.add([(100, 80), (100, 80), (100, 80), (150, 120)])
     #expect(try await story.places()[3]?.height == 80)
     let start = try await story.middle(of: 3)
-    story.board.press(at: start)
+    story.board.press(at: start, zoom: 1)
     // To a row of its own, below the others.
     story.move(from: start, to: CGPoint(x: start.x, y: start.y + 100))
     #expect(try await story.places()[3]?.height == 80)
