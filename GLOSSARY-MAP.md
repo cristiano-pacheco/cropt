@@ -2,7 +2,7 @@
 
 This repository has one context, [Cropt](GLOSSARY.md). The tables name the types to open first for each of its terms.
 
-`Sources/CroptCore` decides what happens. `Sources/CroptApp` gives it access to macOS and draws the windows. Every menu item, button and shortcut goes through `AppController`. Drawing in an open **Editor** goes straight to `Editor`.
+`Sources/CroptCore` decides what happens. `Sources/CroptApp` gives it access to macOS and draws the windows. Every menu item, button and shortcut goes through `AppController`. Drawing in an open **Editor** goes straight to `Editor`, which inherits the tools from `ImageEditing`.
 
 ## Capturing
 
@@ -28,8 +28,8 @@ This repository has one context, [Cropt](GLOSSARY.md). The tables name the types
 
 | Term | Decides | Shows |
 | --- | --- | --- |
-| Editor | `Editor`, `OpenEditors` | `EditorWindow`, `EditorCanvas` |
-| Annotation | `Annotation`, one `*Annotation` file for each kind | `EditorCanvas` |
+| Editor | `Editor`, `ImageEditing`, `OpenEditors` | `EditorWindow`, `EditorCanvas` |
+| Annotation | `Annotation`, `AnnotatedImage`, one `*Annotation` file for each kind | `EditorCanvas` |
 | Redaction | `RedactionAnnotation`, `RedactionColors` | `EditorCanvas` |
 | Counter, Spotlight | `CounterAnnotation`, `SpotlightAnnotation` | `EditorCanvas` |
 | Export | `Export`, `ExportOptions` | `Clipboard`, `SaveFolders`, `DraggableImage` |

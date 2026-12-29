@@ -17,6 +17,7 @@ Keep these properties when you change this code:
 - **One key for each Capture.** It is 256 random bits, and stays in memory while the Editor is closed. HMAC-SHA256 derives the random changes from it, so the window and every Export match. A new key would give an attacker another measurement to average.
 - **The same grid and key after a change.** Moving, resizing or repeating a Redaction then gives no new measurement.
 - **Opaque on whole pixels.** This also holds over transparent images. If macOS cannot make the picture, the area is plain grey.
+- **Hidden first, scaled later.** Scaling mixes neighbouring pixels, so the edge of a hidden area would show a trace of it. `AnnotatedImage.draw` therefore makes the crop flat, with everything up to the highest Annotation that hides, before it scales. The Editor's window and the small picture of a Thumbnail scale directly, because only the user sees them. Never export such a picture.
 
 ## What it protects against
 
