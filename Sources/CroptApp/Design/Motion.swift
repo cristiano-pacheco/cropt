@@ -13,6 +13,8 @@ struct Motion {
   static let thumbnailToReceipt = Self(duration: 0.16, timing: .easeInEaseOut)
   static let stackClosesGap = Self(duration: 0.2, timing: .easeInEaseOut, moves: true)
   static let cropZoom = Self(duration: 0.2, timing: .easeInEaseOut, moves: true)
+  /// The Board glides to another zoom that the user chose.
+  static let boardZoom = Self(duration: 0.28, timing: .easeOut, moves: true)
 
   /// How far a Thumbnail travels when it appears, in points.
   static let thumbnailTravel: CGFloat = 8

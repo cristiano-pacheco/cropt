@@ -15,7 +15,7 @@ struct EditorBottomBar: View {
   var body: some View {
     ZStack {
       HStack(spacing: Metrics.Space.small) {
-        zoomSlot
+        ZoomSlot(zoom: view.zoom, isFitted: view.isFitted, change: zoom)
         IconPillGroup(items: [
           .init(
             title: "Undo (⌘Z)", symbol: "arrow.uturn.backward", isEnabled: editor.canUndo,
@@ -59,27 +59,6 @@ struct EditorBottomBar: View {
       .foregroundStyle(DesignColor.textSecondary)
       .fixedSize()
       .help("Size of the image in pixels")
-  }
-
-  private var zoomSlot: some View {
-    let percent = Double(view.zoom).formatted(
-      .percent.precision(.fractionLength(view.zoom < 0.1 ? 1 : 0)))
-    let steps: [CGFloat] = [0.5, 1, 2, 4]
-    return Slot(
-      title: "Zoom", value: percent, width: 78,
-      menu: PopoverMenu(
-        layout: .list(width: 150),
-        options: [
-          .init(title: "Fit in Window", isChosen: view.isFitted) { zoom(.fit) }
-        ]
-          + steps.map { step in
-            .init(
-              title: Double(step).formatted(.percent), isChosen: !view.isFitted && view.zoom == step
-            ) { zoom(.exactly(step)) }
-          })
-    ) {
-      Text(percent).monospacedDigit().lineLimit(1).fixedSize()
-    }
   }
 }
 

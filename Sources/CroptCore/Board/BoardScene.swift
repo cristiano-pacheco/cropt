@@ -55,8 +55,12 @@ public struct BoardScene: Sendable {
         id: image.id, image: image.image, flat: image.flat, frame: image.frame,
         cornerRadius: min(Self.cornerRadius, side * Self.mostOfSide))
     }
-    let all = pictures.reduce(CGRect.null) { $0.union($1.frame) }
-    page = all.isNull ? .zero : all.insetBy(dx: -Self.margin, dy: -Self.margin)
+    page = Self.page(around: content.bounds)
     pixelsPerPoint = content.images.map(\.image.pixelsPerPoint).max() ?? 1
+  }
+
+  /// The page for images that fill `bounds`.
+  static func page(around bounds: CGRect) -> CGRect {
+    bounds.isEmpty ? .zero : bounds.insetBy(dx: -margin, dy: -margin)
   }
 }

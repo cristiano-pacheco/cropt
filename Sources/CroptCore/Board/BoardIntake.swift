@@ -49,7 +49,11 @@ final class BoardIntake {
       }
     }
     board.arrivingImages -= urls.count
-    if !images.isEmpty { board.content.add(images) }
+    if !images.isEmpty {
+      board.content.add(images)
+      // The user wants to see what came in, wherever they were looking.
+      board.zoom(.fit)
+    }
     if !unreadable.isEmpty {
       _ = await messages.present(.unreadableImages(unreadable, others: images.count))
     }

@@ -23,6 +23,8 @@ public final class Board {
   public internal(set) var content = BoardContent() {
     didSet { imageID = Export.ID() }
   }
+  /// What part of it the window shows. It has no part in the Export.
+  public internal(set) var viewport = BoardViewport()
   /// How many images are being read.
   public internal(set) var arrivingImages = 0
   /// The copy or save that is running, or `nil`.
@@ -44,6 +46,8 @@ public final class Board {
 /// What Cropt needs to show the Board.
 @MainActor
 public protocol BoardPresenting: AnyObject {
+  /// Whether the user has not closed the window. One that is minimised or covered is open.
+  var isOpen: Bool { get }
   /// Opens the window for `board` in front of every app and with the keyboard, or brings it there
   /// when it is open.
   func show(_ board: Board)

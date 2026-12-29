@@ -1,25 +1,32 @@
 import AppKit
 import CroptCore
 
-/// Shows the page of the Board with everything on it, always whole and in the middle.
+/// Shows the part of the Board that `Board.viewport` says, with everything on it.
+///
+/// `BoardCanvas+Zoom` zooms and pans, and `BoardCanvas+Pointer` has the rest of the pointer and keys.
 @MainActor
 final class BoardCanvas: NSView {
-  /// The space around the page, in points on screen.
-  private static let margin = Metrics.Space.vast
-
-  /// What to show. Set it after every change of the Board.
-  var scene: BoardScene? {
-    didSet { needsLayout = true }
-  }
+  let board: Board
+  let viewState = BoardViewState()
+  /// Whether a drag pans.
+  var isSpaceDown = false
+  /// Where the pointer was last during a drag that pans, in this view.
+  var panLocation: CGPoint?
   private let layers = BoardLayers()
-  private var elements: [NSAccessibilityElement] = []
+  private var shownViewport: BoardViewport?
+  private var images: [(element: NSAccessibilityElement, frame: CGRect)] = []
 
-  init() {
+  init(board: Board) {
+    self.board = board
     super.init(frame: .zero)
     wantsLayer = true
     clipsToBounds = true
     layer?.backgroundColor = DesignColor.canvas.nsColor.cgColor
     layer?.addSublayer(layers.root)
+    addTrackingArea(
+      NSTrackingArea(
+        rect: .zero, options: [.activeInKeyWindow, .inVisibleRect, .mouseMoved, .cursorUpdate],
+        owner: self))
     setAccessibilityElement(true)
     setAccessibilityRole(.group)
     setAccessibilityLabel("Images on the Board")
@@ -48,43 +55,53 @@ final class BoardCanvas: NSView {
 
   override func layout() {
     super.layout()
-    guard let scene else { return }
-    let place = placement(of: scene.page)
-    layers.show(scene, at: place, screenScale: screenScale)
-    updateElements(of: scene, at: place)
+    board.windowHasRoom(for: bounds.size, screenScale: screenScale)
+    showViewport()
+    placeElements()
   }
 
-  /// Turns points of the Board into points of this view. The page is never enlarged: one point of
-  /// the Board is then one on the screen, the size that the images had.
-  private func placement(of page: CGRect) -> CGAffineTransform {
-    guard !page.isEmpty else { return .identity }
-    let room = bounds.insetBy(dx: Self.margin, dy: Self.margin)
-    let zoom = max(0.001, min(1, room.width / page.width, room.height / page.height))
-    // On whole screen pixels, so an image at 100% stays sharp.
-    let corner = CGPoint(
-      x: ((bounds.midX - page.width * zoom / 2) * screenScale).rounded() / screenScale,
-      y: ((bounds.midY - page.height * zoom / 2) * screenScale).rounded() / screenScale)
-    return CGAffineTransform(
-      a: zoom, b: 0, c: 0, d: zoom, tx: corner.x - page.minX * zoom, ty: corner.y - page.minY * zoom
-    )
+  /// Shows what is on the Board. Call it after every change.
+  func show(_ scene: BoardScene) {
+    layers.show(scene)
+    showViewport()
+    makeElements(for: scene)
+  }
+
+  /// Shows the part of the Board that its viewport says now. When it `glides`, the user sees the
+  /// way there, unless they turned movements off.
+  func showViewport(glides: Bool = false) {
+    let viewport = board.viewport
+    guard viewport != shownViewport else { return }
+    shownViewport = viewport
+    layers.move(
+      to: viewport.transform, screenScale: screenScale,
+      motion: glides ? Motion.boardZoom.following(.current) : nil)
+    viewState.show(viewport)
+    placeElements()
   }
 
   // MARK: Accessibility
 
   /// VoiceOver reads each image. Layers say nothing by themselves.
-  private func updateElements(of scene: BoardScene, at place: CGAffineTransform) {
-    elements = scene.pictures.enumerated().map { index, picture in
+  private func makeElements(for scene: BoardScene) {
+    images = scene.pictures.enumerated().map { index, picture in
       let element = NSAccessibilityElement()
       element.setAccessibilityRole(.image)
       element.setAccessibilityLabel("Image \(index + 1) of \(scene.pictures.count)")
       element.setAccessibilityParent(self)
-      let frame = picture.frame.applying(place)
+      return (element, picture.frame)
+    }
+    setAccessibilityChildren(images.map(\.element))
+    placeElements()
+  }
+
+  private func placeElements() {
+    for (element, frame) in images {
+      let frame = board.viewport.windowRect(of: frame)
       element.setAccessibilityFrameInParentSpace(
         // The accessibility of macOS measures from the bottom left corner.
         CGRect(
           x: frame.minX, y: bounds.height - frame.maxY, width: frame.width, height: frame.height))
-      return element
     }
-    setAccessibilityChildren(elements)
   }
 }

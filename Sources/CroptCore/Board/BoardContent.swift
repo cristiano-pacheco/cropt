@@ -37,6 +37,9 @@ public struct BoardContent: Sendable {
   /// From bottom to top.
   public internal(set) var images: [BoardImage] = []
 
+  /// What all images fill together. Empty when there is none.
+  var bounds: CGRect { images.reduce(CGRect.null) { $0.union($1.frame) } }
+
   /// Puts new images on the Board, in their order. `BoardPlacement` decides where.
   mutating func add(_ new: [ImportedImage]) {
     images += BoardPlacement.place(new.map(BoardImage.init), after: images)

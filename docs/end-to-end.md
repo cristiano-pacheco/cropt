@@ -33,6 +33,7 @@ Scenario("Draw an arrow and save it") { user in
 - Points are pixels of the image, from the top left corner. Every screen pixel has its own colour, so an image that is one pixel off fails.
 - Find a control by the name VoiceOver says. `"Arrow"` also finds "Arrow (A)". A control without a name is a bug in the app.
 - Choose from a menu with `click("100%", in: editor, choosing: "200%")`. Answer a question with `user.answer("Quit and lose 1 capture?", .no)`. A question nobody expects is a failure.
+- `User+Gestures` has the trackpad and the wheel, such as `user.pinch(by:at:in:)`.
 - Check what leaves the app: the file, the clipboard, the drop. Check a window only when nothing leaves.
 - Every action returns once the main thread is idle. For later work use `user.wait(for:until:)`, and for the app's clock `user.letTimePass`. Never wait for a fixed time.
 - Cropt quits at the end. If a Capture is then nowhere else, say `user.capturesToLose = 1`.

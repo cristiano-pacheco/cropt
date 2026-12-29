@@ -17,11 +17,3 @@ final class EditorViewState {
   /// Whether `EditorCanvas.redo` would do something.
   func canRedo(in editor: Editor) -> Bool { canRedoTyping || editor.canRedo }
 }
-
-/// A change of zoom the user can ask for.
-enum ZoomChange {
-  case larger
-  case smaller
-  case fit
-  case exactly(CGFloat)
-}
