@@ -167,6 +167,7 @@ struct BoardCaptureTests {
     await cropt.controller.perform(try #require(item.command))
 
     #expect(widthsOnBoard(of: cropt) == [20, 30])
+    #expect(item.help == "Put copies of all open captures on the Board. The thumbnails stay.")
   }
 
   @Test("Without an open Capture, the menu bar menu does not offer it")

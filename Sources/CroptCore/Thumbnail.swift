@@ -125,6 +125,15 @@ public enum ThumbnailAction: Equatable, Sendable {
     case .closeAll: "Close All"
     }
   }
+
+  /// What the tooltip in the menu says, or `nil` when the title says it all.
+  public var help: String? {
+    switch self {
+    case .addToBoard: "Put a copy of this capture on the Board. The thumbnail stays."
+    case .addAllToBoard: "Put copies of all open captures on the Board. The thumbnails stay."
+    default: nil
+    }
+  }
 }
 
 /// A short note in the corner of a Thumbnail.

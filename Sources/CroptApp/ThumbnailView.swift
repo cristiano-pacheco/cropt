@@ -191,6 +191,7 @@ final class ThumbnailView: NSView, PointerFollowing {
           title: action.title, action: #selector(chooseAction), keyEquivalent: "")
         item.target = self
         item.representedObject = action
+        item.toolTip = action.help
         menu.addItem(item)
       }
     }
