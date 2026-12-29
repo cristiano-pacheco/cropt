@@ -53,10 +53,12 @@ public struct AppMenuItem: Equatable, Sendable {
   public let command: AppCommand?
   /// The items of the menu that opens beside this one, or none.
   public let submenu: [AppMenuItem]
+  /// What the tooltip says, or `nil` when the title says it all.
+  public let help: String?
 
   init(
     title: String, shortcut: Shortcut? = nil, symbol: String? = nil, picture: CGImage? = nil,
-    command: AppCommand? = nil, submenu: [AppMenuItem] = []
+    command: AppCommand? = nil, submenu: [AppMenuItem] = [], help: String? = nil
   ) {
     self.title = title
     self.shortcut = shortcut
@@ -64,6 +66,7 @@ public struct AppMenuItem: Equatable, Sendable {
     self.picture = picture
     self.command = command
     self.submenu = submenu
+    self.help = help
   }
 }
 
@@ -231,7 +234,7 @@ public final class AppController {
       title: "Open Board", symbol: "rectangle.3.group", command: .openBoard)
     let addAll = AppMenuItem(
       title: "Add All Captures to Board", symbol: "rectangle.stack.badge.plus",
-      command: .addAllToBoard)
+      command: .addAllToBoard, help: ThumbnailAction.addAllToBoard.help)
     let board = quickAccess.hasOpenCaptures ? [openBoard, addAll] : [openBoard]
     let open = board + editors.menuItems + quickAccess.menuItems
     return captures + [open, [settings], [quit]]
