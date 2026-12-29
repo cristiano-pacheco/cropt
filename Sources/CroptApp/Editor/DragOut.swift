@@ -16,15 +16,19 @@ struct DragOut: View {
   /// What VoiceOver says.
   let label: String
   let handlers: DragOutHandlers
+  /// Shows only the grip, for a bar without room for words.
+  var isCompact = false
   @State private var isHovered = false
 
   var body: some View {
     HStack(spacing: Metrics.Space.medium + 2) {
       grip
-      Text("Drag out").font(.design(Typeface.pill)).foregroundStyle(DesignColor.text)
-      grip
+      if !isCompact {
+        Text("Drag out").font(.design(Typeface.pill)).foregroundStyle(DesignColor.text)
+        grip
+      }
     }
-    .frame(width: 132, height: 30)
+    .frame(width: isCompact ? 40 : 132, height: 30)
     .background { PillShape(state: isHovered ? .hover : .normal) }
     .accessibilityHidden(true)
     .overlay { DragSource(label: label, handlers: handlers) }

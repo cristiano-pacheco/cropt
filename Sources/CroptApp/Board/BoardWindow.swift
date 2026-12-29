@@ -12,7 +12,7 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
   private let board: Board
   private let dragOut: DragOutHandlers
   private let perform: (BoardAction) -> Void
-  private let canvas = BoardCanvas()
+  private let canvas: BoardCanvas
   private let viewState = BoardViewState()
   private var emptyState: NSView?
   private var buttons: WindowButtons?
@@ -26,6 +26,7 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
     self.board = board
     self.dragOut = dragOut
     self.perform = perform
+    canvas = BoardCanvas(board: board)
     let contentFrame = Self.contentFrame(on: screen)
     super.init(
       contentRect: contentFrame,
@@ -79,7 +80,7 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
       emptyState.centerYAnchor.constraint(equalTo: canvas.centerYAnchor),
     ])
     contentView = content
-    show(board.scene)
+    boardChanged()
     content.layoutSubtreeIfNeeded()
   }
 
@@ -92,18 +93,20 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
 
   /// Shows every change, whoever made it.
   private func followBoard() {
-    let changes = Observations { [board] in board.scene }
+    let changes = Observations { [board] in
+      _ = (board.content, board.selection, board.lifted, board.marquee)
+    }
     updates = Task { [weak self] in
-      for await scene in changes {
+      for await _ in changes {
         guard let self else { return }
-        show(scene)
+        boardChanged()
       }
     }
   }
 
-  private func show(_ scene: BoardScene) {
-    canvas.scene = scene
-    emptyState?.isHidden = !scene.pictures.isEmpty
+  private func boardChanged() {
+    canvas.boardChanged()
+    emptyState?.isHidden = !board.summary.isEmpty
   }
 
   /// Most of `screen`, because several images lie side by side.
@@ -141,10 +144,18 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
   @objc func addImages(_ sender: Any?) { perform(.add) }
   @objc func copy(_ sender: Any?) { perform(.copy) }
   @objc func saveDocument(_ sender: Any?) { perform(.save) }
+  @objc func undo(_ sender: Any?) { board.undo() }
+  @objc func redo(_ sender: Any?) { board.redo() }
+  @objc func duplicate(_ sender: Any?) { board.duplicateSelection() }
+  @objc override func selectAll(_ sender: Any?) { board.selectAll() }
 
   override func validateMenuItem(_ item: NSMenuItem) -> Bool {
     switch item.action {
-    case #selector(copy(_:)), #selector(saveDocument): !board.content.images.isEmpty
+    case #selector(copy(_:)), #selector(saveDocument), #selector(selectAll):
+      !board.summary.isEmpty
+    case #selector(undo): board.canUndo
+    case #selector(redo): board.canRedo
+    case #selector(duplicate): board.summary.hasSelection
     default: super.validateMenuItem(item)
     }
   }

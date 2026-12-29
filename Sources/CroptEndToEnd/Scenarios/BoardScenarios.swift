@@ -9,7 +9,7 @@ extension Scenario {
     Scenario("Add files to the Board, copy and save one image") { user in
       let scale = Int(user.mac.screen.scale)
       guard let first = Picture.ofPlaces(width: 200 * scale, height: 160 * scale),
-        let second = Picture.ofPlaces(width: 120, height: 100)
+        let second = Picture.ofPlaces(width: 120, height: 160)
       else { throw Failure("there is no image") }
       try user.writeImage(first, as: "first.png", pixelsPerPoint: user.mac.screen.scale)
       try user.writeImage(second, as: "second.png", pixelsPerPoint: 1)
@@ -44,7 +44,7 @@ extension Scenario {
     Scenario("The Export of the Board looks like its window") { user in
       let scale = Int(user.mac.screen.scale)
       guard let sharp = Picture.ofPlaces(width: 200 * scale, height: 160 * scale),
-        let plain = Picture.ofPlaces(width: 120, height: 100)
+        let plain = Picture.ofPlaces(width: 120, height: 160)
       else { throw Failure("there is no image") }
       try user.writeImage(sharp, as: "sharp.png", pixelsPerPoint: user.mac.screen.scale)
       try user.writeImage(plain, as: "plain.png", pixelsPerPoint: 1)

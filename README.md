@@ -86,7 +86,7 @@ Marks have an outline and a shadow, so a red arrow stays visible on red. After y
 
 ### Put several images in one
 
-Open the Board from the menu bar icon to tell a story that needs more than one image. Add image files, and Cropt puts them side by side on a white page, each at the size it had on screen. Copy it, save it or drag it into another app as one image. You can close the Board and go on later, until you quit Cropt.
+Open the Board from the menu bar icon to tell a story that needs more than one image. Add image files, and Cropt lines them up on a white page. Choose Row, Column, Two Rows or Grid to keep them tidy, and drag an image to change the order: the others make room. Choose Free to put each one where you like. Copy the result, save it or drag it into another app as one image. You can close the Board and go on later, until you quit Cropt.
 
 ### Share
 

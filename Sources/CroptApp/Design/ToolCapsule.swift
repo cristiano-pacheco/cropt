@@ -1,11 +1,13 @@
 import SwiftUI
 
-/// A row of icons on grey, of which one is chosen.
+/// A row of icons on grey, of which one is chosen. An icon can have its name beside it.
 struct ToolCapsule<ID: Hashable>: View {
   struct Item: Identifiable {
     let id: ID
     let title: String
     let symbol: String
+    /// The tooltip, when `title` alone would not explain it. The button then also shows `title`.
+    var help: String?
   }
 
   let items: [Item]
@@ -19,7 +21,10 @@ struct ToolCapsule<ID: Hashable>: View {
         Button {
           choose(item.id)
         } label: {
-          ToolIcon(symbol: item.symbol)
+          HStack(spacing: 5) {
+            ToolIcon(symbol: item.symbol)
+            if item.help != nil { Text(item.title).font(.design(Typeface.pill)).fixedSize() }
+          }
         }
         .buttonStyle(
           StatefulButtonStyle(isChosen: item.id == chosen) { label, state in
@@ -28,7 +33,9 @@ struct ToolCapsule<ID: Hashable>: View {
                 state == .chosen
                   ? DesignColor.onAccent : state == .disabled ? .disabled : .text
               )
-              .frame(width: Metrics.tool.width, height: Metrics.tool.height)
+              .padding(.horizontal, item.help == nil ? 0 : Metrics.Space.medium)
+              .frame(width: item.help == nil ? Metrics.tool.width : nil)
+              .frame(height: Metrics.tool.height)
               .background { Capsule(style: .circular).fill(state.toolBackground) }
           }
         )
@@ -38,7 +45,7 @@ struct ToolCapsule<ID: Hashable>: View {
             BarSeparator(color: .groupSeparator).offset(x: -0.5).allowsHitTesting(false)
           }
         }
-        .help(item.title)
+        .help(item.help ?? item.title)
         .accessibilityLabel(item.title)
         .accessibilityAddTraits(item.id == chosen ? .isSelected : [])
       }
