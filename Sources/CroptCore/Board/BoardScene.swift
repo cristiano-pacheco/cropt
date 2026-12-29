@@ -70,8 +70,13 @@ public struct BoardScene: Equatable, Sendable {
     let above = content.annotationsAbove
     // One numbering for the whole Board, whatever the Counters belong to.
     let numbers = content.counterNumbers
-    overlays = content.annotations.filter { above.contains($0.annotation.id) }
-      .map { Overlay(content: $0, number: numbers[$0.annotation.id]) }
+    overlays = content.annotations.indices
+      .filter { above.contains(content.annotations[$0].annotation.id) }
+      .map {
+        let one = content.annotations[$0]
+        return Overlay(
+          content: one, number: numbers[one.annotation.id], hidden: content.coverings(over: $0))
+      }
     pictures = content.images.map { image in
       var annotated = image.image
       let own = content.annotations(of: image.id, without: above)

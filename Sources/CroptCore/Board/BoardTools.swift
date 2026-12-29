@@ -9,9 +9,7 @@ import Observation
 @Observable
 public final class BoardTools: ImageEditing {
   /// What the user can choose on the Board, in the order of the bar.
-  public static let all: [EditorTool] = EditorTool.marking.filter {
-    ![.redaction, .filledRectangle, .spotlight].contains($0)
-  }
+  public static let all: [EditorTool] = EditorTool.marking
 
   @ObservationIgnored weak var board: Board?
   /// Whether it is taking over what the Board has, so the Board has nothing to learn from it.

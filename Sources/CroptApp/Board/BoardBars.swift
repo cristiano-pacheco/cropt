@@ -8,6 +8,9 @@ struct BoardTopBar: View {
   let perform: (BoardAction) -> Void
   /// Gives the keyboard back to the Board. A size of the crop that is still being typed counts then.
   let focusCanvas: () -> Void
+  /// A narrower bar has no room beside all the tools for the whole name of the button.
+  private static let widthForWords: CGFloat = 1130
+  @State private var width: CGFloat = 0
 
   var body: some View {
     HStack(spacing: Metrics.Space.medium) {
@@ -53,9 +56,12 @@ struct BoardTopBar: View {
             title: "Clear", help: "Take everything off the Board. Undo brings it back.",
             action: board.clear)
           ExportButton(
-            title: "Add Images", doneTitle: "Add Images", symbol: "plus",
+            title: width < Self.widthForWords ? "Add" : "Add Images",
+            doneTitle: width < Self.widthForWords ? "Add" : "Add Images",
+            symbol: "plus",
             help: "Choose images to add (⌘O)", isRunning: board.arrivingImages > 0, isDone: false
           ) { perform(.add) }
+          .accessibilityLabel("Add Images")
         }
       }
     }
@@ -66,6 +72,11 @@ struct BoardTopBar: View {
     .background { WindowHandle() }
     .background(DesignColor.bar)
     .overlay(alignment: .bottom) { BarEdge() }
+    .onGeometryChange(for: CGFloat.self) {
+      $0.size.width
+    } action: {
+      width = $0
+    }
     .noticingThePointer()
     .followingDisplayOptions()
   }

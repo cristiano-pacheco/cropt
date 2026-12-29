@@ -1,0 +1,395 @@
+import CoreGraphics
+import CroptCore
+import Foundation
+import Testing
+
+/// What the user hides on the Board. Each test looks at the image that leaves Cropt.
+@MainActor
+@Suite("What is hidden on the Board never leaves Cropt")
+struct BoardHidingTests {
+  private let story = BoardStory()
+  private var board: Board { story.board }
+  private var tools: BoardTools { board.tools }
+
+  /// The tools that hide, each on images shown smaller and larger.
+  nonisolated static let cases: [(key: String, width: CGFloat)] = ["f", "b"].flatMap { key in
+    [137, 311].map { (key, $0) }
+  }
+
+  // MARK: The images
+
+  /// What nobody may see, in pixels of each image of 200 x 200.
+  private let secrets = [
+    CGRect(x: 110, y: 60, width: 90, height: 70), CGRect(x: 0, y: 60, width: 90, height: 70),
+  ]
+
+  /// Blue, with a secret in pure red and green for a Redaction, and in green for a Filled Rectangle.
+  private func image(hiding secret: CGRect, from key: String) throws -> CGImage {
+    let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+    let canvas = unsafe CGContext(
+      data: nil, width: 200, height: 200, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+    let context = try #require(canvas)
+    context.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 0.4, alpha: 1))
+    context.fill(CGRect(x: 0, y: 0, width: 200, height: 200))
+    for y in stride(from: secret.minY, to: secret.maxY, by: 2) {
+      for x in stride(from: secret.minX, to: secret.maxX, by: 2) {
+        let isRed = key == "b" && Int(x + y) % 4 == 0
+        context.setFillColor(
+          CGColor(srgbRed: isRed ? 1 : 0, green: isRed ? 0 : 1, blue: 0, alpha: 1))
+        context.fill(CGRect(x: x, y: 198 - y, width: 2, height: 2))
+      }
+    }
+    return try #require(context.makeImage())
+  }
+
+  /// Images side by side in Free, each `width` points wide.
+  private func add(_ count: Int, for key: String, width: CGFloat = 200) async throws {
+    board.choose(.row)
+    board.choose(.free)
+    try await story.cropt.addToBoard(
+      try secrets.prefix(count).map { ImageFile(try image(hiding: $0, from: key)) })
+    for index in 0..<count where width != 200 {
+      board.select(id(index))
+      board.resizeSelection(by: width - 200, at: Double(index) * 10)
+      if index > 0 {
+        board.nudgeSelection(by: CGVector(dx: width - 200, dy: 0), at: Double(index) * 10)
+      }
+    }
+    #expect(try await leaks(key) > 100)
+  }
+
+  private func id(_ image: Int) -> BoardImage.ID { board.scene.pictures[image].id }
+  private func frame(_ image: Int) -> CGRect { board.scene.pictures[image].frame }
+
+  /// How many pixels of the Export show something of a secret. For a Filled Rectangle a trace is
+  /// enough. The colours of a Redaction come from the average, so there only pure ones count.
+  private func leaks(_ key: String) async throws -> Int {
+    try await Self.count(in: story.cropt.copyBoard(), key)
+  }
+
+  /// Away from the main thread, which the other tests need.
+  @concurrent
+  private nonisolated static func count(in copy: CGImage, _ key: String) async throws -> Int {
+    try KnownImage.rows(of: copy).joined().count {
+      let (red, green) = (Int($0.red), Int($0.green))
+      return key == "f" ? green > red + 1 : abs(green - red) > 120
+    }
+  }
+
+  private func expectHidden(_ key: String, _ when: String) async throws {
+    #expect(try await leaks(key) == 0, "\(when)")
+  }
+
+  // MARK: The pointer
+
+  private func drag(_ key: String, _ start: CGPoint, _ end: CGPoint) {
+    #expect(tools.chooseTool(withKey: key))
+    board.press(at: start, zoom: 1)
+    board.drag(
+      to: CGPoint(x: (start.x + end.x) / 2, y: (start.y + end.y) / 2), zoom: 1, snaps: false)
+    board.drag(to: end, zoom: 1, snaps: false)
+    board.release()
+  }
+
+  /// Draws over the secrets of `images`. Where a pixel of the image is larger than one of the
+  /// screen, it starts and ends in the middle of one, which has to be hidden as a whole.
+  private func hide(_ images: ClosedRange<Int>, with key: String) {
+    let scale = frame(0).width / 200
+    let (first, last) = (secrets[images.lowerBound], secrets[images.upperBound])
+    let inside = scale > 1 ? 0.4 : 0
+    func place(_ x: CGFloat, _ y: CGFloat, on image: Int) -> CGPoint {
+      CGPoint(x: frame(image).minX + x * scale, y: frame(image).minY + y * scale)
+    }
+    let start = place(first.minX + inside, first.minY + inside, on: images.lowerBound)
+    let end = place(last.maxX - inside, last.maxY - inside, on: images.upperBound)
+    func half(_ value: CGFloat, _ rule: FloatingPointRoundingRule) -> CGFloat {
+      (value * 2).rounded(rule) / 2
+    }
+    drag(
+      key, CGPoint(x: half(start.x, .down), y: half(start.y, .down)),
+      CGPoint(x: half(end.x, .up), y: half(end.y, .up)))
+    #expect(tools.chooseTool(withKey: "v"))
+    board.stepBack()
+  }
+
+  private func move(_ image: Int, by distance: CGVector) {
+    board.select(id(image))
+    board.nudgeSelection(by: distance, at: 1000)
+    board.select(id(image))
+  }
+
+  private func crop(_ image: Int, to area: CGRect?) throws {
+    board.select(id(image))
+    #expect(tools.chooseTool(withKey: "c"))
+    let crop = try #require(board.crop)
+    if let area {
+      _ = crop.press(at: area.origin, tolerance: 1)
+      crop.drag(to: CGPoint(x: area.maxX, y: area.maxY), with: .command)
+      crop.release()
+    } else {
+      crop.resetCrop()
+    }
+    crop.applyCrop()
+  }
+
+  // MARK: Hidden pixels
+
+  /// Everything the user can do with the images, one after the other.
+  private func changeEverything(_ key: String, images: Int) async throws {
+    try await expectHidden(key, "drawn")
+    var steps = 0
+    func check(_ when: String) async throws {
+      steps += 1
+      try await expectHidden(key, when)
+    }
+    for index in 0..<images {
+      move(index, by: CGVector(dx: 13, dy: CGFloat(31 * (index + 1))))
+      try await check("moved \(index)")
+      board.resizeSelection(by: 45, at: 2000)
+      try await check("resized \(index)")
+      try crop(index, to: CGRect(x: 40, y: 71, width: 133, height: 40))
+      try await check("cropped \(index)")
+      try crop(index, to: CGRect(x: 20, y: 30, width: 161, height: 90))
+      try await check("cropped wider \(index)")
+      try crop(index, to: CGRect(x: 90, y: 140, width: 15, height: 50))
+      try await check("cropped beside it \(index)")
+      try crop(index, to: nil)
+      try await check("the crop reset \(index)")
+      move(index, by: CGVector(dx: 60, dy: -45))
+      try await check("moved over another \(index)")
+      board.bringSelectionToFront()
+      try await check("in front \(index)")
+      board.sendSelectionToBack()
+      try await check("at the back \(index)")
+    }
+    board.selectAll()
+    board.duplicateSelection()
+    try await check("duplicated")
+    for layout in [BoardLayout.row, .column, .twoRows, .grid, .free] {
+      board.choose(layout)
+      try await check("\(layout)")
+    }
+    for _ in 0..<steps where board.canUndo && board.scene.pictures.count >= images {
+      if !(try await isHiddenAfterUndo(key)) { break }
+    }
+    while board.canRedo { board.redo() }
+    try await expectHidden(key, "redone")
+  }
+
+  /// Undoes a step, unless that takes the hiding mark itself away.
+  private func isHiddenAfterUndo(_ key: String) async throws -> Bool {
+    board.undo()
+    if board.scene.pictures.allSatisfy({ $0.image.content.annotations.isEmpty }) {
+      board.redo()
+      return false
+    }
+    try await expectHidden(key, "undone")
+    return true
+  }
+
+  @Test("Over one image", arguments: cases)
+  func one(key: String, width: CGFloat) async throws {
+    try await add(1, for: key, width: width)
+    hide(0...0, with: key)
+    try await changeEverything(key, images: 1)
+  }
+
+  @Test("Across two images, as one step to undo", arguments: cases)
+  func two(key: String, width: CGFloat) async throws {
+    try await add(2, for: key, width: width)
+    hide(0...1, with: key)
+    #expect(board.scene.pictures.map(\.image.content.annotations.count) == [1, 1])
+    try await expectHidden(key, "drawn")
+    board.undo()
+    #expect(board.scene.pictures.map(\.image.content.annotations.count) == [0, 0])
+    board.redo()
+    try await changeEverything(key, images: 2)
+  }
+
+  @Test("On the image beneath another too", arguments: ["f", "b"])
+  func beneath(key: String) async throws {
+    try await add(2, for: key)
+    // The second lies on the first, with one secret on the other.
+    move(1, by: CGVector(dx: frame(0).minX + 110 - frame(1).minX, dy: 0))
+    let place = CGRect(x: frame(0).minX + 110, y: frame(0).minY + 60, width: 90, height: 70)
+    drag(key, place.origin, CGPoint(x: place.maxX, y: place.maxY))
+    try await expectHidden(key, "drawn")
+    move(1, by: CGVector(dx: 300, dy: 20))
+    try await expectHidden(key, "apart")
+  }
+
+  @Test("While the pointer still draws, and after it moves away", arguments: ["f", "b"])
+  func moving(key: String) async throws {
+    try await add(2, for: key)
+    hide(0...0, with: key)
+    let start = CGPoint(x: frame(0).minX + 150, y: frame(0).minY + 90)
+    board.press(at: start, zoom: 1)
+    // One part for the other image comes and goes.
+    for x in [200.0, 201, 40] {
+      board.drag(to: CGPoint(x: start.x + x, y: start.y), zoom: 1, snaps: false)
+    }
+    board.drag(to: start, zoom: 1, snaps: false)
+    board.release()
+    #expect(board.scene.pictures.map(\.image.content.annotations.count) == [1, 0])
+    #expect(board.scene.pictures[0].image.content.annotations[0].bounds == secrets[0])
+  }
+}
+
+/// How the three tools work beside and above the images.
+@MainActor
+@Suite("Redaction, Filled Rectangle and Spotlight on the Board")
+struct BoardCoveringTests {
+  private let story = BoardStory()
+  private var board: Board { story.board }
+  private var tools: BoardTools { board.tools }
+  private func frame(_ image: Int) -> CGRect { board.scene.pictures[image].frame }
+  private var counts: [Int] { board.scene.pictures.map(\.image.content.annotations.count) }
+
+  private func addFree(_ sizes: [(Int, Int)] = [(200, 200), (200, 200)]) async throws {
+    board.choose(.row)
+    board.choose(.free)
+    try await story.add(sizes)
+  }
+
+  private func drag(_ key: String, _ start: CGPoint, _ end: CGPoint) {
+    #expect(tools.chooseTool(withKey: key))
+    board.press(at: start, zoom: 1)
+    board.drag(to: end, zoom: 1, snaps: false)
+    board.release()
+  }
+
+  private func draw(_ key: String, _ area: CGRect) {
+    drag(key, area.origin, CGPoint(x: area.maxX, y: area.maxY))
+  }
+
+  private func write(_ text: String, at point: CGPoint) {
+    #expect(tools.chooseTool(withKey: "t"))
+    tools.restyle { $0.color = .red }
+    drag("t", point, point)
+    tools.write(text)
+    board.stepBack()
+  }
+
+  /// The pixels of the Export in `area` of the Board.
+  private func pixels(in area: CGRect) async throws -> [KnownImage.Pixel] {
+    let page = board.scene.page
+    let area = area.intersection(page)
+    let rows = try KnownImage.rows(of: await story.cropt.copyBoard())
+    return rows[Int(area.minY - page.minY)..<Int(area.maxY - page.minY)].flatMap {
+      $0[Int(area.minX - page.minX)..<Int(area.maxX - page.minX)]
+    }
+  }
+
+  private func isRed(_ pixel: KnownImage.Pixel) -> Bool {
+    Int(pixel.red) > Int(pixel.green) + 60 && Int(pixel.red) > Int(pixel.blue) + 60
+  }
+
+  @Test("A Redaction hides an arrow between two images, and a later mark shows")
+  func arrow() async throws {
+    try await addFree()
+    let y = frame(0).midY
+    drag("a", CGPoint(x: frame(0).minX + 20, y: y), CGPoint(x: frame(1).midX, y: y))
+    let area = CGRect(x: frame(0).minX + 60, y: y - 40, width: 100, height: 80)
+    #expect(try await pixels(in: area).contains(where: isRed))
+    draw("b", area)
+    #expect(try await !pixels(in: area).contains(where: isRed))
+    // The rest of the arrow stays.
+    #expect(try await pixels(in: area.offsetBy(dx: 110, dy: 0)).contains(where: isRed))
+    // A click there means the Redaction.
+    #expect(board.selectAnnotation(at: CGPoint(x: area.midX, y: y), zoom: 1))
+    board.deleteSelection()
+    #expect(try await pixels(in: area).contains(where: isRed))
+    board.undo()
+    draw("r", area.insetBy(dx: 20, dy: 20))
+    #expect(try await pixels(in: area).contains(where: isRed))
+  }
+
+  @Test("A Redaction hides what another image shows beyond its edge")
+  func besideAnother() async throws {
+    try await addFree()
+    // Beside the second image, and then over the first one.
+    write("SECRET", at: CGPoint(x: frame(1).minX + 40, y: frame(1).maxY + 10))
+    board.select(board.scene.pictures[1].id)
+    board.nudgeSelection(by: CGVector(dx: frame(0).minX - frame(1).minX, dy: -160), at: 0)
+    let area = CGRect(x: frame(0).minX, y: frame(1).maxY + 1, width: 200, height: 100)
+    #expect(try await pixels(in: area).contains(where: isRed))
+    draw("b", area)
+    #expect(try await !pixels(in: area).contains(where: isRed))
+  }
+
+  @Test("A Filled Rectangle hides titles and arrows beside the images")
+  func beside() async throws {
+    try await addFree()
+    let gap = CGRect(
+      x: frame(0).maxX - 50, y: frame(0).midY - 40, width: 100 + frame(1).minX - frame(0).maxX,
+      height: 80)
+    write("SECRET", at: CGPoint(x: frame(0).minX, y: frame(0).maxY + 150))
+    let title = CGRect(x: frame(0).minX - 5, y: frame(0).maxY + 140, width: 300, height: 80)
+    drag(
+      "a", CGPoint(x: frame(0).midX, y: gap.midY), CGPoint(x: frame(1).midX, y: gap.midY))
+    #expect(try await pixels(in: title).contains(where: isRed))
+
+    #expect(tools.chooseTool(withKey: "f"))
+    tools.restyle { $0.color = .black }
+    draw("f", gap)
+    draw("f", title)
+    for area in [gap, title] {
+      #expect(try await pixels(in: area).allSatisfy { [$0.red, $0.green, $0.blue] == [0, 0, 0] })
+    }
+    // Another one on it shows.
+    tools.restyle { $0.color = .red }
+    draw("f", gap.insetBy(dx: 10, dy: 10))
+    #expect(try await pixels(in: gap.insetBy(dx: 10, dy: 10)).allSatisfy(isRed))
+  }
+
+  @Test("A Redaction and a Spotlight beside the images do nothing", arguments: ["b", "s"])
+  func nothing(key: String) async throws {
+    try await addFree()
+    let image = frame(0)
+    draw(key, CGRect(x: image.minX, y: image.maxY + 100, width: 80, height: 50))
+    #expect(counts == [0, 0] && board.scene.overlays.isEmpty)
+    #expect(tools.selectedAnnotation == nil)
+    // No step for it: undo takes the images away.
+    board.undo()
+    #expect(board.scene.pictures.isEmpty)
+    board.redo()
+
+    draw(key, CGRect(x: image.minX + 20, y: image.minY + 20, width: 80, height: 50))
+    #expect(counts == [1, 0])
+    let before = board.scene
+    let start = CGPoint(x: image.minX + 60, y: image.minY + 45)
+    drag("v", start, CGPoint(x: start.x, y: start.y + 400))
+    #expect(board.scene == before)
+  }
+
+  @Test("A Redaction looks the same on a copy and after its image was moved and resized")
+  func sameKey() async throws {
+    try await addFree([(200, 200)])
+    let area = CGRect(x: frame(0).minX + 30, y: frame(0).minY + 30, width: 100, height: 90)
+    draw("b", area)
+    let before = try await pixels(in: frame(0))
+    board.selectAll()
+    board.nudgeSelection(by: CGVector(dx: 70, dy: 30), at: 0)
+    board.resizeSelection(by: 100, at: 10)
+    board.resizeSelection(by: -100, at: 20)
+    #expect(try await pixels(in: frame(0)) == before)
+    board.duplicateSelection()
+    board.nudgeSelection(by: CGVector(dx: 400, dy: 0), at: 30)
+    #expect(try await pixels(in: frame(1)) == before)
+  }
+
+  @Test("A Spotlight darkens its own image only, and shows nothing that is hidden")
+  func spotlight() async throws {
+    try await addFree()
+    let area = CGRect(x: frame(0).minX + 40, y: frame(0).minY + 40, width: 80, height: 80)
+    draw("b", area)
+    let hidden = try await pixels(in: area)
+    let other = try await pixels(in: frame(1))
+    draw("s", area.insetBy(dx: -10, dy: -10))
+    #expect(try await pixels(in: area) == hidden)
+    #expect(try await pixels(in: frame(1)) == other)
+    let corner = CGRect(x: frame(0).minX + 20, y: frame(0).midY, width: 1, height: 1)
+    #expect(try await pixels(in: corner)[0].blue < 40)
+  }
+}

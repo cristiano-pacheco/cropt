@@ -29,18 +29,21 @@ extension BoardContent {
   }
 
   /// The Annotations drawn on this image, from bottom to top. `above` are those above all images.
+  /// What hides a part of the image is always among them, also when it reaches beyond the image.
   func annotations(
     of image: BoardImage.ID, without above: Set<AnnotationID>
   ) -> [any Annotation] {
     annotations.filter {
-      $0.owner == .image(image) && !$0.isCut && !above.contains($0.annotation.id)
+      if $0.annotation.hidesBeneath { return $0.owner == .image(image) || $0.owner == .over(image) }
+      return $0.owner == .image(image) && !$0.isCut && !above.contains($0.annotation.id)
     }
-    .map(\.annotation)
+    .map(\.annotation.onWholePixels)
   }
 
   /// All Annotations in the measures of this image, also those that its crop took away.
   func allAnnotations(of image: BoardImage.ID) -> [any Annotation] {
-    annotations.filter { $0.owner == .image(image) || $0.owner == .over(image) }.map(\.annotation)
+    annotations.filter { $0.owner == .image(image) || $0.owner == .over(image) }
+      .map(\.annotation.onWholePixels)
   }
 
   /// One numbering for the whole Board. As in the Editor, a crop does not change it.
@@ -51,31 +54,53 @@ extension BoardContent {
 
   /// What the Annotations cover, in points of the Board. Null when there is none.
   var annotationBounds: CGRect {
-    annotations.filter { !$0.isCut }.reduce(CGRect.null) {
+    annotations.filter { !$0.isCut && !$0.isClipped }.reduce(CGRect.null) {
       $0.union(onSurface($1).area.applying(BoardSurface.toBoard))
     }
   }
 
   /// The Annotations that lie above all images: those that belong to more than one image or to
-  /// none, and those that the user put on one of these later.
+  /// none, and those that the user put on one of these later. Also what an image shows beyond its
+  /// edge, when the image behind it hides that.
   var annotationsAbove: Set<AnnotationID> {
     var above: Set<AnnotationID> = []
     var areas: [CGRect] = []
-    for one in annotations where !one.isCut {
+    var hidden: [CGRect] = []
+    for (index, one) in annotations.enumerated() where !one.isCut {
       if case .image(let id) = one.owner {
-        // What changes how its image looks has to stay on it.
-        if areas.isEmpty || one.annotation.staysInImage { continue }
+        if one.annotation.staysInImage {
+          // What changes how its image looks has to stay on it. Another colour can lie on what
+          // hides something above the images.
+          guard one.annotation is FilledRectangleAnnotation, !hidden.isEmpty else { continue }
+        }
+        let isHidden = isHiddenBesideImage(index)
         let area = onSurface(one).bounds.applying(BoardSurface.toBoard)
-        guard areas.contains(where: { $0.intersects(area) }) else { continue }
+        let beneath = one.annotation.hidesBeneath ? hidden : areas
+        guard isHidden || beneath.contains(where: { $0.intersects(area) }) else { continue }
         // Another image covers it.
-        if let top = image(at: area.middle), top.id != id { continue }
+        if !isHidden, let top = image(at: area.middle), top.id != id { continue }
         areas.append(area)
       } else {
         areas.append(onSurface(one).bounds.applying(BoardSurface.toBoard))
       }
+      if one.annotation.hidesBeneath, let area = areas.last { hidden.append(area) }
       above.insert(one.annotation.id)
     }
     return above
+  }
+
+  /// Whether the Annotation at `index` reaches beyond its image, to where an image behind that one
+  /// hides it. Drawn with its own image, it would lie on what hides it.
+  private func isHiddenBesideImage(_ index: Int) -> Bool {
+    guard case .image(let id) = annotations[index].owner,
+      let height = images.firstIndex(where: { $0.id == id })
+    else { return false }
+    let area = onSurface(annotations[index]).bounds.applying(BoardSurface.toBoard)
+    guard !images[height].frame.contains(area) else { return false }
+    let behind = Set(images[..<height].map(\.id))
+    return coverings(over: index).contains {
+      behind.contains($0.image) && self.area(of: $0).intersects(area)
+    }
   }
 
   /// The Annotation that the user sees on top at `point` of the surface. An image covers those of
@@ -87,10 +112,26 @@ extension BoardContent {
       }?.annotation.id
     }
     let above = annotationsAbove
-    if let hit = top(where: { above.contains($0.annotation.id) }) { return hit }
     let place = point.applying(BoardSurface.toBoard)
+    // What hides it there is on an image, and is meant instead.
+    let hidden = Set(
+      annotations.indices.filter {
+        above.contains(annotations[$0].annotation.id)
+          && coverings(over: $0).contains { area(of: $0).contains(place) }
+      }.map { annotations[$0].annotation.id })
+    if let hit = top(where: {
+      above.contains($0.annotation.id) && !hidden.contains($0.annotation.id)
+    }) {
+      return hit
+    }
     for image in images.reversed() {
-      if let hit = top(where: { $0.owner == .image(image.id) }) { return hit }
+      let isInside = image.frame.contains(place)
+      if let hit = top(where: {
+        $0.owner == .image(image.id) && (isInside || !$0.isClipped)
+          && !hidden.contains($0.annotation.id)
+      }) {
+        return hit
+      }
       if image.frame.contains(place) { return nil }
     }
     return nil
@@ -103,17 +144,76 @@ extension BoardContent {
   /// user writes it.
   ///
   /// Only another place can change the owner. Another colour or other words do not.
-  mutating func adopt(_ surface: [any Annotation], new: Set<AnnotationID> = []) {
+  ///
+  /// What works on an image only does nothing beside all of them. It goes back to where it was in
+  /// `before`, or away when it is new.
+  mutating func adopt(
+    _ surface: [any Annotation], new: Set<AnnotationID> = [], before: [BoardAnnotation]? = nil
+  ) {
     let old = Dictionary(
       annotations.map { ($0.annotation.id, $0) }, uniquingKeysWith: { first, _ in first })
-    annotations = surface.map { annotation in
-      if !new.contains(annotation.id), let before = old[annotation.id] {
-        let shown = onSurface(before)
-        if shown.isEqual(to: annotation) { return before }
-        if shown.isPlaced(as: annotation) { return owned(annotation, by: before.owner) }
+    let parts = Dictionary(grouping: annotations.filter { $0.partOf != nil }) { $0.partOf }
+    let start = before ?? annotations
+    annotations = surface.flatMap { annotation -> [BoardAnnotation] in
+      let present = parts[annotation.id] ?? []
+      if present.isEmpty, !new.contains(annotation.id), let one = old[annotation.id] {
+        let shown = onSurface(one)
+        if shown.isEqual(to: annotation) { return [one] }
+        if shown.isPlaced(as: annotation) { return [owned(annotation, by: one.owner)] }
       }
-      return owned(annotation, by: owner(at: annotation))
+      guard annotation.hidesBeneath || annotation is SpotlightAnnotation else {
+        return [owned(annotation, by: owner(at: annotation))]
+      }
+      let new = annotation.hidesBeneath ? self.parts(ofHiding: annotation) : lit(by: annotation)
+      if new.isEmpty {
+        if annotation is FilledRectangleAnnotation {
+          return [owned(annotation, by: ownerBesideImages(of: annotation))]
+        }
+        // All of it, when another image got a part meanwhile.
+        return start.filter { $0.annotation.id == annotation.id }
+      }
+      return new.enumerated().map { index, part in
+        var one = owned(part.annotation, by: part.owner)
+        guard index > 0 else { return one }
+        // The same one as before while the user still draws.
+        one.annotation.id =
+          index <= present.count
+          ? present[index - 1].annotation.id : AnnotationID()
+        one.partOf = annotation.id
+        return one
+      }
     }
+  }
+
+  /// Makes each part an Annotation like all others, once the user is done.
+  mutating func finishParts() {
+    for index in annotations.indices { annotations[index].partOf = nil }
+  }
+
+  /// A Spotlight darkens the image that its middle lies on, and no other.
+  private func lit(
+    by annotation: any Annotation
+  ) -> [(annotation: any Annotation, owner: BoardAnnotation.Owner)] {
+    let area = annotation.area.applying(BoardSurface.toBoard)
+    let image =
+      image(at: area.middle)
+      ?? images.last {
+        let common = $0.frame.intersection(area)
+        return common.width > 0 && common.height > 0
+      }
+    return image.map { [(annotation, .image($0.id))] } ?? []
+  }
+
+  /// What a Filled Rectangle that touches no image follows: the image of what it hides, or else the
+  /// nearest one, as a caption does.
+  private func ownerBesideImages(of annotation: any Annotation) -> BoardAnnotation.Owner {
+    let hidden = annotations.last {
+      $0.annotation.id != annotation.id && !$0.isCut && !$0.owner.images.isEmpty
+        && !$0.annotation.staysInImage && onSurface($0).area.intersects(annotation.area)
+    }
+    if let image = hidden?.owner.images.first { return .over(image) }
+    let owner = owner(at: annotation)
+    return owner.images.first.map { .over($0) } ?? .board
   }
 
   private func owned(
@@ -164,7 +264,7 @@ extension BoardContent {
       }
     }
     if let image = touched.first { return own(image) }
-    let nearest = images.map { (image: $0, gap: $0.frame.gap(to: area)) }
+    let nearest = images.map { (image: $0, gap: $0.frame.distance(to: area)) }
       .min { $0.gap < $1.gap }
     guard let nearest, nearest.gap <= Self.captionDistance else { return .board }
     return own(nearest.image)
@@ -179,8 +279,10 @@ extension BoardContent {
     of image: BoardImage.ID, from old: CGRect, to new: CGRect
   ) {
     let (before, after) = (EditorContent(crop: old), EditorContent(crop: new))
-    for index in annotations.indices where annotations[index].owner == .image(image) {
+    for index in annotations.indices {
       let one = annotations[index]
+      let isHiding = one.owner == .over(image) && one.annotation.hidesBeneath
+      guard one.owner == .image(image) || isHiding else { continue }
       if !one.isCut, let distance = one.annotation.area.followingEdges(from: old, to: new) {
         annotations[index].annotation.move(by: distance)
         continue
@@ -270,11 +372,5 @@ extension CGRect {
     let x = distance((minX, maxX), (old.minX, old.maxX), (new.minX, new.maxX))
     let y = distance((minY, maxY), (old.minY, old.maxY), (new.minY, new.maxY))
     return x.isOutside || y.isOutside ? CGVector(dx: x.0, dy: y.0) : nil
-  }
-
-  /// The shortest way between the two.
-  fileprivate func gap(to other: CGRect) -> CGFloat {
-    hypot(
-      max(0, other.minX - maxX, minX - other.maxX), max(0, other.minY - maxY, minY - other.maxY))
   }
 }

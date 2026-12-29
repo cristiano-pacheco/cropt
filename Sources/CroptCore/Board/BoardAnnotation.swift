@@ -7,7 +7,7 @@ struct BoardAnnotation: Sendable {
     /// Its positions are in pixels of that image, as in the Editor.
     case image(BoardImage.ID)
     /// In pixels of that image too. It also reaches over others or beside it, so it lies above all
-    /// images.
+    /// images. A Filled Rectangle also stays on the image itself, for when something covers that.
     case over(BoardImage.ID)
     /// A line from one image to another. Each end is in pixels of its own image and follows that
     /// one. Everything else is in the measures of `BoardSurface`.
@@ -34,6 +34,10 @@ struct BoardAnnotation: Sendable {
   /// Whether it lies in a part of its image that the crop took away. It waits there, unseen, and
   /// returns with a wider crop.
   var isCut = false
+  /// The Annotation that the user still draws, if this is another part of it.
+  var partOf: AnnotationID?
+  /// Whether it shows nothing outside its image.
+  var isClipped: Bool { owner.isOnImage && annotation.staysInImage }
 
   func isSame(as other: Self) -> Bool {
     owner == other.owner && isCut == other.isCut && annotation.isEqual(to: other.annotation)
