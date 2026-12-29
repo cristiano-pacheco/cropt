@@ -202,7 +202,10 @@ extension Board {
     if viewport == old { zoom(.fit) }
   }
 
-  private var page: CGRect { BoardScene.page(around: content.bounds) }
+  /// With all of the image that the user crops.
+  private var page: CGRect {
+    BoardScene.page(around: content.bounds.union(crop?.frame ?? .null))
+  }
 
   /// The bars and the window only hear of what is new.
   private func changeViewport(_ change: (inout BoardViewport) -> Void) {

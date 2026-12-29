@@ -63,11 +63,13 @@ final class BoardSharing {
 
   /// Copies what the Board shows now.
   func copy() async {
+    board.applyCrop()
     await share(.copy, as: .copy) { [copier] in await copier.copy($0, from: .board) }
   }
 
   /// Saves what the Board shows now. A second click during a slow save writes no second file.
   func save() async {
+    board.applyCrop()
     if let image = board.imageID, running.newest(.save, from: .board, image: image) != nil {
       return
     }
@@ -100,7 +102,8 @@ final class BoardSharing {
   /// Makes the image for a drag, away from the main thread.
   func prepareForDragging() async {
     let options = settings.exportOptions
-    guard !board.content.images.isEmpty, !isPreparing else { return }
+    // The pointer only came near, which is no reason to end a crop.
+    guard !board.content.images.isEmpty, !isPreparing, board.crop == nil else { return }
     let snapshot = board.makeSnapshot(at: clock.now)
     if let prepared, prepared.id == snapshot.imageID, prepared.isPrepared(for: options) { return }
     isPreparing = true
@@ -113,6 +116,7 @@ final class BoardSharing {
   /// Gives the file for a drag. macOS cannot wait for it, so what was not prepared is made here and
   /// now.
   func fileForDragging() -> URL? {
+    board.applyCrop()
     guard !board.content.images.isEmpty else { return nil }
     let snapshot = board.makeSnapshot(at: clock.now)
     let ready = prepared.flatMap { $0.id == snapshot.imageID ? $0 : nil }

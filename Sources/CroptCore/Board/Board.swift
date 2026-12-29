@@ -54,6 +54,11 @@ public final class Board {
   /// The Annotations before what the tools are in the middle of, such as a drag or the typing.
   private var annotationsBefore: [BoardAnnotation]?
   private var isChoosingImages = false
+  /// The crop of the chosen image, while the user makes it. The window then shows all of that image
+  /// and gives it the pointer and the keys. The rest of the Board waits.
+  public private(set) var crop: BoardCrop? {
+    didSet { updateSummary() }
+  }
   /// Whether the Board is taking over what the tools changed.
   private var isAdopting = false
   /// The only history of the Board. What changes an image or an Annotation records here too, with
@@ -116,6 +121,8 @@ public final class Board {
   /// Tells the flat image of what is here now from others, or `nil` when nobody started to export
   /// it. It compares the scenes, so no change has to report itself, and undoing one counts too.
   var imageID: Export.ID? {
+    // The user would lose the crop they are making.
+    if crop?.changesImage == true { return nil }
     let scene = scene
     return versions.first { $0.scene == scene }?.id
   }
@@ -133,7 +140,8 @@ public final class Board {
 
   private func updateSummary() {
     let new = BoardSummary(
-      content, selection: selection, annotation: tools.selectedAnnotation?.id)
+      content, selection: selection, annotation: tools.selectedAnnotation?.id,
+      isCropping: crop != nil)
     if new != summary { summary = new }
   }
 
@@ -161,6 +169,11 @@ public final class Board {
     annotationsBefore = nil
     content = version
     selection.formIntersection(version.images.map(\.id))
+    // What the crop took away again shows no handles.
+    let selected = tools.selectedAnnotation?.id
+    if version.annotations.contains(where: { $0.isCut && $0.annotation.id == selected }) {
+      tools.deselect()
+    }
     followContent()
   }
 
@@ -177,6 +190,7 @@ public final class Board {
 
   /// Arranges all images in `layout`, and also the ones that come later.
   public func choose(_ layout: BoardLayout) {
+    applyCrop()
     // Nothing moves, so there would be nothing to see when it is undone.
     guard !content.images.isEmpty else { return BoardPlacement.choose(layout, in: &content) }
     change { BoardPlacement.choose(layout, in: &$0) }
@@ -184,6 +198,7 @@ public final class Board {
 
   /// Puts `background` beneath all images.
   public func setBackground(_ background: BoardBackground) {
+    applyCrop()
     change { $0.background = background }
   }
 
@@ -194,16 +209,50 @@ public final class Board {
     change { BoardPlacement.remove(Set($0.images.map(\.id)), from: &$0) }
   }
 
+  // MARK: The crop
+
+  /// Lets the user crop the chosen image, when it is the only one. All of it comes back meanwhile.
+  public func startCrop() {
+    guard !isBusy, let image = onlySelected else { return }
+    lastNudge = nil
+    crop = BoardCrop(image, in: content, board: self, settings: settings)
+    if !isPageInWindow { followContent() }
+  }
+
+  /// Keeps the crop that the user is making, if there is one.
+  public func applyCrop() { crop?.applyCrop() }
+
+  /// Takes over what `crop` became. A cancelled one is as it was before.
+  func cropEnded(_ crop: BoardCrop) {
+    guard crop === self.crop else { return }
+    self.crop = nil
+    if crop.changesImage {
+      change {
+        BoardPlacement.crop(
+          crop.imageID, to: crop.content.crop, ratio: crop.content.cropRatio, in: &$0)
+      }
+    } else {
+      followContent()
+    }
+    // Not at once: a double-click may have ended it, and nothing should move under the pointer.
+    typingEnded()
+  }
+
   // MARK: Undo
 
   /// Whether there is a change to undo.
-  public var canUndo: Bool { tools.canUndoUnfinished ?? !history.earlier.isEmpty }
+  public var canUndo: Bool {
+    crop?.canUndoUnfinished ?? tools.canUndoUnfinished ?? !history.earlier.isEmpty
+  }
   /// Whether there is a change to redo.
-  public var canRedo: Bool { tools.canRedoUnfinished ?? !history.later.isEmpty }
+  public var canRedo: Bool {
+    crop?.canRedoUnfinished ?? tools.canRedoUnfinished ?? !history.later.isEmpty
+  }
 
-  /// Takes the last change back. During a drag or while typing, takes back only that.
+  /// Takes the last change back. During a drag, a crop or while typing, takes back only that.
   public func undo() {
     lastNudge = nil
+    if crop?.undoUnfinished() == true { return }
     if running != nil { return cancelDrag() }
     if tools.undoUnfinished() { return }
     if let previous = history.undo(from: content) { show(previous) }
@@ -212,6 +261,7 @@ public final class Board {
   /// Makes the last undone change again.
   public func redo() {
     lastNudge = nil
+    if crop?.redoUnfinished() == true { return }
     guard canRedo, !isBusy, !tools.redoUnfinished(), let next = history.redo(from: content) else {
       return
     }
@@ -246,10 +296,12 @@ public final class Board {
     selection = [order[index]]
   }
 
-  /// Leaves what the user is doing, one thing at a time: the typing, then the drag, then the tool,
-  /// then the selection.
+  /// Leaves what the user is doing, one thing at a time: the typing, then the drag, then the crop,
+  /// then the tool, then the selection.
   public func stepBack() {
-    if running != nil {
+    if let crop {
+      crop.stepBack()
+    } else if running != nil {
       cancelDrag()
     } else if selection.isEmpty {
       tools.stepBack()
@@ -360,9 +412,11 @@ public final class Board {
   // All points are in points of the Board.
 
   /// Whether the user holds something, or draws an area to choose images.
-  public var isDragging: Bool { running?.isMoving == true || tools.isDragging }
-  /// Whether the pointer holds something, also when it has not moved yet.
-  private var isBusy: Bool { running != nil || tools.isDragging }
+  public var isDragging: Bool {
+    running?.isMoving == true || tools.isDragging || crop?.isDragging == true
+  }
+  /// Whether the pointer holds something, also when it has not moved yet, or the user crops.
+  private var isBusy: Bool { running != nil || tools.isDragging || crop != nil }
   /// The images that follow the pointer over a tidy layout, and where each one is. Their frames in
   /// `scene` are the places where they will land.
   public var lifted: [BoardImage.ID: CGRect] { running?.lifted ?? [:] }
@@ -378,7 +432,7 @@ public final class Board {
   /// The corners from which the chosen image can be resized. In rows only the one that is free to go
   /// somewhere: the rows hold the others. While images move they would only be in the way.
   public var corners: [BoxHandle] {
-    guard onlySelected != nil, held.isEmpty, lifted.isEmpty else { return [] }
+    guard crop == nil, onlySelected != nil, held.isEmpty, lifted.isEmpty else { return [] }
     return content.layout.isTidy
       ? [.bottomRight] : [.topLeft, .topRight, .bottomRight, .bottomLeft]
   }
@@ -402,6 +456,7 @@ public final class Board {
   /// Starts a click or a drag. With `extending`, it adds to the selection or takes away from it.
   /// `zoom` is how many points on screen one of the Board has now.
   public func press(at point: CGPoint, zoom: CGFloat, extending: Bool = false) {
+    applyCrop()
     cancelDrag()
     lastNudge = nil
     if pressTools(at: point, zoom: zoom) { return }
@@ -676,10 +731,16 @@ public struct BoardSummary: Equatable, Sendable {
   public private(set) var isSelectionInFront = false
   /// The same for the bottom.
   public private(set) var isSelectionAtBack = false
+  /// Whether the crop tool has one image to work on.
+  public private(set) var canCrop = false
 
   init() {}
 
-  init(_ content: BoardContent, selection: Set<BoardImage.ID>, annotation: AnnotationID?) {
+  init(
+    _ content: BoardContent, selection: Set<BoardImage.ID>, annotation: AnnotationID?,
+    isCropping: Bool
+  ) {
+    canCrop = selection.count == 1 && !isCropping
     isEmpty = content.images.isEmpty
     layout = BoardPlacement.shownLayout(of: content)
     background = content.background

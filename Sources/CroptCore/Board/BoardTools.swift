@@ -26,6 +26,21 @@ public final class BoardTools: ImageEditing {
 
   override var tools: [EditorTool] { Self.all }
 
+  override public func choose(_ tool: EditorTool) {
+    board?.applyCrop()
+    super.choose(tool)
+  }
+
+  /// The key of the crop tool crops the chosen image.
+  @discardableResult
+  override public func chooseTool(withKey key: String) -> Bool {
+    guard !isTyping, key.lowercased() == String(EditorTool.crop.key) else {
+      return super.chooseTool(withKey: key)
+    }
+    board?.startCrop()
+    return board?.crop != nil
+  }
+
   override func topmost(at point: CGPoint, tolerance: CGFloat) -> (any Annotation)? {
     content.annotation(board?.content.annotation(at: point, tolerance: tolerance))
   }
