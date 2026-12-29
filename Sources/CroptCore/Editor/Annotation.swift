@@ -137,6 +137,8 @@ public struct AnnotationCanvas {
   public let imageBounds: CGRect
   /// Every Annotation, from bottom to top, including the one being drawn.
   public let annotations: [any Annotation]
+  /// See `EditorContent.counterNumbers`.
+  let counterNumbers: [AnnotationID: Int]
   /// All that a Redaction may know about what it hides.
   let redactions: RedactionColors
   let makePixelsBeneath: (CGRect) -> CGImage?

@@ -10,6 +10,9 @@ public struct EditorContent: Equatable, Sendable {
   public internal(set) var cropRatio = CropRatio.free
   /// The Annotations, from bottom to top.
   public var annotations: [any Annotation] = []
+  /// The numbers of the Counters where there are others that this content does not have, as on the
+  /// Board. A Counter that is not here gets its place among those of `annotations`.
+  var counterNumbers: [AnnotationID: Int] = [:]
 
   init(crop: CGRect) {
     self.crop = crop
@@ -44,7 +47,7 @@ public struct EditorContent: Equatable, Sendable {
 
   /// Whether both give the same Export. The crop's ratio alone changes no pixels.
   func looksSame(as other: EditorContent) -> Bool {
-    crop == other.crop && hasSameAnnotations(as: other)
+    crop == other.crop && hasSameAnnotations(as: other) && counterNumbers == other.counterNumbers
   }
 
   /// Whether the Annotations are the same, in the same order.

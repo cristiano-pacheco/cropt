@@ -419,7 +419,7 @@ public class ImageEditing {
     else { return nil }
     context.translateBy(x: 0, y: size.height * scale)
     context.scaleBy(x: scale, y: -scale)
-    renderer.drawExample(example, in: context)
+    renderer.drawAlone(example, in: context)
     return context.makeImage()
   }
 
