@@ -7,7 +7,7 @@ import SwiftUI
 /// It also answers the main menu's items, such as Copy and Save.
 @MainActor
 final class BoardWindow: NSWindow, NSWindowDelegate {
-  private static let smallestSize = CGSize(width: 1070, height: 500)
+  private static let smallestSize = CGSize(width: 1080, height: 500)
 
   private let board: Board
   private let dragOut: DragOutHandlers
