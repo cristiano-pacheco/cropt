@@ -33,9 +33,10 @@ Scenario("Draw an arrow and save it") { user in
 - Points are pixels of the image, from the top left corner. Every screen pixel has its own colour, so an image that is one pixel off fails.
 - Find a control by the name VoiceOver says. `"Arrow"` also finds "Arrow (A)". A control without a name is a bug in the app.
 - Choose from a menu with `click("100%", in: editor, choosing: "200%")`. Answer a question with `user.answer("Quit and lose 1 capture?", .no)`. A question nobody expects is a failure.
+- `User+Gestures` has the trackpad and the wheel, such as `user.pinch(by:at:in:)`.
 - Check what leaves the app: the file, the clipboard, the drop. Check a window only when nothing leaves.
 - Every action returns once the main thread is idle. For later work use `user.wait(for:until:)`, and for the app's clock `user.letTimePass`. Never wait for a fixed time.
-- Cropt quits at the end. If a Capture is then nowhere else, say `user.capturesToLose = 1`.
+- Cropt quits at the end. If a Capture is then nowhere else, say `user.capturesToLose = 1`. For a Board that was not kept, say `user.losesBoard = true`.
 - A covered window cannot be clicked. Bring it to the front first.
 - If a scenario fails and then passes, the scenario or the app has a bug. Look for it with `--rounds 50`.
 - Put a bug that another ticket will repair in `user.knownFailure`, with part of today's message. It fails once the bug is gone, so the mark gets removed.

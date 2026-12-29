@@ -36,13 +36,27 @@ final class User {
   /// How many Captures the user knowingly loses at the end of the scenario, because they are nowhere
   /// else. Cropt has to ask about exactly these.
   var capturesToLose = 0
+  /// Whether the user also knowingly loses what is on the Board.
+  var losesBoard = false
 
   /// Pictures that are not as approved. `finish` stops the scenario for them.
   var pictureProblems: [String] = []
   /// Which references to replace instead of comparing with them.
   var approval: Approval?
 
-  enum MouseButton { case left, right }
+  enum MouseButton {
+    case left, right, middle
+
+    fileprivate var events:
+      (down: NSEvent.EventType, drag: NSEvent.EventType, up: NSEvent.EventType)
+    {
+      switch self {
+      case .left: (.leftMouseDown, .leftMouseDragged, .leftMouseUp)
+      case .right: (.rightMouseDown, .rightMouseDragged, .rightMouseUp)
+      case .middle: (.otherMouseDown, .otherMouseDragged, .otherMouseUp)
+      }
+    }
+  }
 
   /// How long to wait for something that should happen by itself.
   private static let patience = Duration.seconds(8)
@@ -253,8 +267,10 @@ final class User {
   // MARK: The pointer
   // Places are on the screen, measured from its bottom left corner.
 
-  func drag(from start: CGPoint, to end: CGPoint, in window: NSWindow) async {
-    press(at: start, in: window)
+  func drag(
+    from start: CGPoint, to end: CGPoint, in window: NSWindow, button: MouseButton = .left
+  ) async {
+    press(at: start, in: window, button: button)
     move(to: end)
     release()
     await settle()
@@ -287,7 +303,7 @@ final class User {
     if count == 1 { actionCount += 1 }
     clickNumber += 1
     guard !activate(window, at: point) else { return }
-    addMouse(button == .left ? .leftMouseDown : .rightMouseDown, at: point)
+    addMouse(button.events.down, at: point)
   }
 
   /// Moves the pointer in a few steps, as macOS reports a drag.
@@ -297,7 +313,7 @@ final class User {
     for step in 1...8 {
       let part = CGFloat(step) / 8
       addMouse(
-        pressed.button == .left ? .leftMouseDragged : .rightMouseDragged,
+        pressed.button.events.drag,
         at: CGPoint(
           x: start.x + (point.x - start.x) * part, y: start.y + (point.y - start.y) * part))
     }
@@ -305,7 +321,7 @@ final class User {
 
   func release() {
     guard let pressed else { return }
-    addMouse(pressed.button == .left ? .leftMouseUp : .rightMouseUp, at: lastPlace)
+    addMouse(pressed.button.events.up, at: lastPlace)
     self.pressed = nil
   }
 
@@ -354,7 +370,7 @@ final class User {
         type: type,
         make: { [weak window] in
           guard let window, window.isVisible else { return nil }
-          let isUp = [.leftMouseUp, .rightMouseUp].contains(type)
+          let isUp = [.leftMouseUp, .rightMouseUp, .otherMouseUp].contains(type)
           return NSEvent.mouseEvent(
             with: type, location: window.convertPoint(fromScreen: point), modifierFlags: modifiers,
             timestamp: time, windowNumber: window.windowNumber, context: nil,

@@ -10,21 +10,23 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
   private static let smallestSize = CGSize(width: 940, height: 500)
 
   private let board: Board
+  private let dragOut: DragOutHandlers
   private let perform: (BoardAction) -> Void
   private let dropTarget: BoardDropTarget
   private let canvas: BoardCanvas
   private let dropFrame = BoardDropFrame()
-  private let viewState = BoardViewState()
+  private var viewState: BoardViewState { canvas.viewState }
   private var emptyState: NSView?
   private var buttons: WindowButtons?
   private var updates: Task<Void, Never>?
 
   /// Opens in the middle of `screen`. `drops` is what the user can drop on it.
   init(
-    board: Board, screen: NSScreen?, drops: [BoardDrop],
+    board: Board, screen: NSScreen?, drops: [BoardDrop], dragOut: DragOutHandlers,
     perform: @escaping (BoardAction) -> Void
   ) {
     self.board = board
+    self.dragOut = dragOut
     dropTarget = BoardDropTarget(drops)
     self.perform = perform
     canvas = BoardCanvas(board: board)
@@ -56,7 +58,10 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
 
   private func layOutContent() {
     let topBar = host(BoardTopBar(board: board, view: viewState, perform: perform))
-    let bottomBar = host(BoardBottomBar(board: board, perform: perform))
+    let bottomBar = host(
+      BoardBottomBar(
+        board: board, view: viewState, zoom: { [weak canvas] in canvas?.zoom($0) },
+        dragOut: dragOut, perform: perform))
     let emptyState = host(BoardEmptyState(board: board, view: viewState, perform: perform))
     emptyState.sizingOptions = [.intrinsicContentSize]
     self.emptyState = emptyState
@@ -101,7 +106,7 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
   /// Shows every change, whoever made it.
   private func followBoard() {
     let changes = Observations { [board] in
-      _ = (board.content, board.selection, board.lifted, board.marquee)
+      _ = (board.content, board.selection, board.lifted, board.marquee, board.viewport)
     }
     updates = Task { [weak self] in
       for await _ in changes {
@@ -152,6 +157,9 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
     [.fullScreen, .autoHideMenuBar, .autoHideDock, .autoHideToolbar]
   }
 
+  /// The user can now let go of a key that nobody here hears of.
+  func windowDidResignKey(_ notification: Notification) { canvas.isSpaceDown = false }
+
   // MARK: Main menu
 
   @objc func addImages(_ sender: Any?) { perform(.add) }
@@ -163,6 +171,10 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
   @objc func redo(_ sender: Any?) { board.redo() }
   @objc func duplicate(_ sender: Any?) { board.duplicateSelection() }
   @objc override func selectAll(_ sender: Any?) { board.selectAll() }
+  @objc func zoomIn(_ sender: Any?) { canvas.zoom(.larger) }
+  @objc func zoomOut(_ sender: Any?) { canvas.zoom(.smaller) }
+  @objc func zoomToActualSize(_ sender: Any?) { canvas.zoom(.exactly(1)) }
+  @objc func zoomToFit(_ sender: Any?) { canvas.zoom(.fit) }
 
   override func validateMenuItem(_ item: NSMenuItem) -> Bool {
     switch item.action {

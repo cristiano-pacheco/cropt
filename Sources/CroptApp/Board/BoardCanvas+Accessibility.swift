@@ -13,7 +13,7 @@ extension BoardCanvas {
       elements[picture.id] = element
       element.setAccessibilityLabel("Image \(index + 1) of \(shown.count)")
       element.setAccessibilitySelected(board.selection.contains(picture.id))
-      let frame = picture.frame.applying(place)
+      let frame = board.viewport.windowRect(of: picture.frame)
       element.setAccessibilityFrameInParentSpace(
         // The accessibility of macOS measures from the bottom left corner.
         CGRect(

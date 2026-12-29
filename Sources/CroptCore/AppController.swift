@@ -188,8 +188,8 @@ public final class AppController {
       clock: clock)
     self.boardWindow = boardWindow
     boardSharing = BoardSharing(
-      board: board, copier: copier, saver: saver, messages: messages, running: running,
-      clock: clock)
+      board: board, copier: copier, saver: saver, files: files, settings: settings,
+      messages: messages, running: running, kept: kept, clock: clock)
     self.tallestScrollingCapture = tallestScrollingCapture
     settings.whenChanged = { [weak self] in self?.applySettings() }
   }
@@ -260,6 +260,7 @@ public final class AppController {
     case .showEditor(let id):
       await quickAccess.showEditor(id)
     case .openBoard:
+      if !boardWindow.isOpen { board.zoom(.fit) }
       boardWindow.show(board)
     case .addAllToBoard:
       await quickAccess.addAllToBoard()
@@ -555,6 +556,35 @@ public final class AppController {
     }
   }
 
+  /// Gets the image of the Board ready, because a drag has to start at once and a large image takes
+  /// a moment. Call it when the user is likely to drag.
+  public func prepareBoardForDragging() async {
+    await boardSharing.prepareForDragging()
+  }
+
+  /// Writes all of the Board, as one image, to a temporary file that the user can drag into another
+  /// app.
+  ///
+  /// Returns `nil` when the Board is empty, and also when the file could not be written. Then it
+  /// tells the user. When the drag ends, call `boardWasDropped` if another app took the file, and
+  /// `boardDragWasCancelled` if not.
+  public func fileForDraggingBoard() -> URL? {
+    boardSharing.fileForDragging()
+  }
+
+  /// Remembers that another app took the file from `fileForDraggingBoard`, and keeps it for 10
+  /// minutes. The Board stays open.
+  public func boardWasDropped() async {
+    files.fileWasDropped(from: .board)
+    await quickAccess.deleteUnusedFiles()
+  }
+
+  /// Deletes the file from `fileForDraggingBoard`, because no app took it.
+  public func boardDragWasCancelled() async {
+    files.boardDragWasCancelled()
+    await quickAccess.deleteUnusedFiles()
+  }
+
   /// Adds the images that the user dropped on the Board, in this order. Tells the user which ones
   /// could not be read. Returns when all are there.
   public func dropOnBoard(_ images: [IncomingImage]) async {
@@ -574,20 +604,23 @@ public final class AppController {
 
   /// Whether Cropt has to wait for `mayQuit` before it ends. When not, it can end at once.
   public var needsTimeToQuit: Bool {
-    !isQuitting && (!running.isEmpty || unkeptCaptures > 0)
+    !isQuitting && (!running.isEmpty || unkeptCaptures > 0 || boardSharing.wouldBeLost)
   }
 
   /// Waits for the running copies, saves and After-Capture Actions, so nothing is cut short. Then
-  /// it asks once about all images that are nowhere else, also those edited after they left Cropt.
+  /// it asks once about all images that are nowhere else, also those edited after they left Cropt,
+  /// and about the Board.
   /// Returns whether Cropt may end now.
   ///
   /// When something fails, the user was told and Cropt stays open, because its image is nowhere
   /// else.
   public func mayQuit() async -> Bool {
     guard await running.finishAll() else { return false }
-    let lost = unkeptCaptures
-    if lost > 0 {
-      guard await messages.present(.quittingLosesCaptures(lost)) else { return false }
+    let (captures, board) = (unkeptCaptures, boardSharing.wouldBeLost)
+    if captures > 0 || board {
+      guard await messages.present(.quittingLoses(captures: captures, board: board)) else {
+        return false
+      }
       // A save can start while the user reads the question.
       guard await running.finishAll() else { return false }
     }

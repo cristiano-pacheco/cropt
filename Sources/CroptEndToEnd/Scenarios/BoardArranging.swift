@@ -101,6 +101,7 @@ extension Scenario {
       await user.pressCommand("a")
       await user.pressCommand("d")
       try check(board.imagesOnBoard.count, is: 6, "the images after ⌘D for all")
+      user.losesBoard = true
     },
 
     Scenario("Resize an image on the Board, and snap it to its neighbours") { user in
@@ -175,6 +176,7 @@ extension Scenario {
         await user.click(at: board.imagesOnBoard[2].frame.center, in: board)
         try check(board.selectedImages, is: [2], "the image under a click during the movement")
       }
+      user.losesBoard = true
     },
 
     Scenario("Images at rest on the Board stay at rest") { user in
@@ -196,6 +198,7 @@ extension Scenario {
           board.startsOfFlights.subtracting(starts), is: [],
           "the movements that a click starts in \(layout)")
       }
+      user.losesBoard = true
     },
 
     Scenario("The first image after an empty Board has its own size") { user in
@@ -212,6 +215,7 @@ extension Scenario {
       await user.press(.delete)
       try await user.addToBoard(["small.png"], in: board, count: 1)
       try check(board.imagesOnBoard[0].frame.size, is: small, "the size on screen")
+      user.losesBoard = true
     },
 
     Scenario("Pictures of arranging the Board", showing: .light) { user in
@@ -254,6 +258,7 @@ extension Scenario {
       await user.settle()
       try await user.checkPicture(of: board, as: "board/area")
       user.release()
+      user.losesBoard = true
     },
 
     Scenario("Pictures of resizing and snapping on the Board", showing: .light) { user in
@@ -307,6 +312,7 @@ extension Scenario {
         }
       }
       Evidence.save(report.joined(separator: "\n"), as: "measures")
+      user.losesBoard = true
     },
   ]
 }

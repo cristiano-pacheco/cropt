@@ -38,7 +38,7 @@ Copying, saving and dropping close the Thumbnail and its Editor, unless that is 
 - **Pixels per point.** The Export has as many as the sharpest image. So a scan at 300 pixels per inch makes the whole Export large.
 - **Colours.** When all images have the same colour profile, the Export has it too. Otherwise it is Display P3, which holds every colour that a Mac's own displays can show.
 - **Too large.** `BoardRenderer` knows the limits. Beyond them Cropt shows a message and makes nothing, because a smaller or cut image would surprise the user.
-- The name of a file has the time of the Export. The Board stays open after every way out, whatever the setting for Thumbnails says. Closing its window keeps what is on it until Cropt quits.
+- The name of a file has the time of the Export. The Board stays open after every way out, whatever the setting for Thumbnails says. Closing its window never asks, and keeps what is on it until Cropt quits.
 
 ## Captures on the Board
 
@@ -50,10 +50,12 @@ The menu of a Thumbnail adds its Capture or all open ones, the menu bar menu add
 
 ## Quitting
 
-Quitting waits for running work, then asks once about every Capture that would be lost. `RunningWork` holds that work, so run anything slow that may hold the only copy of an image through `RunningWork.run`. `KeptImages` knows which images are safe.
+Quitting waits for running work, then asks once about every Capture that would be lost, and about the Board. `RunningWork` holds that work, so run anything slow that may hold the only copy of an image through `RunningWork.run`. `KeptImages` knows which images are safe.
 
 - A Capture is safe when the user saved it, dropped it into another app, or copied it as an image. The clipboard keeps the image after Cropt quits.
 - It is not safe when it was only copied as a file, only pinned, or is still being prepared. A Scrolling Capture that has its first image is not safe either. An image edited after it was saved counts again.
+- The same makes the Board safe. Sharing it does not make the Captures on it safe. An empty Board never counts.
+- `Board.imageID` compares what the Board shows now with every version that was exported. So a new kind of change counts by itself, and undoing it makes the Board safe again. For this, everything the Export shows has to be in `BoardScene`, and nothing that only the window shows.
 
 ## Export options
 
@@ -89,9 +91,10 @@ These files hold Captures, so Cropt deletes each one as early as it can:
 
 | File | Deleted |
 | --- | --- |
-| Dragged, but not dropped into an app | When its Thumbnail closes |
+| Dragged from a Capture, but not dropped into an app | When its Thumbnail closes |
+| Dragged from the Board, but not dropped into an app | When the drag ends |
 | Dropped into another app | 10 minutes after the drop. Cropt cannot know when the other app has read it. |
-| Copied | When its Thumbnail is closed and the clipboard no longer offers it |
+| Copied | When the clipboard no longer offers it, and its Thumbnail is closed if it has one |
 | Copied from the Board | When the clipboard no longer offers it |
 | Copied and dropped | At the later of the two, up to 10 minutes after the clipboard stops offering it |
 | Written by another app during a drop on the Board | As soon as Cropt has read it |

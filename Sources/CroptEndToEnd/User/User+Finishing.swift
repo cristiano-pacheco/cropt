@@ -14,9 +14,13 @@ extension User {
       // The files that other apps took stay for 10 minutes.
       try await letTimePass(.seconds(600))
       quit()
+      var lost: [String] = []
       if capturesToLose > 0 {
-        let captures = capturesToLose == 1 ? "1 capture" : "\(capturesToLose) captures"
-        try await answer("Quit and lose \(captures)?", .yes)
+        lost.append(capturesToLose == 1 ? "1 capture" : "\(capturesToLose) captures")
+      }
+      if losesBoard { lost.append("the Board") }
+      if !lost.isEmpty {
+        try await answer("Quit and lose \(lost.joined(separator: " and "))?", .yes)
       }
       try await wait(for: "Cropt to quit, without another question") { hasQuit }
     }

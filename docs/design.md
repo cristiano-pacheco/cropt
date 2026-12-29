@@ -29,9 +29,15 @@ Before you call a new window or control finished, look at it in each of these st
 - `BoardScene` says where everything is, how large, and with which corners and shadow. The window shows it with one Core Animation layer for each image, because drawing all of them again takes longer than a frame. `BoardRenderer` draws the Export from it. Put whatever is new to see in `BoardScene`, or the two will differ.
 - A layer shows `BoardImage.flat`, made once away from the main thread. Never call `AnnotatedImage.draw` for each frame of the window, because it makes a flat copy at full size every time.
 - The white page beneath the images is the whole Export, with its margin. Only the shadow around the page belongs to the window.
-- 100% is one point on the Board for one on the screen, because images have different pixels per point. The page is never enlarged to fill the window.
+- 100% is one point on the Board for one on the screen, because images have different pixels per point. The page is never enlarged to fill the window. The keys, steps and limits are those of the Editor.
+- `BoardViewport` says which part the window shows, and is the only conversion between the window and the Board. Zooming and panning change one transform and draw no image again. They never change the Export.
+- The Board opens fitted and stays so while the window changes its size, until the user zooms or pans. After that it moves by itself only when new images arrive, to show them, or when no image would be left in the window. A plain drag never pans: Space, the middle button and two fingers do.
+- Two fingers, the middle button, and Space with a drag pan. A plain drag does not, unlike in the Editor. Part of the images always stays in the window, because an empty surface says nothing about the way back.
+- The keys and the bar glide to the new zoom, so the user sees where they are. The pointer and the trackpad change it at once.
 - A small image gets smaller corners, or they would cut away its content.
 - An empty Board says what to do, and its blue button adds images. After that the blue button is Copy.
+- The bottom bar has the layouts in its middle, so Drag out shows only its grip in a narrow window. Undo, Redo and Delete are on the left, as in the Editor. The ways out are on the right.
+- A bar without a control at first needs an `onHover` of its own, or SwiftUI never tells the controls that come later about the pointer.
 - The user can drop images anywhere on the window. While the Board would take what the pointer holds, the empty Board turns blue, and later a blue line goes around the images. Without that sign, a drop does nothing.
 - `BoardDropTarget` asks each `BoardDrop` in turn whether it wants a drag. To accept another kind of thing, add a `BoardDrop`, before `.images` if it also has a file. A Capture has a kind of its own, `.captures`. The Board never takes a drag that began in its own window, or its finished image would land on itself.
 - Paste is never disabled, because Cropt would have to look at the clipboard to know.
@@ -48,9 +54,8 @@ Before you call a new window or control finished, look at it in each of these st
 
 - The others only move when that place still holds after they did, and after the pointer went 8 points further. Without this they jump to and fro.
 - Sizes stay the same until the user lets go, or the rows would run away from the pointer.
-- The page never moves while the user drags. It is fitted again only when images came, another layout was chosen or a part would be outside.
+- The page never moves while the user drags. After the drop, and after every other change, `Board.followContent` fits it again if it was fitted. Arrow keys do that only when a part would be outside, or an image in Free would seem to stand still.
 - A drag over the empty surface selects, unlike in the Editor, where it pans.
-- Every position goes through `BoardCanvas.place`, which turns points of the Board into points of the view.
 
 **Resizing.** A corner of the only selected image resizes it, always in proportion, and never below a size that can still be taken hold of. On small images the reach of the corners shrinks, so the middle stays free to move them.
 

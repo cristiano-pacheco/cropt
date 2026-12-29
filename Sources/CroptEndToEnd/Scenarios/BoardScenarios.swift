@@ -98,16 +98,18 @@ extension Scenario {
       try await user.answer("Cropt could not copy the Board", .no)
       _ = try await user.control("Copy", in: board)
       user.mac.clipboard.refusesImages = false
+      user.losesBoard = true
     },
 
     Scenario("Send all Captures to the Board from the menu of a Thumbnail") { user in
       try user.mac.settings.set(.closesAfterExport, to: false)
       let scale = Int(user.mac.screen.scale)
       let first = try await user.captureArea(CGRect(x: 100, y: 100, width: 200, height: 160))
-      _ = try await user.captureArea(CGRect(x: 400, y: 200, width: 120, height: 100))
+      // As high as the first one, or the rows of the Board would make one of them smaller.
+      _ = try await user.captureArea(CGRect(x: 400, y: 200, width: 120, height: 160))
       let editor = try await user.edit()
       try await editor.choose("Redaction")
-      try await editor.drag(from: .zero, to: CGPoint(x: 120 * scale, y: 100 * scale))
+      try await editor.drag(from: .zero, to: CGPoint(x: 120 * scale, y: 160 * scale))
       try await user.click("Copy", in: editor)
       let edited = try await user.copiedPicture()
 
@@ -117,7 +119,7 @@ extension Scenario {
       try check(board.isKeyWindow, "the Board has the keyboard")
       try check(
         board.imagesOnBoard.map(\.frame.size),
-        is: [CGSize(width: 200, height: 160), CGSize(width: 120, height: 100)],
+        is: [CGSize(width: 200, height: 160), CGSize(width: 120, height: 160)],
         "the sizes on screen")
       try await user.wait(for: "both Thumbnails") { user.thumbnails.count == 2 }
       await user.pressCommand("s")
@@ -163,6 +165,7 @@ extension Scenario {
       board.setContentSize(board.contentMinSize)
       await user.settle()
       try await user.checkPicture(of: board, as: "board/smallest")
+      user.losesBoard = true
     },
   ]
 }

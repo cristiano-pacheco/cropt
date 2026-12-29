@@ -286,7 +286,8 @@ extension Scenario {
         ("copy", AppMessage.copyFailed(.thumbnail(.init(number: 1)))),
         ("save", .saveFailed(.board)),
         ("unreadable", .unreadableImages(["a.txt", "b.txt"], others: 1)),
-        ("too large", .boardTooLarge), ("quit", .quittingLosesCaptures(2)),
+        ("too large", .boardTooLarge), ("quit", .quittingLoses(captures: 2, board: true)),
+        ("quit board", .quittingLoses(captures: 0, board: true)),
       ] {
         let alert = MessageWindow.alert(for: message)
         alert.window.appearance = NSAppearance(named: .aqua)

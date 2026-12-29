@@ -8,7 +8,8 @@ extension Scenario {
   static let boardIncoming = [
     Scenario("Drop files from Finder on the Board") { user in
       let first = try picture(200, 160)
-      let second = try picture(120, 100)
+      // As high as the first one, or the rows of the Board would make one of them smaller.
+      let second = try picture(120, 160)
       try user.writeImage(first, as: "z.png", pixelsPerPoint: 1)
       try user.writeImage(second, as: "a.png", pixelsPerPoint: 1)
       try Data("no image".utf8).write(
@@ -30,7 +31,7 @@ extension Scenario {
       await user.pressCommand("c")
       let copy = try await user.copiedPicture()
       try check(copy.width, is: 48 + 200 + 24 + 120 + 48, "the width")
-      let inside = CGRect(x: 12, y: 12, width: 96, height: 76)
+      let inside = CGRect(x: 12, y: 12, width: 96, height: 136)
       try check(
         copy.cropped(to: inside.offsetBy(dx: 48, dy: 48)), is: first.cropped(to: inside),
         "the first image")
@@ -42,6 +43,7 @@ extension Scenario {
       try await user.drop(TestDrag(user.files("notes.txt", "a.png")), on: board)
       try await user.answer("Cropt could not add “notes.txt”", .no)
       try await user.waitForImages(3, on: board)
+      user.losesBoard = true
     },
 
     Scenario("Drop images from another app on the Board") { user in
@@ -82,6 +84,7 @@ extension Scenario {
       let refused = TestDrag([movie])
       try check(!(await user.hold(refused, over: board)), "the Board refuses a film")
       refused.leave()
+      user.losesBoard = true
     },
 
     Scenario("Drag a Thumbnail and the image of an Editor to the Board") { user in
@@ -153,7 +156,7 @@ extension Scenario {
       try check(lazy.timesRead, is: 1, "the reads after the user pasted")
 
       // Finder copies a file together with a picture of its icon.
-      try user.writeImage(try picture(120, 100), as: "two.png", pixelsPerPoint: 1)
+      try user.writeImage(try picture(120, 160), as: "two.png", pixelsPerPoint: 1)
       user.copyInAnotherApp(user.files("two.png"))
       user.mac.clipboard.pasteboard.addTypes([.tiff], owner: nil)
       user.mac.clipboard.pasteboard.setData(Data("an icon".utf8), forType: .tiff)
@@ -190,6 +193,7 @@ extension Scenario {
       let left = user.drawing(of: board)
       try check(
         held.flatMap { left?.difference(from: $0) } != nil, "the line goes when the drag leaves")
+      user.losesBoard = true
     },
   ]
 
