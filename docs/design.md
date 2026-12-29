@@ -34,6 +34,9 @@ Before you call a new window or control finished, look at it in each of these st
 - An empty Board says what to do, and its blue button adds images. After that the blue button is Copy.
 - The bottom bar has the layouts in its middle, so Drag out shows only its grip in a narrow window. Undo, Redo and Delete are on the left, as in the Editor. The ways out are on the right.
 - A bar without a control at first needs an `onHover` of its own, or SwiftUI never tells the controls that come later about the pointer.
+- The user can drop images anywhere on the window. While the Board would take what the pointer holds, the empty Board turns blue, and later a blue line goes around the images. Without that sign, a drop does nothing.
+- `BoardDropTarget` asks each `BoardDrop` in turn whether it wants a drag. To accept another kind of thing, add a `BoardDrop`, before `.images` if it also has a file. A Capture has a kind of its own, `.captures`. The Board never takes a drag that began in its own window, or its finished image would land on itself.
+- Paste is never disabled, because Cropt would have to look at the clipboard to know.
 
 **Layouts.** The user chooses how the images lie, and the choice lasts. The names stand beside the icons, because icons alone did not tell Two Rows from Grid.
 

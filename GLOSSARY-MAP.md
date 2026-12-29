@@ -32,7 +32,7 @@ This repository has one context, [Cropt](GLOSSARY.md). The tables name the types
 | Annotation | `Annotation`, `AnnotatedImage`, one `*Annotation` file for each kind | `EditorCanvas` |
 | Redaction | `RedactionAnnotation`, `RedactionColors` | `EditorCanvas` |
 | Counter, Spotlight | `CounterAnnotation`, `SpotlightAnnotation` | `EditorCanvas` |
-| Board | `Board`, `BoardContent`, `BoardScene` | `BoardWindow`, `BoardCanvas`, `BoardLayers` |
+| Board | `Board`, `BoardContent`, `BoardScene` | `BoardWindow`, `BoardCanvas`, `BoardLayers`, `BoardDropTarget` |
 | Export | `Export`, `ExportOptions` | `Clipboard`, `SaveFolders`, `DraggableImage` |
 
-On the **Board**, `BoardIntake` brings images in, `BoardPlacement` gives them their places in a `BoardLayout`, `BoardDrag` follows the pointer, `BoardRenderer` draws the **Export**, and `BoardSharing` copies, saves and drags it out.
+On the **Board**, `BoardIntake` brings images in from files, drops, the clipboard and `QuickAccess`, `BoardPlacement` gives them their places in a `BoardLayout`, `BoardDrag` follows the pointer, `BoardRenderer` draws the **Export**, and `BoardSharing` copies, saves and drags it out.

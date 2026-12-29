@@ -1,9 +1,9 @@
 import AppKit
 import CroptCore
 
-/// Writes to the real macOS clipboard.
+/// Writes to the real macOS clipboard, and reads it when the user pastes.
 @MainActor
-final class Clipboard: ClipboardWriting {
+final class Clipboard: ClipboardWriting, ClipboardReading {
   private let pasteboard: NSPasteboard
   /// The file Cropt wrote last, and the number macOS gave the clipboard then. macOS changes the
   /// number whenever an app copies something.
@@ -31,6 +31,8 @@ final class Clipboard: ClipboardWriting {
     written = content.file.map { ($0, pasteboard.changeCount) }
     return true
   }
+
+  func readImages() -> [IncomingImage] { pasteboard.incomingImages() }
 
   func offers(_ file: URL) -> Bool {
     // Compares numbers instead of reading the clipboard, which macOS would tell the user about.

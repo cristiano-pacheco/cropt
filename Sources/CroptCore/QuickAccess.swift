@@ -15,6 +15,7 @@ final class QuickAccess {
   private let files: OutgoingFiles
   private let running: RunningWork
   private let kept: KeptImages
+  private let boardIntake: BoardIntake
 
   private let clock: any Timekeeping
 
@@ -76,7 +77,7 @@ final class QuickAccess {
     presenter: any QuickAccessPresenting, settings: AppSettings, copier: ExportCopier,
     saver: ExportSaver, pinBoard: PinBoard, editors: OpenEditors, messages: any MessagePresenting,
     files: OutgoingFiles,
-    running: RunningWork, kept: KeptImages, clock: any Timekeeping
+    running: RunningWork, kept: KeptImages, boardIntake: BoardIntake, clock: any Timekeeping
   ) {
     self.presenter = presenter
     self.settings = settings
@@ -88,6 +89,7 @@ final class QuickAccess {
     self.files = files
     self.running = running
     self.kept = kept
+    self.boardIntake = boardIntake
     self.clock = clock
     recentlyClosed = RecentlyClosed(clock: clock)
     recentlyClosed.receiptLeft = { [weak self] in self?.show() }
@@ -220,8 +222,12 @@ final class QuickAccess {
     case .close:
       closeWhenSafe[id] = Closing(reason: .closed)
       await closeIfSafe(id)
+    case .addToBoard:
+      await addToBoard(id)
     case .saveAll:
       await saveAll()
+    case .addAllToBoard:
+      await addAllToBoard()
     case .closeAll:
       await closeAll()
     }
@@ -583,6 +589,22 @@ final class QuickAccess {
       case .board: files.isDraggingBoard
       }
     }
+  }
+
+  // MARK: The Board
+
+  /// Whether there is a Capture for `addAllToBoard`.
+  var hasOpenCaptures: Bool { thumbnails.contains { !isClosed($0.id) } }
+
+  /// Puts every open Capture on the Board, oldest first, also one the user is editing. The
+  /// Thumbnails stay, and no Capture counts as kept: the Board is only in memory.
+  func addAllToBoard() async {
+    await boardIntake.add(thumbnails.filter { !isClosed($0.id) }.map(currentImage))
+  }
+
+  /// The same for one Capture.
+  func addToBoard(_ id: Thumbnail.ID) async {
+    if let thumbnail = thumbnail(id) { await boardIntake.add([currentImage(of: thumbnail)]) }
   }
 
   // MARK: Dragging

@@ -1,4 +1,5 @@
 import AppKit
+import CroptCore
 import SwiftUI
 
 /// What a `DragOut` needs to give its image away.
@@ -9,6 +10,8 @@ struct DragOutHandlers {
   var fileForDragging: () -> URL? = { nil }
   /// Called when that drag ends, with whether another app took the file.
   var dragEnded: (Bool) -> Void = { _ in }
+  /// The Capture that the image comes from, so the user can drop it on the Board.
+  var capture: Thumbnail.ID?
 }
 
 /// The handle that drags the finished image into another app.
@@ -55,6 +58,7 @@ private struct DragSource: NSViewRepresentable {
     let view = DraggableImage(
       icon, label: label, isVisible: false, fileForDragging: handlers.fileForDragging,
       dragEnded: handlers.dragEnded)
+    view.capture = handlers.capture
     view.toolTip = "Drag the image into another app"
     return view
   }
