@@ -41,10 +41,12 @@ struct BoardTopBar: View {
   }
 }
 
-/// The bar below the page: what was done last, how the images lie, and the ways out for the finished
-/// image.
+/// The bar below the page: the zoom, what was done last, how the images lie, and the ways out for the
+/// finished image.
 struct BoardBottomBar: View {
   let board: Board
+  let view: BoardViewState
+  let zoom: (ZoomChange) -> Void
   let dragOut: DragOutHandlers
   let perform: (BoardAction) -> Void
   /// A narrower bar has no room between the picker in its middle and Save for the words "Drag out".
@@ -54,6 +56,9 @@ struct BoardBottomBar: View {
   var body: some View {
     ZStack {
       HStack(spacing: Metrics.Space.small) {
+        if !board.summary.isEmpty {
+          ZoomSlot(zoom: view.zoom, isFitted: view.isFitted, change: zoom)
+        }
         IconPillGroup(items: [
           .init(
             title: "Undo (⌘Z)", symbol: "arrow.uturn.backward", isEnabled: board.canUndo,

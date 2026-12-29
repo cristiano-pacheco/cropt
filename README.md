@@ -86,7 +86,7 @@ Marks have an outline and a shadow, so a red arrow stays visible on red. After y
 
 ### Put several images in one
 
-Open the Board from the menu bar icon to tell a story that needs more than one image. Drag thumbnails onto it, or add all open captures at once from the ⋯ menu of a thumbnail. You can also add image files, drop images from Finder or another app, or paste one with ⌘V. Cropt lines them up on a white page. Choose Row, Column, Two Rows or Grid to keep them tidy, and drag an image to change the order: the others make room. Choose Free to put each one where you like. Copy the result, save it or drag it into another app as one image. You can close the Board and go on later, until you quit Cropt.
+Open the Board from the menu bar icon to tell a story that needs more than one image. Drag thumbnails onto it, or add all open captures at once from the ⋯ menu of a thumbnail. You can also add image files, drop images from Finder or another app, or paste one with ⌘V. Cropt lines them up on a white page. Choose Row, Column, Two Rows or Grid to keep them tidy, and drag an image to change the order: the others make room. Choose Free to put each one where you like. Pinch, or use ⌘+ and ⌘−, to look closer, and ⌘9 to see everything again. Copy the result, save it or drag it into another app as one image. You can close the Board and go on later, until you quit Cropt.
 
 ### Share
 

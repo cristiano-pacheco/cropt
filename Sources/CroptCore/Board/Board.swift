@@ -46,6 +46,8 @@ public final class Board {
   /// The images that an arrow key moved last, until something else changes.
   private var lastNudge: (ids: Set<BoardImage.ID>, time: TimeInterval)?
 
+  /// What part of it the window shows. It has no part in the Export.
+  public internal(set) var viewport = BoardViewport()
   /// How many images are being read.
   public internal(set) var arrivingImages = 0
   /// The copy or save that is running, or `nil`.
@@ -107,6 +109,7 @@ public final class Board {
   private func show(_ version: BoardContent) {
     content = version
     selection.formIntersection(version.images.map(\.id))
+    followContent()
   }
 
   /// Puts new images on the Board.
@@ -115,6 +118,8 @@ public final class Board {
     guard !images.isEmpty else { return }
     change { BoardPlacement.add(images.map(BoardImage.init), to: &$0) }
     selection = []
+    // The user wants to see what came in, wherever they were looking.
+    zoom(.fit)
   }
 
   /// Arranges all images in `layout`, and also the ones that come later.
@@ -225,7 +230,9 @@ public final class Board {
     let isNext = lastNudge.map { $0.ids == selection && time - $0.time <= Self.nudgePause }
     if isNext != true { recordStep(from: content) }
     lastNudge = (selection, time)
-    show(new)
+    content = new
+    // It would look as if nothing moved if the page came back to the middle each time.
+    if !isPageInWindow { followContent() }
   }
 
   private var framesOfSelection: [BoardImage.ID: CGRect] {
@@ -369,6 +376,8 @@ public struct BoardSummary: Equatable, Sendable {
 /// What Cropt needs to show the Board.
 @MainActor
 public protocol BoardPresenting: AnyObject {
+  /// Whether the user has not closed the window. One that is minimised or covered is open.
+  var isOpen: Bool { get }
   /// Opens the window for `board` in front of every app and with the keyboard, or brings it there
   /// when it is open.
   func show(_ board: Board)

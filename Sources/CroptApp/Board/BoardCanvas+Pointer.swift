@@ -1,7 +1,8 @@
 import AppKit
 import CroptCore
 
-/// What the pointer and the keys do on the Board.
+/// What the main and right buttons and the keys do on the Board, and how the pointer looks.
+/// `BoardCanvas+Zoom` has what zooms and pans.
 extension BoardCanvas {
   // MARK: Pointer
 
@@ -9,12 +10,14 @@ extension BoardCanvas {
     unsafe window?.makeFirstResponder(self)
     // With Control it is a right click.
     if event.modifierFlags.contains(.control) { return rightMouseDown(with: event) }
+    if isSpaceDown { return startPan(with: event) }
     board.press(at: boardPoint(of: event), extending: event.modifierFlags.contains(.shift))
     boardChanged()
   }
 
   override func mouseDragged(with event: NSEvent) {
-    if board.drag(to: boardPoint(of: event), zoom: zoom) {
+    if continuePan(with: event) { return }
+    if board.drag(to: boardPoint(of: event), zoom: board.viewport.zoom) {
       // A trackpad gives a small tap when the others make room.
       NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .drawCompleted)
     }
@@ -22,18 +25,30 @@ extension BoardCanvas {
   }
 
   override func mouseUp(with event: NSEvent) {
+    // Also when the middle button panned meanwhile, or the drag would never end.
+    _ = endPan()
     board.release()
     boardChanged()
     updateHover(with: event)
   }
 
-  override func mouseMoved(with event: NSEvent) { updateHover(with: event) }
+  override func mouseMoved(with event: NSEvent) {
+    updateHover(with: event)
+    updateCursor()
+  }
+  override func cursorUpdate(with event: NSEvent) { updateCursor() }
   override func mouseEntered(with event: NSEvent) { updateHover(with: event) }
   override func mouseExited(with event: NSEvent) { hovered = nil }
 
   private func updateHover(with event: NSEvent) {
     let isInside = bounds.contains(convert(event.locationInWindow, from: nil))
     hovered = isInside ? board.image(at: boardPoint(of: event)) : nil
+  }
+
+  func updateCursor() {
+    // While something is dragged, the pointer keeps its look.
+    guard panLocation == nil else { return }
+    (isSpaceDown ? NSCursor.openHand : .arrow).set()
   }
 
   // MARK: Menu
@@ -78,9 +93,24 @@ extension BoardCanvas {
   // MARK: Keyboard
 
   override func keyDown(with event: NSEvent) {
+    if event.charactersIgnoringModifiers == " " {
+      isSpaceDown = true
+      return updateCursor()
+    }
     if let direction = event.arrowDirection { return pressArrow(direction, with: event) }
     // Turns Escape, Tab and Delete into commands, and letters into text.
     interpretKeyEvents([event])
+  }
+
+  override func keyUp(with event: NSEvent) {
+    guard event.charactersIgnoringModifiers == " " else { return super.keyUp(with: event) }
+    isSpaceDown = false
+    updateCursor()
+  }
+
+  override func resignFirstResponder() -> Bool {
+    isSpaceDown = false
+    return super.resignFirstResponder()
   }
 
   /// Moves the selected images. Without any, or with ⌥, it selects the next one instead, so each
