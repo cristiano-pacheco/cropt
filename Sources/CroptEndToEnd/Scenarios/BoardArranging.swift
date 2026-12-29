@@ -344,7 +344,7 @@ extension Scenario {
 }
 
 extension CGRect {
-  fileprivate var center: CGPoint { CGPoint(x: midX, y: midY) }
+  var center: CGPoint { CGPoint(x: midX, y: midY) }
 }
 
 extension NSWindow {
@@ -380,7 +380,7 @@ extension User {
   private static let colors = [0x203040, 0x702020, 0x207020, 0x202070]
 
   /// Opens the Board with `count` images of 120 × 100 points, each with one colour.
-  fileprivate func openBoardWithPlainImages(_ count: Int) async throws -> NSWindow {
+  func openBoardWithPlainImages(_ count: Int) async throws -> NSWindow {
     let scale = mac.screen.scale
     var names: [String] = []
     for (index, color) in Self.colors.prefix(count).enumerated() {
@@ -395,7 +395,7 @@ extension User {
   }
 
   /// Copies the Board, and takes the image from the clipboard.
-  fileprivate func copyOfBoard() async throws -> Picture {
+  func copyOfBoard() async throws -> Picture {
     let before = mac.clipboard.pasteboard.changeCount
     await pressCommand("c")
     try await wait(for: "the copy") { mac.clipboard.pasteboard.changeCount != before }

@@ -95,6 +95,8 @@ struct DesignColor: ShapeStyle, Equatable {
   /// Every edge and separator while Increase Contrast is on.
   static let strongEdge = Self(0x6E7078)
   static let pillEdge = Self(0x000000, opacity: 0.09)
+  /// Every other square of what stands for "transparent". The rest are `surface`.
+  static let checker = Self(0xDFE1E6)
   /// Around popovers and around the image.
   static let surfaceEdge = Self(0x000000, opacity: 0.12)
   static let swatchEdge = Self(0x000000, opacity: 0.2)

@@ -23,6 +23,10 @@ struct BoardTopBar: View {
       Spacer(minLength: 0)
       // An empty Board has this button in its middle.
       if !board.summary.isEmpty {
+        BoardBackgroundSlot(board: board)
+        PillButton(
+          title: "Clear", help: "Take everything off the Board. Undo brings it back.",
+          action: board.clear)
         ExportButton(
           title: "Add Images", doneTitle: "Add Images", symbol: "plus",
           help: "Choose images to add (⌘O)", isRunning: board.arrivingImages > 0, isDone: false

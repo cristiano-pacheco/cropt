@@ -1,5 +1,5 @@
 /// How the images lie on the Board. The user's choice lasts until the next one.
-public enum BoardLayout: String, CaseIterable, Sendable {
+public enum BoardLayout: String, CaseIterable, Codable, Sendable {
   /// Side by side.
   case row
   /// One below the other.

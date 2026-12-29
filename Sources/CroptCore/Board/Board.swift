@@ -28,7 +28,10 @@ public final class Board {
 
   /// Everything on the Board as it is now. `change` changes it, as one step to undo.
   public private(set) var content = BoardContent() {
-    didSet { updateSummary() }
+    didSet {
+      updateSummary()
+      rememberLayout()
+    }
   }
   /// The images the user chose. They are not part of `content`, so undo does not change them.
   public private(set) var selection: Set<BoardImage.ID> = [] {
@@ -66,7 +69,26 @@ public final class Board {
   /// The same for every Export of the Board, so it counts as one thing.
   let captureID = CaptureInfo.ID()
 
-  init() {}
+  private let settings: AppSettings
+
+  /// Starts empty, with the layout that the user chose last, also before Cropt was opened again.
+  init(settings: AppSettings) {
+    self.settings = settings
+    var start = BoardContent()
+    start.layout = settings[.boardLayout]
+    start.tidyLayout = settings[.boardTidyLayout]
+    content = start
+    updateSummary()
+  }
+
+  /// Keeps what new images follow for the next start. Undo changes it too, because new images then
+  /// follow the earlier choice.
+  private func rememberLayout() {
+    if settings[.boardLayout] != content.layout { settings[.boardLayout] = content.layout }
+    if settings[.boardTidyLayout] != content.tidyLayout {
+      settings[.boardTidyLayout] = content.tidyLayout
+    }
+  }
 
   /// What the Board looks like, for the window. The Export uses the same.
   public var scene: BoardScene { BoardScene(content) }
@@ -133,6 +155,17 @@ public final class Board {
     // Nothing moves, so there would be nothing to see when it is undone.
     guard !content.images.isEmpty else { return BoardPlacement.choose(layout, in: &content) }
     change { BoardPlacement.choose(layout, in: &$0) }
+  }
+
+  /// Puts `background` beneath all images.
+  public func setBackground(_ background: BoardBackground) {
+    change { $0.background = background }
+  }
+
+  /// Takes every image away, without a question because undo brings them back. The layout and the
+  /// background stay for the next story.
+  public func clear() {
+    change { BoardPlacement.remove(Set($0.images.map(\.id)), from: &$0) }
   }
 
   // MARK: Undo
@@ -455,6 +488,8 @@ public struct BoardSummary: Equatable, Sendable {
   /// How the images lie now. After the user moved one to another row, that may no longer be what was
   /// chosen.
   public private(set) var layout = BoardLayout.grid
+  /// What lies beneath the images.
+  public private(set) var background = BoardBackground.white
   /// Whether an image is chosen.
   public private(set) var hasSelection = false
   /// Whether the order of the chosen images matters. In rows nothing overlaps.
@@ -469,6 +504,7 @@ public struct BoardSummary: Equatable, Sendable {
   init(_ content: BoardContent, selection: Set<BoardImage.ID>) {
     isEmpty = content.images.isEmpty
     layout = BoardPlacement.shownLayout(of: content)
+    background = content.background
     hasSelection = !selection.isEmpty
     canStack = hasSelection && !content.layout.isTidy
     guard canStack else { return }

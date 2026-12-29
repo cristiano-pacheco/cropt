@@ -8,7 +8,7 @@ struct BoardStory {
   /// The space around everything in the Export.
   static let margin: CGFloat = 48
 
-  let cropt = InMemoryCropt()
+  var cropt = InMemoryCropt()
   var board: Board { cropt.controller.board }
 
   /// Adds images of these sizes, in points, together. Image 0 is the first one ever added.
