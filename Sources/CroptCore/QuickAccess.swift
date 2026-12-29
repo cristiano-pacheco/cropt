@@ -579,8 +579,8 @@ final class QuickAccess {
     await files.deleteUnused { source in
       switch source {
       case .thumbnail(let id): thumbnail(id) != nil
-      // A copied file goes as soon as the clipboard offers something else.
-      case .board: false
+      // Unlike a Thumbnail it never closes, so its files go as soon as no drag needs them.
+      case .board: files.isDraggingBoard
       }
     }
   }

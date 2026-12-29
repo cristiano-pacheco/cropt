@@ -39,7 +39,7 @@ final class OutgoingFiles {
   private let kept: KeptImages
   /// Oldest first.
   private var files: [File] = []
-  /// The file that each Thumbnail or Editor gave to its last drag.
+  /// The file that each Thumbnail or Editor, or the Board, gave to its last drag.
   private var dragged: [ExportSource: URL] = [:]
 
   init(
@@ -119,10 +119,13 @@ final class OutgoingFiles {
   }
 
   /// The Captures in a file on the clipboard that quitting would lose, because it deletes the file.
+  /// The Board is no Capture, and `BoardSharing` knows whether it would be lost.
   var unkeptCaptures: Set<CaptureInfo.ID> {
     Set(
-      files.filter { !kept.contains($0.version.image) && clipboard.offers($0.url) }
-        .map(\.capture))
+      files.filter {
+        $0.source != .board && !kept.contains($0.version.image) && clipboard.offers($0.url)
+      }
+      .map(\.capture))
   }
 
   // MARK: Deleting
@@ -142,6 +145,14 @@ final class OutgoingFiles {
       await delete { $0.url == url }
     }
   }
+
+  /// Remembers that the last drag from the Board ended and no app took the file.
+  func boardDragWasCancelled() {
+    dragged[.board] = nil
+  }
+
+  /// Whether the user is dragging the Board out, and the other app does not have the file yet.
+  var isDraggingBoard: Bool { dragged[.board] != nil }
 
   /// Deletes the files nobody needs. A file on the clipboard stays. Any other one goes when what it
   /// came from is not open any more, or when its time after a drop is over. When some cannot be

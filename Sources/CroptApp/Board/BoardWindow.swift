@@ -10,6 +10,7 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
   private static let smallestSize = CGSize(width: 940, height: 500)
 
   private let board: Board
+  private let dragOut: DragOutHandlers
   private let perform: (BoardAction) -> Void
   private let canvas = BoardCanvas()
   private let viewState = BoardViewState()
@@ -18,8 +19,12 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
   private var updates: Task<Void, Never>?
 
   /// Opens in the middle of `screen`.
-  init(board: Board, screen: NSScreen?, perform: @escaping (BoardAction) -> Void) {
+  init(
+    board: Board, screen: NSScreen?, dragOut: DragOutHandlers,
+    perform: @escaping (BoardAction) -> Void
+  ) {
     self.board = board
+    self.dragOut = dragOut
     self.perform = perform
     let contentFrame = Self.contentFrame(on: screen)
     super.init(
@@ -49,7 +54,7 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
 
   private func layOutContent() {
     let topBar = host(BoardTopBar(board: board, view: viewState, perform: perform))
-    let bottomBar = host(BoardBottomBar(board: board, perform: perform))
+    let bottomBar = host(BoardBottomBar(board: board, dragOut: dragOut, perform: perform))
     let emptyState = host(BoardEmptyState(board: board, perform: perform))
     emptyState.sizingOptions = [.intrinsicContentSize]
     self.emptyState = emptyState

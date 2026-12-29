@@ -35,3 +35,12 @@ public struct AnnotatedImage: Sendable {
     renderer.flatImage(of: content)
   }
 }
+
+extension AnnotatedImage: Equatable {
+  /// Whether both give the same flat image, from the same pixels in memory.
+  public static func == (one: AnnotatedImage, other: AnnotatedImage) -> Bool {
+    one.renderer.levels.full === other.renderer.levels.full
+      && one.pixelsPerPoint == other.pixelsPerPoint && one.redactionKey == other.redactionKey
+      && one.content.looksSame(as: other.content)
+  }
+}

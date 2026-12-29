@@ -42,7 +42,12 @@ struct EditorBottomBar: View {
           isRunning: editor.runningAction == .copy, isDone: editor.confirmed == .copy
         ) { handlers.perform(.copy, editor) }
       }
-      DragOut(editor: editor, handlers: handlers)
+      DragOut(
+        label: "Edited image. Drag it into another app.",
+        handlers: DragOutHandlers(
+          prepare: { handlers.prepareForDragging(editor) },
+          fileForDragging: { handlers.fileForDragging(editor) },
+          dragEnded: { handlers.dragEnded(editor, $0) }))
     }
     .padding(.horizontal, Metrics.barMargin)
     .frame(maxWidth: .infinity)
