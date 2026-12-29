@@ -99,6 +99,8 @@ final class BoardCanvas: NSView {
   /// user would lose the place they look at. It is only fitted again when images came, another
   /// layout was chosen, or a part would be outside.
   private func updatePlace(for scene: BoardScene) {
+    // The next images have nothing to do with the place of those that are gone.
+    if scene.page.isEmpty { needsFit = true }
     guard !scene.page.isEmpty, !board.isDragging else { return }
     let new = (count: scene.pictures.count, layout: board.content.layout)
     let isInside = bounds.contains(scene.page.applying(place))

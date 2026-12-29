@@ -135,6 +135,43 @@ extension Scenario {
       }
     },
 
+    Scenario("Images at rest on the Board stay at rest") { user in
+      let scale = user.mac.screen.scale
+      let sizes = [(147, 232), (148, 219), (139, 207), (122, 227), (347, 232), (209, 233)]
+      for (index, size) in sizes.enumerated() {
+        let picture = Picture.plain(
+          0x203040, width: Int(CGFloat(size.0) * scale), height: Int(CGFloat(size.1) * scale))
+        try user.writeImage(picture, as: "\(index).png", pixelsPerPoint: scale)
+      }
+      let board = try await user.openBoard()
+      try await user.addToBoard(sizes.indices.map { "\($0).png" }, in: board, count: sizes.count)
+      for layout in ["Row", "Two Rows", "Grid"] {
+        try await user.click(layout, in: board)
+        let starts = board.startsOfFlights
+        try check(!starts.isEmpty, "the images move to \(layout)")
+        await user.click(at: board.imagesOnBoard[0].frame.center, in: board)
+        try check(
+          board.startsOfFlights.subtracting(starts), is: [],
+          "the movements that a click starts in \(layout)")
+      }
+    },
+
+    Scenario("The first image after an empty Board has its own size") { user in
+      let board = try await user.openBoard()
+      let scale = user.mac.screen.scale
+      let (large, small) = (CGSize(width: 2000, height: 1500), CGSize(width: 120, height: 100))
+      for (name, size) in [("large.png", large), ("small.png", small)] {
+        let picture = Picture.plain(
+          0x203040, width: Int(size.width * scale), height: Int(size.height * scale))
+        try user.writeImage(picture, as: name, pixelsPerPoint: scale)
+      }
+      try await user.addToBoard(["large.png", "large.png"], in: board, count: 2)
+      await user.pressCommand("a")
+      await user.press(.delete)
+      try await user.addToBoard(["small.png"], in: board, count: 1)
+      try check(board.imagesOnBoard[0].frame.size, is: small, "the size on screen")
+    },
+
     Scenario("Pictures of arranging the Board", showing: .light) { user in
       let scale = user.mac.screen.scale
       for (name, area) in [
@@ -220,13 +257,18 @@ extension NSWindow {
   }
 
   /// How many images are on their way to a new place.
-  fileprivate var flightsOnBoard: Int {
-    @MainActor func count(in layer: CALayer) -> Int {
-      (layer.animation(forKey: "flight") == nil ? 0 : 1)
-        + (layer.sublayers ?? []).reduce(0) { $0 + count(in: $1) }
+  fileprivate var flightsOnBoard: Int { flights.count }
+
+  /// When each movement on the Board began.
+  fileprivate var startsOfFlights: Set<CFTimeInterval> { Set(flights.map(\.beginTime)) }
+
+  private var flights: [CAAnimation] {
+    @MainActor func find(in layer: CALayer) -> [CAAnimation] {
+      [layer.animation(forKey: "flight")].compactMap(\.self)
+        + (layer.sublayers ?? []).flatMap { find(in: $0) }
     }
     let canvas = allViews.lazy.compactMap { $0 as? BoardCanvas }.first
-    return canvas?.layer.map { count(in: $0) } ?? 0
+    return canvas?.layer.map { find(in: $0) } ?? []
   }
 }
 
