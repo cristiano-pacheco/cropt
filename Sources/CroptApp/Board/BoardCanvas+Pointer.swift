@@ -1,7 +1,8 @@
 import AppKit
 import CroptCore
 
-/// What the pointer and the keys do on the Board.
+/// What the main and right buttons and the keys do on the Board, and how the pointer looks.
+/// `BoardCanvas+Zoom` has what zooms and pans.
 extension BoardCanvas {
   // MARK: Pointer
 
@@ -9,13 +10,16 @@ extension BoardCanvas {
     unsafe window?.makeFirstResponder(self)
     // With Control it is a right click.
     if event.modifierFlags.contains(.control) { return rightMouseDown(with: event) }
+    if isSpaceDown { return startPan(with: event) }
     board.press(
-      at: boardPoint(of: event), zoom: zoom, extending: event.modifierFlags.contains(.shift))
+      at: boardPoint(of: event), zoom: board.viewport.zoom,
+      extending: event.modifierFlags.contains(.shift))
     boardChanged()
   }
 
   override func mouseDragged(with event: NSEvent) {
-    dragLocation = convert(event.locationInWindow, from: nil)
+    if continuePan(with: event) { return }
+    dragLocation = location(of: event)
     followPointer(with: event.modifierFlags)
   }
 
@@ -25,12 +29,12 @@ extension BoardCanvas {
     super.flagsChanged(with: event)
   }
 
-  private func followPointer(with flags: NSEvent.ModifierFlags) {
+  func followPointer(with flags: NSEvent.ModifierFlags) {
     guard let dragLocation else { return }
-    let toBoard = place.inverted()
+    let viewport = board.viewport
     let isCaught = board.drag(
-      to: dragLocation.applying(toBoard), zoom: zoom, visible: bounds.applying(toBoard),
-      snaps: !flags.contains(.command))
+      to: viewport.boardPoint(at: dragLocation), zoom: viewport.zoom,
+      visible: bounds.applying(viewport.transform.inverted()), snaps: !flags.contains(.command))
     if isCaught {
       // A trackpad gives a small tap when the others make room, or an image snaps to something.
       NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .drawCompleted)
@@ -40,24 +44,39 @@ extension BoardCanvas {
 
   override func mouseUp(with event: NSEvent) {
     dragLocation = nil
+    // Also when the middle button panned meanwhile, or the drag would never end.
+    _ = endPan()
     board.release()
     boardChanged()
     updateHover(with: event)
   }
 
-  override func mouseMoved(with event: NSEvent) { updateHover(with: event) }
+  override func mouseMoved(with event: NSEvent) {
+    updateHover(with: event)
+  }
+  override func cursorUpdate(with event: NSEvent) { updateCursor() }
   override func mouseEntered(with event: NSEvent) { updateHover(with: event) }
   override func mouseExited(with event: NSEvent) {
     hovered = nil
-    if !board.isDragging { NSCursor.arrow.set() }
+    hoveredCorner = nil
+    updateCursor()
   }
 
   private func updateHover(with event: NSEvent) {
-    let isInside = bounds.contains(convert(event.locationInWindow, from: nil))
-    let corner = isInside ? board.corner(at: boardPoint(of: event), zoom: zoom) : nil
-    hovered = isInside && corner == nil ? board.image(at: boardPoint(of: event)) : nil
-    if let corner {
-      NSCursor.frameResize(position: corner.cursorPosition, directions: .all).set()
+    let isInside = bounds.contains(location(of: event))
+    let point = boardPoint(of: event)
+    hoveredCorner = isInside ? board.corner(at: point, zoom: board.viewport.zoom) : nil
+    hovered = isInside && hoveredCorner == nil ? board.image(at: point) : nil
+    updateCursor()
+  }
+
+  func updateCursor() {
+    // While something is dragged, the pointer keeps its look.
+    guard panLocation == nil, !board.isDragging else { return }
+    if isSpaceDown {
+      NSCursor.openHand.set()
+    } else if let hoveredCorner {
+      NSCursor.frameResize(position: hoveredCorner.cursorPosition, directions: .all).set()
     } else {
       NSCursor.arrow.set()
     }
@@ -120,9 +139,24 @@ extension BoardCanvas {
   }
 
   override func keyDown(with event: NSEvent) {
+    if event.charactersIgnoringModifiers == " " {
+      isSpaceDown = true
+      return updateCursor()
+    }
     if let direction = event.arrowDirection { return pressArrow(direction, with: event) }
     // Turns Escape, Tab and Delete into commands, and letters into text.
     interpretKeyEvents([event])
+  }
+
+  override func keyUp(with event: NSEvent) {
+    guard event.charactersIgnoringModifiers == " " else { return super.keyUp(with: event) }
+    isSpaceDown = false
+    updateCursor()
+  }
+
+  override func resignFirstResponder() -> Bool {
+    isSpaceDown = false
+    return super.resignFirstResponder()
   }
 
   /// Moves the selected images. Without any, or with ⌥, it selects the next one instead, so each

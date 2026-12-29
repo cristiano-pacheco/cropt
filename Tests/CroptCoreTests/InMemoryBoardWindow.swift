@@ -10,6 +10,8 @@ final class InMemoryBoardWindow: BoardPresenting {
   /// Whether no window of another app covers it.
   private(set) var isInFront = false
 
+  var isOpen: Bool { board != nil }
+
   /// The user goes to another app, whose windows cover the Board.
   func otherAppComesForward() { isInFront = false }
 

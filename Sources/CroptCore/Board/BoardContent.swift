@@ -59,6 +59,9 @@ public struct BoardContent: Sendable {
   /// Where each image is while the layout is tidy. Free does not use it.
   var rows: BoardRows = []
 
+  /// What all images fill together. Null when there is none.
+  var bounds: CGRect { images.reduce(CGRect.null) { $0.union($1.frame) } }
+
   /// The order in which a person reads the images, whatever covers what.
   var readingOrder: [BoardImage.ID] {
     (layout.isTidy ? rows : BoardPlacement.readingRows(of: images)).flatMap { $0 }

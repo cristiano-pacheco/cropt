@@ -28,10 +28,7 @@ public final class Board {
 
   /// Everything on the Board as it is now. `change` changes it, as one step to undo.
   public private(set) var content = BoardContent() {
-    didSet {
-      imageID = Export.ID()
-      updateSummary()
-    }
+    didSet { updateSummary() }
   }
   /// The images the user chose. They are not part of `content`, so undo does not change them.
   public private(set) var selection: Set<BoardImage.ID> = [] {
@@ -55,6 +52,8 @@ public final class Board {
     let time: TimeInterval
   }
 
+  /// What part of it the window shows. It has no part in the Export.
+  public internal(set) var viewport = BoardViewport()
   /// How many images are being read.
   public internal(set) var arrivingImages = 0
   /// The copy or save that is running, or `nil`.
@@ -62,8 +61,8 @@ public final class Board {
   /// The copy or save that just worked, for a moment.
   public internal(set) var confirmed: BoardAction?
 
-  /// Tells the flat image of what is here now from earlier ones.
-  private(set) var imageID = Export.ID()
+  /// What was exported, or was about to be, and the ID of its flat image.
+  @ObservationIgnored private var versions: [(scene: BoardScene, id: Export.ID)] = []
   /// The same for every Export of the Board, so it counts as one thing.
   let captureID = CaptureInfo.ID()
 
@@ -71,6 +70,24 @@ public final class Board {
 
   /// What the Board looks like, for the window. The Export uses the same.
   public var scene: BoardScene { BoardScene(content) }
+
+  /// Tells the flat image of what is here now from others, or `nil` when nobody started to export
+  /// it. It compares the scenes, so no change has to report itself, and undoing one counts too.
+  var imageID: Export.ID? {
+    let scene = scene
+    return versions.first { $0.scene == scene }?.id
+  }
+
+  /// What the Board shows now, ready to be exported even if the user goes on.
+  func makeSnapshot(at time: Date) -> BoardSnapshot {
+    let scene = scene
+    let id = imageID ?? Export.ID()
+    if imageID == nil { versions.append((scene, id)) }
+    return BoardSnapshot(
+      renderer: BoardRenderer(scene: scene),
+      info: CaptureInfo(id: captureID, takenAt: time, pixelsPerPoint: scene.pixelsPerPoint),
+      imageID: id)
+  }
 
   private func updateSummary() {
     let new = BoardSummary(content, selection: selection)
@@ -98,6 +115,7 @@ public final class Board {
   private func show(_ version: BoardContent) {
     content = version
     selection.formIntersection(version.images.map(\.id))
+    followContent()
   }
 
   /// Puts new images on the Board.
@@ -106,6 +124,8 @@ public final class Board {
     guard !images.isEmpty else { return }
     change { BoardPlacement.add(images.map(BoardImage.init), to: &$0) }
     selection = []
+    // The user wants to see what came in, wherever they were looking.
+    zoom(.fit)
   }
 
   /// Arranges all images in `layout`, and also the ones that come later.
@@ -238,7 +258,9 @@ public final class Board {
     }
     if isNext != true { recordStep(from: content) }
     lastNudge = Nudge(ids: selection, isResize: isResize, time: time)
-    show(new)
+    content = new
+    // It would look as if nothing moved if the page came back to the middle each time.
+    if !isPageInWindow { followContent() }
   }
 
   /// The chosen image, when it is the only one.
@@ -459,6 +481,8 @@ public struct BoardSummary: Equatable, Sendable {
 /// What Cropt needs to show the Board.
 @MainActor
 public protocol BoardPresenting: AnyObject {
+  /// Whether the user has not closed the window. One that is minimised or covered is open.
+  var isOpen: Bool { get }
   /// Opens the window for `board` in front of every app and with the keyboard, or brings it there
   /// when it is open.
   func show(_ board: Board)

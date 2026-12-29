@@ -36,19 +36,29 @@ struct BoardTopBar: View {
     .background { WindowHandle() }
     .background(DesignColor.bar)
     .overlay(alignment: .bottom) { BarEdge() }
+    .noticingThePointer()
     .followingDisplayOptions()
   }
 }
 
-/// The bar below the page: what was done last, how the images lie, and the ways out for the finished
-/// image.
+/// The bar below the page: the zoom, what was done last, how the images lie, and the ways out for the
+/// finished image.
 struct BoardBottomBar: View {
   let board: Board
+  let view: BoardViewState
+  let zoom: (ZoomChange) -> Void
+  let dragOut: DragOutHandlers
   let perform: (BoardAction) -> Void
+  /// A narrower bar has no room between the picker in its middle and Save for the words "Drag out".
+  private static let widthForWords: CGFloat = 1070
+  @State private var width: CGFloat = 0
 
   var body: some View {
     ZStack {
       HStack(spacing: Metrics.Space.small) {
+        if !board.summary.isEmpty {
+          ZoomSlot(zoom: view.zoom, isFitted: view.isFitted, change: zoom)
+        }
         IconPillGroup(items: [
           .init(
             title: "Undo (⌘Z)", symbol: "arrow.uturn.backward", isEnabled: board.canUndo,
@@ -57,11 +67,14 @@ struct BoardBottomBar: View {
             title: "Redo (⇧⌘Z)", symbol: "arrow.uturn.forward", isEnabled: board.canRedo,
             action: board.redo),
         ])
-        Spacer(minLength: 0)
         if board.summary.hasSelection {
           IconPill(title: "Delete (⌫)", symbol: "trash", action: board.deleteSelection)
         }
+        Spacer(minLength: 0)
         if !board.summary.isEmpty {
+          DragOut(
+            label: "Board as one image. Drag it into another app.", handlers: dragOut,
+            isCompact: width < Self.widthForWords)
           ExportButton(
             title: "Save", doneTitle: "Saved", help: "Save the Board as one image (⌘S)",
             isRunning: board.runningAction == .save, isDone: board.confirmed == .save
@@ -80,6 +93,20 @@ struct BoardBottomBar: View {
     .frame(height: Metrics.barHeight)
     .background(DesignColor.bar)
     .overlay(alignment: .top) { BarEdge() }
+    .onGeometryChange(for: CGFloat.self) {
+      $0.size.width
+    } action: {
+      width = $0
+    }
     .followingDisplayOptions()
+  }
+}
+
+extension View {
+  /// For a bar that has no control at first. SwiftUI decides once for each window part whether it
+  /// follows the pointer. Without this, controls that appear later never know that the pointer is
+  /// over them.
+  fileprivate func noticingThePointer() -> some View {
+    onHover { _ in }
   }
 }

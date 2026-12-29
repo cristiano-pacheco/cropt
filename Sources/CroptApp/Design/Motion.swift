@@ -15,6 +15,8 @@ struct Motion {
   /// An image goes to its place on the Board, or the others make room for it.
   static let boardMakesRoom = Self(duration: 0.28, timing: .easeOut, moves: true)
   static let cropZoom = Self(duration: 0.2, timing: .easeInEaseOut, moves: true)
+  /// The Board glides to another zoom that the user chose.
+  static let boardZoom = Self(duration: 0.28, timing: .easeOut, moves: true)
 
   /// How far a Thumbnail travels when it appears, in points.
   static let thumbnailTravel: CGFloat = 8
