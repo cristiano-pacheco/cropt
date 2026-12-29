@@ -110,3 +110,12 @@ extension EditorDrag {
     content(at: point)
   }
 }
+
+extension Annotation {
+  /// What VoiceOver calls it: the name of its tool, and what it says.
+  public var spokenName: String {
+    let name = EditorTool.all.first { $0.kind == type(of: self) }?.title ?? "Annotation"
+    guard let text = (self as? TextAnnotation)?.text, !text.isEmpty else { return name }
+    return "\(name) “\(text)”"
+  }
+}

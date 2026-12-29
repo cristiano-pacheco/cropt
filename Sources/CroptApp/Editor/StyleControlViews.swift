@@ -8,7 +8,7 @@ import SwiftUI
 /// Each has its own place. One that the kind does not offer leaves it empty, so the others never
 /// move. They come from the `controls` of the kind, so a new kind needs no change here.
 struct StyleSlots: View {
-  let editor: Editor
+  let editor: ImageEditing
 
   var body: some View {
     let controls = editor.styleControls
@@ -134,7 +134,7 @@ private struct LineExample: View {
 
 /// What an option looks like, drawn by the Annotation itself. Without such a drawing, its symbol.
 private struct OptionExample: View {
-  let editor: Editor
+  let editor: ImageEditing
   let choice: AnnotationChoice
   let option: AnnotationChoice.Option
   let size: CGSize
@@ -159,7 +159,7 @@ private struct OptionExample: View {
 
 /// Leads to a safer tool. It lies on the canvas, where it cannot be overlooked.
 struct AdvicePill: View {
-  let editor: Editor
+  let editor: ImageEditing
 
   var body: some View {
     if let advice = editor.styleControls.advice {

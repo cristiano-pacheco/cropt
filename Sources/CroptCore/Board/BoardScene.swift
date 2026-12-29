@@ -24,6 +24,16 @@ public struct BoardScene: Equatable, Sendable {
     /// The corners of the white sheet beneath, in points of the Board. They are a little rounder.
     /// With the same corners, a white line would shine through around them on a dark page.
     public var sheetRadius: CGFloat { cornerRadius * 1.15 }
+
+    /// Where `area`, in pixels of the image, is on the Board.
+    public func frame(of area: CGRect) -> CGRect {
+      let crop = image.content.crop
+      let scale = frame.width / crop.width
+      return CGRect(
+        x: frame.minX + (area.minX - crop.minX) * scale,
+        y: frame.minY + (area.minY - crop.minY) * scale,
+        width: area.width * scale, height: area.height * scale)
+    }
   }
 
   /// The shadow under a picture, in points of the Board, with `y` downwards.

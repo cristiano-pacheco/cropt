@@ -11,10 +11,14 @@ extension BoardCanvas {
     // With Control it is a right click.
     if event.modifierFlags.contains(.control) { return rightMouseDown(with: event) }
     if isSpaceDown { return startPan(with: event) }
-    board.press(
-      at: boardPoint(of: event), zoom: board.viewport.zoom,
-      extending: event.modifierFlags.contains(.shift))
-    boardChanged()
+    // A press can end the typing, or start it.
+    defer { showTyping() }
+    let point = boardPoint(of: event)
+    let zoom = board.viewport.zoom
+    if event.clickCount == 2, board.tools.tool == .select, board.editText(at: point, zoom: zoom) {
+      return
+    }
+    board.press(at: point, zoom: zoom, extending: event.modifierFlags.contains(.shift))
   }
 
   override func mouseDragged(with event: NSEvent) {
@@ -40,7 +44,7 @@ extension BoardCanvas {
     dragLink = nil
   }
 
-  /// ⌘ takes effect while the pointer rests.
+  /// ⌘, ⇧ and ⌥ take effect while the pointer rests.
   override func flagsChanged(with event: NSEvent) {
     if board.isDragging { followPointer(with: event.modifierFlags) }
     super.flagsChanged(with: event)
@@ -51,7 +55,8 @@ extension BoardCanvas {
     let viewport = board.viewport
     let isCaught = board.drag(
       to: viewport.boardPoint(at: dragLocation), zoom: viewport.zoom,
-      visible: bounds.applying(viewport.transform.inverted()), snaps: !flags.contains(.command))
+      visible: bounds.applying(viewport.transform.inverted()), snaps: !flags.contains(.command),
+      with: DragModifiers(flags))
     if isCaught {
       // A trackpad gives a small tap when the others make room, or an image snaps to something.
       NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .drawCompleted)
@@ -65,7 +70,7 @@ extension BoardCanvas {
     // Also when the middle button panned meanwhile, or the drag would never end.
     _ = endPan()
     board.release()
-    boardChanged()
+    showTyping()  // A click with the text tool starts the typing.
     updateHover(with: event)
   }
 
@@ -77,6 +82,7 @@ extension BoardCanvas {
   override func mouseExited(with event: NSEvent) {
     hovered = nil
     hoveredCorner = nil
+    hoveredPart = nil
     updateCursor()
   }
 
@@ -84,7 +90,9 @@ extension BoardCanvas {
     let isInside = bounds.contains(location(of: event))
     let point = boardPoint(of: event)
     hoveredCorner = isInside ? board.corner(at: point, zoom: board.viewport.zoom) : nil
-    hovered = isInside && hoveredCorner == nil ? board.image(at: point) : nil
+    hoveredPart = isInside ? board.annotationPart(at: point, zoom: board.viewport.zoom) : nil
+    let isFree = isInside && hoveredCorner == nil && hoveredPart == nil
+    hovered = isFree ? board.image(at: point) : nil
     updateCursor()
   }
 
@@ -95,6 +103,13 @@ extension BoardCanvas {
       NSCursor.openHand.set()
     } else if let hoveredCorner {
       NSCursor.frameResize(position: hoveredCorner.cursorPosition, directions: .all).set()
+    } else if case .handle(.box(let handle)) = hoveredPart {
+      NSCursor.frameResize(position: handle.cursorPosition, directions: .all).set()
+    } else if hoveredPart != nil {
+      NSCursor.pointingHand.set()
+    } else if board.tools.tool != .select, hovered != nil {
+      // Elsewhere a drag would draw nothing.
+      NSCursor.crosshair.set()
     } else {
       NSCursor.arrow.set()
     }
@@ -106,14 +121,19 @@ extension BoardCanvas {
     if let menu = menu(for: event) { NSMenu.popUpContextMenu(menu, with: event, for: self) }
   }
 
-  /// What can be done with the image under the pointer. It is selected, so the user sees which one.
+  /// What can be done with the Annotation or the image under the pointer. It is selected, so the
+  /// user sees which one.
   override func menu(for event: NSEvent) -> NSMenu? {
-    guard !board.isDragging, let image = board.image(at: boardPoint(of: event)) else { return nil }
+    guard !board.isDragging else { return nil }
+    let point = boardPoint(of: event)
+    defer { showTyping() }
+    if board.selectAnnotation(at: point, zoom: board.viewport.zoom) { return makeMenu() }
+    guard let image = board.image(at: point) else { return nil }
     if !board.selection.contains(image) { board.select(image) }
     return makeMenu()
   }
 
-  /// What can be done with the selected images.
+  /// What can be done with the selected images, or the selected Annotation.
   func makeMenu() -> NSMenu {
     let menu = NSMenu()
     menu.autoenablesItems = false
@@ -191,6 +211,8 @@ extension BoardCanvas {
   override func doCommand(by selector: Selector) {
     switch selector {
     case #selector(cancelOperation): board.stepBack()
+    case #selector(insertNewline):
+      if board.tools.editSelectedText() { showTyping() }
     case #selector(deleteBackward), #selector(deleteForward): board.deleteSelection()
     // From the images to the bars, for whoever uses no pointer.
     case #selector(insertTab): unsafe window?.selectNextKeyView(self)
@@ -206,7 +228,9 @@ extension BoardCanvas {
     // The first is the same key without ⇧.
     case "=", "+": resize(by: Self.resizeStep)
     case "-": resize(by: -Self.resizeStep)
-    default: break
+    case let key?:
+      if !board.summary.isEmpty, board.tools.chooseTool(withKey: key) { boardChanged() }
+    case nil: break
     }
   }
 }

@@ -5,7 +5,7 @@ extension Scenario {
     + closing
     + quitting
     + settings + board + boardArranging + boardIncoming + boardLeaving + boardZoom + boardSpeed
-    + boardBackgrounds
+    + boardBackgrounds + boardAnnotating
     + controls
     + pictures + targets + motion
     + safety + demo

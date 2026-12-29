@@ -252,4 +252,59 @@ struct BoardAnnotationTests {
     #expect(tools.style.thickness > 2 * small)
     #expect(tools.style.color == yellow)
   }
+
+  @Test("The selected Annotation has the measures it is drawn with, and its place on the Board")
+  func selectedMeasures() async throws {
+    try await addFree([(200, 200), (400, 400)])
+    drawRectangle(on: 1)
+    let picture = board.scene.pictures[1]
+    let drawn = try #require(picture.image.content.annotations.first)
+    let selected = try #require(board.selectedAnnotation)
+    #expect(selected.annotation.bounds == drawn.bounds)
+    let onBoard = drawn.bounds.applying(selected.toBoard)
+    #expect(abs(onBoard.minX - picture.frame(of: drawn.bounds).minX) < 0.01)
+    #expect(abs(onBoard.maxY - picture.frame(of: drawn.bounds).maxY) < 0.01)
+  }
+
+  @Test("An Annotation can be selected by its ID, and has a name to be read aloud")
+  func selectWithoutPointer() async throws {
+    try await addFree()
+    choose("t")
+    let point = CGPoint(x: frame(0).minX + 30, y: frame(0).minY + 30)
+    drag(point, point)
+    #expect(board.typingField != nil)
+    tools.write("Hi")
+    #expect(board.typingField?.text == "Hi")
+    board.stepBack()
+    #expect(board.typingField == nil)
+    let text = try #require(board.scene.pictures[0].image.content.annotations.first)
+    #expect(text.spokenName == "Text “Hi”")
+    board.select(board.scene.pictures[1].id)
+    #expect(tools.selectedAnnotation == nil)
+    board.selectAnnotation(text.id)
+    #expect(tools.selectedAnnotation?.id == text.id)
+    #expect(board.selection.isEmpty)
+  }
+
+  @Test("An Annotation is drawn again when it looks different, and a Highlighter also with others")
+  func samePicture() async throws {
+    try await addFree()
+    drawRectangle()
+    choose("h")
+    let origin = frame(0).origin
+    drag(
+      CGPoint(x: origin.x + 20, y: origin.y + 70), CGPoint(x: origin.x + 120, y: origin.y + 70))
+    let before = board.scene.pictures[0].image
+    let ids = before.content.annotations.map(\.id)
+    choose("v")
+    board.selectAnnotation(ids[1])
+    tools.restyle { $0.color = yellow }
+    let marked = board.scene.pictures[0].image
+    #expect(marked.hasSamePicture(of: ids[0], as: before))
+    board.selectAnnotation(ids[0])
+    tools.restyle { $0.color = yellow }
+    let after = board.scene.pictures[0].image
+    #expect(!after.hasSamePicture(of: ids[0], as: marked))
+    #expect(!after.hasSamePicture(of: ids[1], as: marked))
+  }
 }

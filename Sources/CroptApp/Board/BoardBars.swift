@@ -9,7 +9,12 @@ struct BoardTopBar: View {
 
   var body: some View {
     HStack(spacing: Metrics.Space.medium) {
-      // In a tidy layout nothing overlaps, so there is no order to change.
+      // Every Annotation belongs to an image, so an empty Board has nothing to draw on.
+      if !board.summary.isEmpty {
+        MarkingTools(tools: BoardTools.all, editing: board.tools)
+        StyleSlots(editor: board.tools)
+      }
+      // In a tidy layout nothing overlaps, so images have no order to change.
       if board.summary.canStack {
         IconPillGroup(items: [
           .init(
@@ -50,6 +55,8 @@ struct BoardTopBar: View {
 struct BoardBottomBar: View {
   let board: Board
   let view: BoardViewState
+  let undo: () -> Void
+  let redo: () -> Void
   let zoom: (ZoomChange) -> Void
   let dragOut: DragOutHandlers
   let perform: (BoardAction) -> Void
@@ -66,10 +73,10 @@ struct BoardBottomBar: View {
         IconPillGroup(items: [
           .init(
             title: "Undo (⌘Z)", symbol: "arrow.uturn.backward", isEnabled: board.canUndo,
-            action: board.undo),
+            action: undo),
           .init(
-            title: "Redo (⇧⌘Z)", symbol: "arrow.uturn.forward", isEnabled: board.canRedo,
-            action: board.redo),
+            title: "Redo (⇧⌘Z)", symbol: "arrow.uturn.forward",
+            isEnabled: view.canRedo(on: board), action: redo),
         ])
         if board.summary.hasSelection {
           IconPill(title: "Delete (⌫)", symbol: "trash", action: board.deleteSelection)

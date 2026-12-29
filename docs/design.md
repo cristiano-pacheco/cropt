@@ -75,9 +75,16 @@ Before you call a new window or control finished, look at it in each of these st
 
 **Bars.** They read `Board.summary`, which seldom changes. Reading `content` would lay them out again for each frame of a drag.
 
-**Keys.** An arrow key moves the selected images: by 1 point in Free, or 10 with ⇧, and by one place in a tidy layout. With ⌥, or when nothing is selected, it selects the next image, so each one can be reached without a pointer.
+**Keys.** An arrow key moves the selected Annotation, or the selected images: by 1 point in Free, or 10 with ⇧, and by one place in a tidy layout. With ⌥, or when nothing is selected, it selects the next image, so each one can be reached without a pointer.
 
-**Order and copies.** Bring to Front and Send to Back are there only in Free, because in rows nothing overlaps. Duplicate has no button, against the rule above: the maintainer decided that the menu of the image and ⌘D are enough.
+**Order and copies.** Bring to Front and Send to Back are there for images only in Free, because in rows nothing overlaps, and always for an Annotation, which changes its place among those of its image. Duplicate has no button, against the rule above: the maintainer decided that the menu of the image and ⌘D are enough.
+
+**Annotations.** The top bar has the tools of the Editor in the same place, with the same keys, looks and controls (`MarkingTools`, `StyleSlots`). An empty Board hides them, because every Annotation belongs to an image.
+
+- Each Annotation has an `AnnotationLayer` on the layer of its image, so it moves with the image, may reach beyond it, and is covered by images in front. It is drawn again only when it looks different, or once a zoom or a resize ends.
+- The handles (`SelectionMarks`) and the view that takes the keys (`CanvasTyping`) are those of the Editor. On the Board they use `Board.selectedAnnotation`, in the measures of the image, because macOS spaces letters differently at each size. They are views, so a zoom does not glide while an Annotation is selected.
+- While the user types, keys, ⌘V and ⌘Z go to the text. New images wait until the typing ends.
+- VoiceOver reads each Annotation after its image, with the name of its tool and its text.
 
 **Undo.** There is one history for the whole Board. Whatever changes an image or an Annotation records its step with `Board.change` or `Board.recordStep`.
 
