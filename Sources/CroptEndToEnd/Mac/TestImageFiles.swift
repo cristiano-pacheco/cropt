@@ -10,6 +10,8 @@ final class TestImageFiles: ImageFileAccessing {
   let folder: URL
   /// The names the user picks in the panel, from the first to the last.
   var choice: [String] = []
+  /// How long the disk takes to read a file, at least.
+  var readingTime = Duration.zero
 
   init(_ folder: URL) throws {
     self.folder = folder
@@ -21,6 +23,7 @@ final class TestImageFiles: ImageFileAccessing {
   }
 
   func read(_ file: URL) async throws -> Data {
-    try await ImageFiles.contents(of: file)
+    if readingTime > .zero { try await Task.sleep(for: readingTime) }
+    return try await ImageFiles.contents(of: file)
   }
 }

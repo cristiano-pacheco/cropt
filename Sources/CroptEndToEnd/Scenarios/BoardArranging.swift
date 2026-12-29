@@ -239,6 +239,27 @@ extension Scenario {
       user.losesBoard = true
     },
 
+    Scenario("Add to a Board that was emptied, however long the first images took") { user in
+      let board = try await user.openBoard()
+      try user.writeImage(
+        user.mac.screen.picture(at: ExampleScreen.button), as: "button.png",
+        pixelsPerPoint: user.mac.screen.scale)
+      // Each time is on another side of the moment at which the button starts to show its spinner.
+      for time in [0, 150, 190, 200, 210, 250, 400] {
+        user.mac.imageFiles.readingTime = .milliseconds(time)
+        try await user.addToBoard(["button.png"], in: board, count: 1)
+        // Longer than the button waits before it shows the spinner.
+        try await Task.sleep(for: .milliseconds(300))
+        await user.pressCommand("a")
+        await user.press(.delete)
+        await user.settle()
+        try check(
+          board.controls.contains { $0.name == "Add Images…" },
+          "the button still works after \(time) ms")
+      }
+      user.losesBoard = true
+    },
+
     Scenario("Pictures of arranging the Board", showing: .light) { user in
       let scale = user.mac.screen.scale
       for (name, area) in [
