@@ -37,4 +37,6 @@ This repository has one context, [Cropt](GLOSSARY.md). The tables name the types
 
 On the **Board**, `BoardIntake` brings images in from files, drops, the clipboard and `QuickAccess`, `BoardPlacement` gives them their places in a `BoardLayout`, `BoardBackground` is what lies beneath them, `BoardDrag` follows the pointer, `BoardSnapping` lines a dragged image up with others, `BoardViewport` says which part the window shows, `BoardRenderer` draws the **Export**, and `BoardSharing` copies, saves and drags it out.
 
+`BoardCrop` is the `ImageEditing` of the image that the user crops there, and `BoardCropView` shows it.
+
 Each Annotation on the Board is a `BoardAnnotation`: the Annotation in the measures of its `Owner`, and that owner. `BoardTools` is the `ImageEditing` of the Board. It works on `BoardSurface`, where all Annotations lie together, and `BoardContent.adopt` gives each one back to its owner.
