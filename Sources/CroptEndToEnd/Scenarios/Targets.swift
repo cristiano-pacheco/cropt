@@ -283,7 +283,10 @@ extension Scenario {
 
       // macOS draws the message, so there is no reference for it.
       for (name, message) in [
-        ("copy", AppMessage.copyFailed), ("save", .saveFailed), ("quit", .quittingLosesCaptures(2)),
+        ("copy", AppMessage.copyFailed(.thumbnail(.init(number: 1)))),
+        ("save", .saveFailed(.board)),
+        ("unreadable", .unreadableImages(["a.txt", "b.txt"], others: 1)),
+        ("too large", .boardTooLarge), ("quit", .quittingLosesCaptures(2)),
       ] {
         let alert = MessageWindow.alert(for: message)
         alert.window.appearance = NSAppearance(named: .aqua)

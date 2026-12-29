@@ -17,6 +17,8 @@ struct InMemoryCropt {
   let saveFolders: InMemorySaveFolders
   let settingsWindow = InMemorySettingsWindow()
   let editorWindows = InMemoryEditorWindows()
+  let boardWindow = InMemoryBoardWindow()
+  let imageFiles = InMemoryImageFiles()
   let clock = InMemoryClock()
   let scrollingControls = InMemoryScrollingControls()
   let selfTimer = InMemorySelfTimer()
@@ -46,7 +48,8 @@ struct InMemoryCropt {
       quickAccess: quickAccess, pins: pins,
       temporaryFiles: temporaryFiles ?? InMemoryTemporaryFiles(), saveFolders: saveFolders,
       settingsStore: settings ?? InMemorySettings(), settingsWindow: settingsWindow,
-      editorWindows: editorWindows, clock: clock, messages: user, shortcutRegistrar: shortcuts,
+      editorWindows: editorWindows, boardWindow: boardWindow, imageFiles: imageFiles, clock: clock,
+      messages: user, shortcutRegistrar: shortcuts,
       keyboard: keyboard, namePrompt: namePrompt, menuBar: menuBar, sounds: sounds,
       loginItem: loginItem, tallestScrollingCapture: tallestScrollingCapture)
     controller.settings[.closesAfterExport] = closesAfterExport

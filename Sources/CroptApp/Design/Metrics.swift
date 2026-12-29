@@ -5,6 +5,8 @@ import SwiftUI
 enum Metrics {
   static let barHeight: CGFloat = 52
   static let barMargin: CGFloat = 12
+  /// The room for the buttons that close, minimise and enlarge a window.
+  static let windowButtons: CGFloat = 98
   static let pillHeight: CGFloat = 28
   static let pillWidth: CGFloat = 62
   static let iconPillWidth: CGFloat = 40
@@ -44,6 +46,9 @@ enum Typeface {
   /// Icons on a Thumbnail.
   static var thumbnailIcon: NSFont { .systemFont(ofSize: 12.5, weight: .semibold) }
   static var chevron: NSFont { .systemFont(ofSize: 9, weight: .semibold) }
+  /// What an empty window says first, and the icon above it.
+  static var emptyTitle: NSFont { .systemFont(ofSize: 17, weight: .semibold) }
+  static var emptyIcon: NSFont { .systemFont(ofSize: 38) }
 }
 
 extension Font {

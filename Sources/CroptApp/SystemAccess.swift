@@ -15,6 +15,7 @@ struct SystemAccess {
   let pasteboard: NSPasteboard
   let temporaryFiles: any TemporaryFileStoring
   let saveFolders: any SaveFolderAccessing
+  let imageFiles: any ImageFileAccessing
   let settings: any SettingsStoring
   let clock: any Timekeeping
   let messages: any MessagePresenting
@@ -35,6 +36,7 @@ extension SystemAccess {
       pasteboard: .general,
       temporaryFiles: TemporaryFolder(),
       saveFolders: SaveFolders(application: application),
+      imageFiles: ImageFiles(application: application),
       settings: SettingsStore(.standard),
       clock: SystemClock(),
       messages: MessageWindow(application: application),

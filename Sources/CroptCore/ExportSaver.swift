@@ -20,13 +20,13 @@ final class ExportSaver {
     self.kept = kept
   }
 
-  /// Saves `export` in a new file, and tells the user when it cannot or when there is nothing.
+  /// Saves `export`, which comes from `source`, in a new file, and tells the user when it cannot or when there is nothing.
   /// Returns whether it worked.
   ///
   /// Asks for the folder the first time, and again when the folder is gone.
-  func save(_ export: Export?) async -> Bool {
+  func save(_ export: Export?, from source: ExportSource) async -> Bool {
     guard let export else {
-      _ = await messages.present(.saveFailed)
+      _ = await messages.present(.saveFailed(source))
       return false
     }
     var folder = settings[.saveFolder]
@@ -40,10 +40,12 @@ final class ExportSaver {
         kept.insert(export.id)
         return true
       } catch SaveFolderError.unavailable {
-        guard await messages.present(.saveFolderUnavailable(current)) else { return false }
+        guard await messages.present(.saveFolderUnavailable(current, for: source)) else {
+          return false
+        }
         folder = nil
       } catch {
-        _ = await messages.present(.saveFailed)
+        _ = await messages.present(.saveFailed(source))
         return false
       }
     }

@@ -6,6 +6,8 @@ import AppKit
 @MainActor
 func makeMainMenu() -> NSMenu {
   let file = NSMenu(title: "File")
+  file.addItem(
+    withTitle: "Add Images…", action: #selector(BoardWindow.addImages), keyEquivalent: "o")
   file.addItem(withTitle: "Save", action: #selector(EditorWindow.saveDocument), keyEquivalent: "s")
 
   file.addItem(withTitle: "Done", action: #selector(EditorWindow.finish), keyEquivalent: "\r")
