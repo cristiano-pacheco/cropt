@@ -128,9 +128,10 @@ extension CGContext {
 
 extension CGRect {
   /// Whether both are the same but for a rounding error.
-  fileprivate func isAlmost(_ other: CGRect) -> Bool {
-    abs(minX - other.minX) < 0.001 && abs(minY - other.minY) < 0.001
-      && abs(width - other.width) < 0.001 && abs(height - other.height) < 0.001
+  public func isAlmost(_ other: CGRect) -> Bool {
+    let most = 0.001
+    return abs(minX - other.minX) < most && abs(minY - other.minY) < most
+      && abs(width - other.width) < most && abs(height - other.height) < most
   }
 }
 

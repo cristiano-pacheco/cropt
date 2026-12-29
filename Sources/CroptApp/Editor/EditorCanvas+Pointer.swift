@@ -123,8 +123,6 @@ extension EditorCanvas {
   override func scrollWheel(with event: NSEvent) {
     // With a mouse, ⌘ and the wheel zoom.
     guard event.modifierFlags.contains(.command) else { return super.scrollWheel(with: event) }
-    let speed: CGFloat = event.hasPreciseScrollingDeltas ? 0.005 : 0.1
-    setZoom(
-      viewState.zoom * exp(event.scrollingDeltaY * speed), around: location(of: event))
+    setZoom(viewState.zoom * event.wheelZoom, around: location(of: event))
   }
 }

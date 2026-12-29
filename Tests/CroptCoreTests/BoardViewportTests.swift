@@ -142,7 +142,7 @@ struct BoardViewportTests {
       board.drag(to: board.viewport.boardPoint(at: point), zoom: zoom)
       let before = page.minX
       _ = board.scrollAtEdge(with: point, for: 1)
-      defer { board.cancelDrag() }
+      defer { board.stepBack() }
       return before - page.minX
     }
 
@@ -186,7 +186,7 @@ struct BoardViewportTests {
 
     for step in 1...200 { board.zoom(.exactly(0.5 + CGFloat(step) * 0.011), around: pointer) }
 
-    let now = board.viewport.windowPoint(of: place)
+    let now = board.viewport.windowRect(of: CGRect(origin: place, size: .zero)).origin
     // Half a pixel of this screen, however many steps it takes.
     #expect(abs(now.x - pointer.x) <= 0.26 && abs(now.y - pointer.y) <= 0.26, "\(now)")
     #expect(abs(board.viewport.zoom - 2.7) < 0.001)
@@ -205,7 +205,7 @@ struct BoardViewportTests {
     }
 
     #expect(zooms == [1.5, 2, 1.5, 1, 0.75])
-    let now = board.viewport.windowPoint(of: place)
+    let now = board.viewport.windowRect(of: CGRect(origin: place, size: .zero)).origin
     #expect(abs(now.x - middle.x) <= 0.26 && abs(now.y - middle.y) <= 0.26)
     #expect(!board.viewport.isFitted)
     board.zoom(.fit)

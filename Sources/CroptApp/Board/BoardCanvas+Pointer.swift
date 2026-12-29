@@ -111,6 +111,8 @@ extension BoardCanvas {
       } else {
         NSCursor.arrow.set()
       }
+    } else if isPointerOverTyping {
+      NSCursor.iBeam.set()
     } else if let hoveredCorner {
       NSCursor.frameResize(position: hoveredCorner.cursorPosition, directions: .all).set()
     } else if case .handle(.box(let handle)) = hoveredPart {
@@ -122,6 +124,12 @@ extension BoardCanvas {
     } else {
       NSCursor.arrow.set()
     }
+  }
+
+  /// Whether the pointer is over the text being written.
+  private var isPointerOverTyping: Bool {
+    guard isPointerInside, let text = typing.view, let window = unsafe window else { return false }
+    return text.frame.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil))
   }
 
   // MARK: Menu
@@ -209,19 +217,18 @@ extension BoardCanvas {
   /// Moves the selected images. Without any, or with ⌥, it selects the next one instead, so each
   /// image can be reached without a pointer.
   private func pressArrow(_ direction: CGVector, with event: NSEvent) {
+    let step = event.arrowStep
+    let distance = CGVector(dx: direction.dx * step, dy: direction.dy * step)
     if let crop = board.crop {
       // As in the Editor: ⌥ moves only the right and bottom edges.
-      let step: CGFloat = event.modifierFlags.contains(.shift) ? 10 : 1
       return crop.nudgeCrop(
-        by: CGVector(dx: direction.dx * step, dy: direction.dy * step),
+        by: distance,
         resizing: event.modifierFlags.contains(.option), at: event.timestamp)
     }
     if event.modifierFlags.contains(.option) || !board.summary.hasSelection {
       return board.selectNext(forward: direction.dx + direction.dy > 0)
     }
-    let step: CGFloat = event.modifierFlags.contains(.shift) ? 10 : 1
-    board.nudgeSelection(
-      by: CGVector(dx: direction.dx * step, dy: direction.dy * step), at: event.timestamp)
+    board.nudgeSelection(by: distance, at: event.timestamp)
   }
 
   override func doCommand(by selector: Selector) {

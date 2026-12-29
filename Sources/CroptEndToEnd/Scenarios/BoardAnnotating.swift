@@ -31,7 +31,10 @@ extension Scenario {
       await user.type("la")
       user.copyInAnotherApp(["va" as NSString])
       await user.pressCommand("v")
-      _ = try await user.control("Text “lava” on image 2", in: board)
+      let text = try await user.control("Text “lava” on image 2", in: board)
+      user.movePointer(to: text.center, in: board)
+      await user.settle()
+      try check(QuietMac.cursor == .iBeam, "the pointer over the text being written")
       await user.press(.escape)
       try check(board.imagesOnBoard.count, is: 2, "the images after typing")
 

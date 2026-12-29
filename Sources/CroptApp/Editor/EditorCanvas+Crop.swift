@@ -31,9 +31,7 @@ extension EditorCanvas {
     case .downArrow: distance = CGVector(dx: 0, dy: 1)
     default: return false
     }
-    if event.modifierFlags.contains(.shift) {
-      distance = CGVector(dx: distance.dx * 10, dy: distance.dy * 10)
-    }
+    distance = CGVector(dx: distance.dx * event.arrowStep, dy: distance.dy * event.arrowStep)
     if editor.isCropping {
       editor.nudgeCrop(
         by: distance, resizing: event.modifierFlags.contains(.option), at: event.timestamp)

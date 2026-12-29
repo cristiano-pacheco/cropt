@@ -3,7 +3,7 @@ import SwiftUI
 
 /// What the top bar offers while the user crops: the proportions, the exact size and Reset.
 struct CropControls: View {
-  let editor: ImageEditing
+  let editing: ImageEditing
   /// Gives the keyboard back to the image.
   let focusImage: () -> Void
   @State private var problem: String?
@@ -12,20 +12,20 @@ struct CropControls: View {
     HStack(spacing: 8) {
       ratioMenu
       IconPill(title: "Swap width and height", symbol: "rectangle.portrait.rotate") {
-        editor.swapCropRatio()
+        editing.swapCropRatio()
       }
-      .disabled(editor.content.cropRatio.swapped == nil)
+      .disabled(editing.content.cropRatio.swapped == nil)
       HStack(spacing: 6) {
-        side("W", name: "Width", \.width) { editor.resizeCrop(toWidth: $0) }
-        side("H", name: "Height", \.height) { editor.resizeCrop(toHeight: $0) }
+        side("W", name: "Width", \.width) { editing.resizeCrop(toWidth: $0) }
+        side("H", name: "Height", \.height) { editing.resizeCrop(toHeight: $0) }
           .padding(.leading, 6)
         Text("px").font(.design(Typeface.secondary)).foregroundStyle(DesignColor.textSecondary)
       }
       .padding(.leading, 12)
-      Button("Reset") { editor.resetCrop() }
+      Button("Reset") { editing.resetCrop() }
         .buttonStyle(linkStyle)
         .disabled(
-          editor.content.crop == editor.renderer.imageBounds && editor.content.cropRatio == .free
+          editing.content.crop == editing.renderer.imageBounds && editing.content.cropRatio == .free
         )
         .help("Show the whole image again")
         .padding(.leading, 2)
@@ -48,14 +48,14 @@ struct CropControls: View {
   }
 
   private var ratioMenu: some View {
-    let chosen = editor.content.cropRatio
+    let chosen = editing.content.cropRatio
     return Slot(
       title: "Proportions", value: chosen.title, width: 92,
       menu: PopoverMenu(
         layout: .list(width: 124),
         options: CropRatio.allCases.map { ratio in
           PopoverMenu.Option(title: ratio.title, isChosen: ratio == chosen) {
-            editor.chooseCropRatio(ratio)
+            editing.chooseCropRatio(ratio)
           }
         })
     ) {
@@ -84,8 +84,8 @@ struct CropControls: View {
         .foregroundStyle(DesignColor.textSecondary)
         .accessibilityHidden(true)
       CropSizeField(
-        name: name, value: Int(editor.content.crop.size[keyPath: length]),
-        largest: Int(editor.largestCropSize[keyPath: length]), problem: $problem, resize: resize,
+        name: name, value: Int(editing.content.crop.size[keyPath: length]),
+        largest: Int(editing.largestCropSize[keyPath: length]), problem: $problem, resize: resize,
         focusImage: focusImage)
     }
   }
@@ -93,19 +93,19 @@ struct CropControls: View {
 
 /// How to end the crop. It takes the place of what else ends the work on an image.
 struct CropFinish: View {
-  let editor: ImageEditing
+  let editing: ImageEditing
   /// Gives the keyboard back to the image. A size that is still being typed counts then.
   let focusImage: () -> Void
 
   var body: some View {
     HStack(spacing: 8) {
       PillButton(title: "Cancel", help: "Cancel (Esc)") {
-        editor.cancelCrop()
+        editing.cancelCrop()
         focusImage()
       }
       PillButton(title: "Apply", help: "Apply (Return)", isPrimary: true) {
         focusImage()
-        editor.applyCrop()
+        editing.applyCrop()
       }
     }
     .fixedSize()

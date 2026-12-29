@@ -8,15 +8,15 @@ import SwiftUI
 /// Each has its own place. One that the kind does not offer leaves it empty, so the others never
 /// move. They come from the `controls` of the kind, so a new kind needs no change here.
 struct StyleSlots: View {
-  let editor: ImageEditing
+  let editing: ImageEditing
 
   var body: some View {
-    let controls = editor.styleControls
+    let controls = editing.styleControls
     HStack(spacing: 6) {
       place(Metrics.slotWidth) { if controls.hasColor { colorSlot } }
       place(Metrics.wideSlotWidth) {
         if let sizes = controls.sizes {
-          sizeSlot(sizes).disabled(!controls.offersSizes(for: editor.style))
+          sizeSlot(sizes).disabled(!controls.offersSizes(for: editing.style))
         } else if let choice = controls.sizeChoice {
           choiceSlot(choice, width: Metrics.wideSlotWidth)
         }
@@ -34,7 +34,7 @@ struct StyleSlots: View {
   // MARK: Colour
 
   private var colorSlot: some View {
-    let current = editor.style.color
+    let current = editing.style.color
     let name = AnnotationColor.palette.first { $0.color == current }?.name ?? "Own colour"
     return Slot(
       title: "Colour", value: name,
@@ -44,7 +44,7 @@ struct StyleSlots: View {
           .init(
             title: name, isChosen: color == current,
             example: { _ in AnyView(Circle().fill(Color(cgColor: color.cgColor))) },
-            choose: { editor.restyle { $0.color = color } })
+            choose: { editing.restyle { $0.color = color } })
         })
     ) {
       Circle()
@@ -57,7 +57,7 @@ struct StyleSlots: View {
   // MARK: Size
 
   private func sizeSlot(_ sizes: StyleControls.Sizes) -> some View {
-    let current = editor.style.thickness
+    let current = editing.style.thickness
     // A handle can make a size between two of these.
     let nearest = sizes.options.indices.min {
       abs(sizes.options[$0].value - current) < abs(sizes.options[$1].value - current)
@@ -69,14 +69,14 @@ struct StyleSlots: View {
         example: sizes.isText
           ? nil
           : { AnyView(LineExample(step: index, color: $0).frame(width: 40, height: 20)) },
-        choose: { editor.restyle { $0.thickness = option.value } })
+        choose: { editing.restyle { $0.thickness = option.value } })
     }
     return Slot(
-      title: sizes.title, value: editor.sizeTitle ?? nearest.map { sizes.options[$0].title } ?? "",
+      title: sizes.title, value: editing.sizeTitle ?? nearest.map { sizes.options[$0].title } ?? "",
       width: Metrics.wideSlotWidth, menu: PopoverMenu(options: options)
     ) {
       if sizes.isText {
-        let title = editor.sizeTitle ?? ""
+        let title = editing.sizeTitle ?? ""
         Text(title)
           // One with a fraction has little room.
           .font(.system(size: title.count > 5 ? 11.5 : 13, weight: .medium))
@@ -90,7 +90,7 @@ struct StyleSlots: View {
   // MARK: Everything else
 
   private func choiceSlot(_ choice: AnnotationChoice, width: CGFloat) -> some View {
-    let current = editor.style[choice]
+    let current = editing.style[choice]
     return Slot(
       title: choice.title, value: current.title, width: width,
       menu: PopoverMenu(
@@ -100,15 +100,15 @@ struct StyleSlots: View {
             example: { color in
               AnyView(
                 OptionExample(
-                  editor: editor, choice: choice, option: option,
+                  editing: editing, choice: choice, option: option,
                   size: CGSize(width: 52, height: 24),
                   thickness: choice == .fill ? 2 : 6, color: color))
             },
-            choose: { editor.restyle { $0[choice] = option } })
+            choose: { editing.restyle { $0[choice] = option } })
         })
     ) {
       OptionExample(
-        editor: editor, choice: choice, option: current, size: CGSize(width: 20, height: 20),
+        editing: editing, choice: choice, option: current, size: CGSize(width: 20, height: 20),
         thickness: choice == .fill ? 1.8 : 4.6, color: .text)
     }
   }
@@ -134,7 +134,7 @@ private struct LineExample: View {
 
 /// What an option looks like, drawn by the Annotation itself. Without such a drawing, its symbol.
 private struct OptionExample: View {
-  let editor: ImageEditing
+  let editing: ImageEditing
   let choice: AnnotationChoice
   let option: AnnotationChoice.Option
   let size: CGSize
@@ -143,7 +143,7 @@ private struct OptionExample: View {
   @Environment(\.displayScale) private var scale
 
   var body: some View {
-    if let image = editor.example(
+    if let image = editing.example(
       of: option, for: choice, size: size, scale: scale, thickness: thickness,
       color: color.annotationColor)
     {
@@ -159,11 +159,11 @@ private struct OptionExample: View {
 
 /// Leads to a safer tool. It lies on the canvas, where it cannot be overlooked.
 struct AdvicePill: View {
-  let editor: ImageEditing
+  let editing: ImageEditing
 
   var body: some View {
-    if let advice = editor.styleControls.advice {
-      Button(advice.text) { editor.choose(advice.tool) }
+    if let advice = editing.styleControls.advice {
+      Button(advice.text) { editing.choose(advice.tool) }
         .buttonStyle(
           StatefulButtonStyle { label, state in
             label

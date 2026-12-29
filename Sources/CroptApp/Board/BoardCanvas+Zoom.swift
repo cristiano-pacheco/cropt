@@ -21,13 +21,12 @@ extension BoardCanvas {
   }
 
   override func scrollWheel(with event: NSEvent) {
-    let isPrecise = event.hasPreciseScrollingDeltas
     // As in the Editor: with a mouse, ⌘ and the wheel zoom.
     if event.modifierFlags.contains(.command) {
-      return zoom(by: exp(event.scrollingDeltaY * (isPrecise ? 0.005 : 0.1)), with: event)
+      return zoom(by: event.wheelZoom, with: event)
     }
     // A wheel counts lines.
-    let distance: CGFloat = isPrecise ? 1 : 12
+    let distance: CGFloat = event.hasPreciseScrollingDeltas ? 1 : 12
     pan(by: CGVector(dx: event.scrollingDeltaX * distance, dy: event.scrollingDeltaY * distance))
   }
 

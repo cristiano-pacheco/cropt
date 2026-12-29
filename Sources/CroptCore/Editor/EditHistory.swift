@@ -1,3 +1,5 @@
+import Foundation
+
 /// The earlier and later versions of what the user edits.
 struct EditHistory<Version: Sendable>: Sendable {
   private(set) var earlier: [Version] = []
@@ -22,4 +24,10 @@ struct EditHistory<Version: Sendable>: Sendable {
     earlier.append(current)
     return next
   }
+}
+
+/// What the Editor, the crop and the Board share about the arrow keys.
+enum Nudging {
+  /// How long after a key the next one belongs to the same step to undo, in seconds.
+  static let pause: TimeInterval = 1
 }

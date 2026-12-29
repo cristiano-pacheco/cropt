@@ -15,6 +15,8 @@ enum QuietMac {
   private(set) static weak var mainWindow: NSWindow?
   /// Where the pointer is, measured from the bottom left corner of the screen.
   static var pointer = CGPoint(x: 1, y: 1)
+  /// How the pointer looks.
+  static var cursor = NSCursor.arrow
   /// The buttons of the pointer that are down, one bit for each.
   static var pressedButtons = 0
   /// The tracking area that the event being delivered is about.
@@ -304,7 +306,7 @@ enum QuietMac {
     // pointer that enters an area it does not know.
     let area: @MainActor @convention(block) (NSEvent) -> NSTrackingArea? = { _ in areaOfEvent }
     MethodReplacement.replace("trackingArea", of: NSEvent.self, with: area)
-    let setCursor: @MainActor @convention(block) (NSCursor) -> Void = { _ in }
+    let setCursor: @MainActor @convention(block) (NSCursor) -> Void = { cursor = $0 }
     MethodReplacement.replace("set", of: NSCursor.self, with: setCursor)
     // macOS moves the window with the real pointer.
     let drag: @MainActor @convention(block) (NSWindow, NSEvent) -> Void = { window, _ in

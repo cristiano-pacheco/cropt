@@ -34,9 +34,6 @@ public struct BoardViewport: Equatable, Sendable {
   /// What is at `point` of the window.
   public func boardPoint(at point: CGPoint) -> CGPoint { point.applying(transform.inverted()) }
 
-  /// Where `point` of the Board is in the window.
-  public func windowPoint(of point: CGPoint) -> CGPoint { point.applying(transform) }
-
   /// Where `rect` of the Board is in the window.
   public func windowRect(of rect: CGRect) -> CGRect { rect.applying(transform) }
 

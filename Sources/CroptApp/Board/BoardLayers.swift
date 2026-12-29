@@ -68,8 +68,8 @@ final class BoardLayers {
 
   /// Shows `scene` with `marks`. `place` turns points of the Board into points of the view, and
   /// `screenScale` is how many screen pixels fit in one of those. `motion` is how things get to a new
-  /// place, or `nil` for at once, and `glide` is the same for the whole Board. While nothing is
-  /// `isResting`, Annotations may stay a little rough.
+  /// place, or `nil` for at once, and `glide` is the same for the whole Board. Annotations are
+  /// drawn sharply again only when `isResting`.
   func show(
     _ scene: BoardScene, marks: Marks, at place: CGAffineTransform, screenScale: CGFloat,
     isResting: Bool, motion: Motion?, glide: Motion?
@@ -380,6 +380,8 @@ extension CALayer {
   /// `start`. Returns where that was.
   @discardableResult
   func move(to new: CGRect, from start: CGRect? = nil, _ motion: Motion?) -> CGRect {
+    // A layer keeps its middle and its size, so the frame it gives back can differ in the last digit.
+    // Compared exactly, images at rest would move again and again.
     guard !frame.isAlmost(new) else {
       // Taken in the hand on its way, or movements were turned off: it stops there at once.
       if motion?.moves != true { removeAnimation(forKey: Self.flight) }
@@ -407,15 +409,5 @@ extension CALayer {
     animation.duration = motion.duration
     animation.timingFunction = CAMediaTimingFunction(name: motion.timing)
     add(animation, forKey: name)
-  }
-}
-
-extension CGRect {
-  /// Whether both are the same place. A layer keeps its middle and its size, so the frame it gives
-  /// back can differ in the last digit. Compared exactly, images at rest would move again and again.
-  fileprivate func isAlmost(_ other: CGRect) -> Bool {
-    let most = 0.001
-    return abs(minX - other.minX) < most && abs(minY - other.minY) < most
-      && abs(width - other.width) < most && abs(height - other.height) < most
   }
 }

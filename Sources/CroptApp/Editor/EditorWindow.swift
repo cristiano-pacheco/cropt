@@ -91,7 +91,7 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
         undo: { [weak canvas] in canvas?.undo() }, redo: { [weak canvas] in canvas?.redo() },
         zoom: { [weak canvas] in canvas?.zoom($0) },
         display: { [weak self] in self?.screen.flatMap(Display.init) }))
-    let advice = host(AdvicePill(editor: editor))
+    let advice = host(AdvicePill(editing: editor))
     advice.sizingOptions = [.intrinsicContentSize]
     let content = NSView()
     // In the order of the Tab key. The advice lies over the image.

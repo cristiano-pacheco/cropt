@@ -11,9 +11,6 @@ struct CropSession: Sendable {
     let isTouched: Bool
   }
 
-  /// How long after a key the next one belongs to the same step, in seconds.
-  private static let nudgePause: TimeInterval = 1
-
   /// The content before the session.
   let before: EditorContent
   /// The tool to give back at the end.
@@ -49,7 +46,7 @@ struct CropSession: Sendable {
 
   /// The same for an arrow key pressed at `time`. Keys that follow each other are one step.
   mutating func recordNudge(_ content: EditorContent, at time: TimeInterval) {
-    let isNext = lastNudge.map { time - $0 <= Self.nudgePause } ?? false
+    let isNext = lastNudge.map { time - $0 <= Nudging.pause } ?? false
     if !isNext { record(content, isTouched: true) }
     lastNudge = time
   }
