@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private let menuBarIcon: MenuBarIcon
   private let settingsWindow: SettingsWindow
   private let editorWindows: EditorWindows
+  private let boardWindows: BoardWindows
   private let globalShortcuts: GlobalShortcuts
   private let controller: AppController
 
@@ -21,6 +22,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     self.settingsWindow = settingsWindow
     let editorWindows = EditorWindows(application: application)
     self.editorWindows = editorWindows
+    let boardWindows = BoardWindows(application: application)
+    self.boardWindows = boardWindows
     let globalShortcuts = GlobalShortcuts(hotKeys: system.hotKeys)
     self.globalShortcuts = globalShortcuts
     self.controller = AppController(
@@ -39,6 +42,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       settingsStore: system.settings,
       settingsWindow: settingsWindow,
       editorWindows: editorWindows,
+      boardWindow: boardWindows,
+      imageFiles: system.imageFiles,
       clock: system.clock,
       messages: system.messages,
       shortcutRegistrar: globalShortcuts,
@@ -98,6 +103,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
           }
         }
       })
+    boardWindows.perform = { [weak self] action in
+      Task { await self?.controller.perform(action) }
+    }
     pinWindows.controller = controller
     menuBarIcon.groups = { [controller] in controller.menuGroups }
     menuBarIcon.perform = { [weak self] in self?.perform($0) }

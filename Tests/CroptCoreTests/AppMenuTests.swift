@@ -24,11 +24,13 @@ struct AppMenuTests {
       ["Capture Area with Self-Timer", "Capture Window with Self-Timer"],
     ]
     let rest = [["Settings…"], ["Quit Cropt"]]
-    #expect(InMemoryCropt().controller.menuGroups.map { $0.map(\.title) } == captures + rest)
+    #expect(
+      InMemoryCropt().controller.menuGroups.map { $0.map(\.title) }
+        == captures + [["Open Board"]] + rest)
 
     let groups = try await openTwoEditors().controller.menuGroups
     let editors = ["Show Editor 1 (40 × 30)", "Show Editor 2 (20 × 10)"]
-    #expect(groups.map { $0.map(\.title) } == captures + [editors] + rest)
+    #expect(groups.map { $0.map(\.title) } == captures + [["Open Board"] + editors] + rest)
     #expect(groups.joined().allSatisfy { $0.symbol != nil })
   }
 

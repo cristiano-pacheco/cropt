@@ -26,6 +26,8 @@ public enum AppCommand: Equatable, Sendable {
   case clearRecentlyClosed
   /// Bring the window of an open Editor to the front.
   case showEditor(Editor.ID)
+  /// Open the Board, or bring it to the front.
+  case openBoard
   /// Open the settings window.
   case openSettings
   /// What to do when the user opens Cropt while it is already running.
@@ -75,6 +77,8 @@ public final class AppController {
   public let shortcuts: CaptureShortcuts
   /// Whether Cropt starts at login, and how the user changes it.
   public let startAtLogin: StartAtLogin
+  /// The only Board.
+  public let board = Board()
 
   private let application: any ApplicationControlling
   private let screen: any ScreenCapturing
@@ -94,6 +98,9 @@ public final class AppController {
   private let editors: OpenEditors
   private let pinBoard: PinBoard
   private let quickAccess: QuickAccess
+  private let boardWindow: any BoardPresenting
+  private let boardIntake: BoardIntake
+  private let boardSharing: BoardSharing
   private let tallestScrollingCapture: Int
   private var isCapturing = false
   /// Whether there is a new image that Quick Access does not have yet, also while the user still
@@ -120,6 +127,8 @@ public final class AppController {
     settingsStore: any SettingsStoring,
     settingsWindow: any SettingsPresenting,
     editorWindows: any EditorPresenting,
+    boardWindow: any BoardPresenting,
+    imageFiles: any ImageFileAccessing,
     clock: any Timekeeping,
     messages: any MessagePresenting,
     shortcutRegistrar: any GlobalShortcutRegistering,
@@ -168,6 +177,11 @@ public final class AppController {
       pinBoard: pinBoard, editors: editors, messages: messages, files: files, running: running,
       kept: kept,
       clock: clock)
+    self.boardWindow = boardWindow
+    boardIntake = BoardIntake(board: board, files: imageFiles, messages: messages)
+    boardSharing = BoardSharing(
+      board: board, copier: copier, saver: saver, messages: messages, running: running,
+      clock: clock)
     self.tallestScrollingCapture = tallestScrollingCapture
     settings.whenChanged = { [weak self] in self?.applySettings() }
   }
@@ -208,8 +222,10 @@ public final class AppController {
     let quit = AppMenuItem(
       title: "Quit Cropt", shortcut: Shortcut(key: "q", modifiers: [.command]), symbol: "power",
       command: .quit)
-    return (captures + [editors.menuItems + quickAccess.menuItems, [settings], [quit]])
-      .filter { !$0.isEmpty }
+    let openBoard = AppMenuItem(
+      title: "Open Board", symbol: "rectangle.3.group", command: .openBoard)
+    let open = [openBoard] + editors.menuItems + quickAccess.menuItems
+    return captures + [open, [settings], [quit]]
   }
 
   /// Does what the user asked for, and returns when it is done.
@@ -231,9 +247,12 @@ public final class AppController {
       quickAccess.clearRecentlyClosed()
     case .showEditor(let id):
       await quickAccess.showEditor(id)
+    case .openBoard:
+      boardWindow.show(board)
     case .openSettings:
       settingsWindow.showSettings()
     case .openAgain:
+      boardWindow.bringForwardIfOpen()
       editors.bringAllToFront()
       // Last, so the small settings window ends in front. With the menu bar icon hidden, there is
       // no other way to it.
@@ -506,6 +525,19 @@ public final class AppController {
   /// Remembers that a drag of the file from `fileForDragging` ended and no app took it.
   public func dragWasCancelled(from editor: Editor) async {
     await dragWasCancelled(editor.thumbnail)
+  }
+
+  // MARK: Board
+
+  /// Does what the user asked for with the Board, and returns when it is done.
+  public func perform(_ action: BoardAction) async {
+    switch action {
+    case .add: await boardIntake.chooseFiles()
+    case .copy:
+      await boardSharing.copy()
+      await quickAccess.deleteUnusedFiles()
+    case .save: await boardSharing.save()
+    }
   }
 
   // MARK: Quitting

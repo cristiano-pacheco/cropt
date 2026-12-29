@@ -24,6 +24,15 @@ Before you call a new window or control finished, look at it in each of these st
 - 100% means one image pixel for each screen pixel. `EditorZoom` enlarges small images in whole steps, so they stay sharp.
 - An image being prepared never shows an older version, because that may show what a Redaction hides.
 
+## Board
+
+- `BoardScene` says where everything is, how large, and with which corners and shadow. The window shows it with one Core Animation layer for each image, because drawing all of them again takes longer than a frame. `BoardRenderer` draws the Export from it. Put whatever is new to see in `BoardScene`, or the two will differ.
+- A layer shows `BoardImage.flat`, made once away from the main thread. Never call `AnnotatedImage.draw` for each frame of the window, because it makes a flat copy at full size every time.
+- The white page beneath the images is the whole Export, with its margin. Only the shadow around the page belongs to the window.
+- 100% is one point on the Board for one on the screen, because images have different pixels per point. The page is never enlarged to fill the window.
+- A small image gets smaller corners, or they would cut away its content.
+- An empty Board says what to do, and its blue button adds images. After that the blue button is Copy.
+
 ## Marks
 
 - Sizes are steps, from Extra small to Extra large. `MarkScale` turns a step into pixels for each image, so marks look right on small and large ones.
@@ -49,5 +58,5 @@ Choosing Crop starts a `CropSession`. The whole image comes back with the presen
 | Video, cloud, share links | They are out of scope, and Cropt has no network access. |
 | History on disk, recovery after a crash | It would write Captures to disk, and the README promises not to. The maintainer decides. |
 | Dock icon while an Editor is open | Changing the kind of app while it runs causes focus trouble. |
-| Rotate, flip, resize, larger canvas | Every mark and Redaction needs a rule for it first. |
+| Rotate, flip, resize or a larger canvas in the Editor | Every mark and Redaction needs a rule for it first. |
 | Own colours, eyedropper | Ten colours cover the cases seen, and the system panel takes the focus. |

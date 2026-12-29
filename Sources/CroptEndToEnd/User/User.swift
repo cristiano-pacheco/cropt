@@ -276,7 +276,7 @@ final class User {
   ) {
     movePointer(to: point, over: window)
     if let top = windows.first(where: { $0.touches(point) }), top !== window {
-      problems.append("“\(top.title)” covers “\(window.title)” at \(point)")
+      problems.append("“\(top.title)” \(Swift.type(of: top)) covers “\(window.title)” at \(point)")
     } else if !window.touches(point) {
       problems.append("\(point) is outside “\(window.title)”")
     }
