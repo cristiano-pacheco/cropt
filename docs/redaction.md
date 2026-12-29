@@ -26,12 +26,13 @@ Images move, change their size and lie on each other there. These rules keep wha
 - **One part for each image,** also for one that lies beneath another. Each is in pixels of its own image and follows it, so moving an image uncovers nothing.
 - **Whole pixels of the image.** On an enlarged or reduced image a box can end inside a pixel. It then hides all of it (`Annotation.onWholePixels`).
 - **It survives a crop.** What a crop takes away with the image comes back hidden with a wider one. A mark that the user moves, resizes or restyles meanwhile stays whole, so it also keeps what the crop does not show (`parts(ofMoving:from:with:)`). Never cut it to what is visible.
+- **Also when it comes to lie across images later.** A mark that the user moves or resizes stays whole on its own image, and every other image that it now covers gets a part beneath it. The part of a Filled Rectangle also hides what lies beside that image, such as its caption. The parts go with the mark until an image under it moves; then they are marks of their own, like those of a mark drawn across images.
 - **The grid and key of the image.** Moving or resizing it changes nothing, and a duplicate keeps both. So there is no new measurement.
 - **Above the images too.** An arrow or a title above all images gets a hole where a later Redaction or Filled Rectangle hides it (`BoardContent.coverings`). A Filled Rectangle that reaches beyond its image is also drawn above all images, over whatever is there. When a crop takes it away, or moves a caption out from under it, a copy goes on hiding what lies beside the image.
 - **Only on its image.** A caption or an arrow that reaches beyond the image stays in the Export there, although a later mark on that image makes the rest of it flat.
 - **A Spotlight only darkens.** It never draws the image again. It darkens all of its own image and nothing else, so it stays on that image: an earlier arrow between two images lies above it and is not darkened. Any other later Annotation, also a Highlighter, lies on such an arrow.
 
-`BoardHidingTests` looks for hidden pixels in the Export after each of these actions, on smaller and larger images. One of its tests does many of them in a random order that is the same in every run.
+`BoardHidingTests` looks for hidden pixels in the Export after each of these actions, on smaller and larger images. One of its tests does many of them in a random order that is the same in every run, also with a single mark that was moved across both images.
 
 ## What it protects against
 

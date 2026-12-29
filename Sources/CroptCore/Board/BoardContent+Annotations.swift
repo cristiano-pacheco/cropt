@@ -194,7 +194,7 @@ extension BoardContent {
         // All of it, when another image got a part meanwhile.
         return start.filter { $0.annotation.id == annotation.id } + known
       }
-      return new.enumerated().map { index, part in
+      let all = new.enumerated().map { index, part in
         var one = owned(part.annotation, by: part.owner)
         guard index > 0 else { return one }
         one.isCut = isCutAway(one)
@@ -205,6 +205,8 @@ extension BoardContent {
         one.partOf = annotation.id
         return one
       }
+      // One that was there before stays whole, so it lies on its parts: a click means all of it.
+      return origins[annotation.id] == nil ? all : Array(all.dropFirst() + all.prefix(1))
     }
   }
 

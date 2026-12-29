@@ -323,12 +323,94 @@ struct BoardHidingTests {
     try await expectHidden(key, "apart")
   }
 
-  /// Every run does the same. A failure says after which steps.
-  @Test("After many steps in any order", arguments: ["f", "b"])
-  func anyOrder(key: String) async throws {
+  // MARK: Changed until it lies across two images
+
+  /// How the user changes a mark on one image until it also hides the secret of the other.
+  enum Change: CaseIterable { case move, resize, nudge }
+
+  @Test(
+    "A mark that is moved, resized or nudged across two images keeps hiding both",
+    arguments: ["f", "b"], Change.allCases)
+  func changedAcross(key: String, change: Change) async throws {
+    for moved in 0...1 {
+      let story = BoardHidingTests()
+      try await story.changeAcross(key, change, thenMove: moved)
+    }
+  }
+
+  private func changeAcross(_ key: String, _ change: Change, thenMove moved: Int) async throws {
     try await add(2, for: key)
-    hide(1...1, with: key)
-    hide(0...0, with: key)
+    // Both secrets and the gap, as drawn in one go.
+    let goal = CGRect(
+      x: frame(0).minX + 110, y: frame(0).minY + 60, width: frame(1).minX - frame(0).minX - 20,
+      height: 70)
+    let start =
+      change == .resize
+      ? CGRect(x: goal.minX, y: goal.minY, width: 60, height: 70)
+      : goal.offsetBy(dx: -100, dy: 0)
+    drag(key, start.origin, CGPoint(x: start.maxX, y: start.maxY))
+    #expect(tools.chooseTool(withKey: "v"))
+    board.stepBack()
+    let before = board.scene
+    let inside = CGPoint(x: start.minX + 20, y: start.midY)
+    switch change {
+    case .move:
+      board.press(at: inside, zoom: 1)
+      // Back and forth, which must not make more parts.
+      for x in [60.0, 100, 20, 130, 100] {
+        board.drag(to: CGPoint(x: inside.x + x, y: inside.y), zoom: 1, snaps: false)
+      }
+      board.release()
+    case .resize:
+      #expect(board.selectAnnotation(at: inside, zoom: 1))
+      let selected = try #require(board.selectedAnnotation)
+      let handle = try #require(
+        selected.annotation.handles.first { $0.kind == .box(.right) }
+      ).position.applying(selected.toBoard)
+      board.press(at: handle, zoom: 1)
+      for x in [goal.maxX - 40, goal.maxX - 150, goal.maxX] {
+        board.drag(to: CGPoint(x: x, y: handle.y), zoom: 1, snaps: false)
+      }
+      board.release()
+    case .nudge:
+      #expect(board.selectAnnotation(at: inside, zoom: 1))
+      for x in [50.0, 50, -50, 50] {
+        board.nudgeSelection(by: CGVector(dx: x, dy: 0), at: 3000)
+      }
+    }
+    try await expectHidden(key, "\(change)")
+    #expect(board.scene.pictures.map(\.image.content.annotations.count) == [1, 1])
+    let after = board.scene
+    board.undo()
+    #expect(board.scene == before, "one step to undo")
+    board.redo()
+    #expect(board.scene == after)
+    board.stepBack()
+    move(moved, by: CGVector(dx: moved == 0 ? -60 : 60, dy: 150))
+    try await expectHidden(key, "\(change), then moved image \(moved)")
+    move(moved, by: CGVector(dx: 0, dy: 200))
+    try await expectHidden(key, "\(change), then moved image \(moved) again")
+  }
+
+  /// Every run does the same. A failure says after which steps.
+  /// `isMoved`: one mark that was moved across both images hides everything, instead of one each.
+  @Test("After many steps in any order", arguments: ["f", "b"], [false, true])
+  func anyOrder(key: String, isMoved: Bool) async throws {
+    try await add(2, for: key)
+    if isMoved {
+      let goal = CGRect(
+        x: frame(0).minX + 110, y: frame(0).minY + 60, width: frame(1).minX - frame(0).minX - 20,
+        height: 70)
+      let start = goal.offsetBy(dx: -100, dy: 0)
+      drag(key, start.origin, CGPoint(x: start.maxX, y: start.maxY))
+      #expect(tools.chooseTool(withKey: "v"))
+      board.nudgeSelection(by: CGVector(dx: 100, dy: 0), at: 0)
+      board.stepBack()
+      try await expectHidden(key, "moved across")
+    } else {
+      hide(1...1, with: key)
+      hide(0...0, with: key)
+    }
     var random = FixedNumbers(state: 407)
     for round in 0..<12 {
       let start = board.scene
@@ -347,7 +429,8 @@ struct BoardHidingTests {
   /// One step that takes no mark away from what it hides.
   private func change(using random: inout FixedNumbers) throws -> String {
     let image = Int.random(in: 0..<board.scene.pictures.count, using: &random)
-    switch Int.random(in: 0..<12, using: &random) {
+    switch Int.random(in: 0..<14, using: &random) {
+    case 12, 13: return moveMarkAcross(from: image, using: &random)
     case 0...2:
       func whole(_ range: ClosedRange<Int>) -> Int { Int.random(in: range, using: &random) }
       let area = CGRect(
@@ -389,6 +472,30 @@ struct BoardHidingTests {
       #expect(board.scene == before)
       return "undo and redo"
     }
+  }
+
+  /// Moves a mark that is seen on `image` until its middle lies between that one and another,
+  /// and back again, so nothing stays uncovered on purpose.
+  private func moveMarkAcross(from image: Int, using random: inout FixedNumbers) -> String {
+    let others = board.scene.pictures.indices.filter { $0 != image }
+    guard let other = others.randomElement(using: &random),
+      let mark = board.scene.pictures[image].image.content.annotations
+        .randomElement(using: &random)
+    else { return "nothing" }
+    let seen = board.scene.pictures[image].frame(of: mark.bounds).intersection(frame(image))
+    board.stepBack()
+    guard !seen.isEmpty,
+      board.selectAnnotation(at: CGPoint(x: seen.midX, y: seen.midY), zoom: 1)
+    else { return "nothing" }
+    let before = board.scene
+    let (from, to) = (frame(image), frame(other))
+    let way = CGVector(
+      dx: (from.midX + to.midX) / 2 - seen.midX, dy: (from.midY + to.midY) / 2 - seen.midY)
+    for part in [1.0, -1] where part == 1 || board.scene != before {
+      board.nudgeSelection(by: CGVector(dx: way.dx * part, dy: way.dy * part), at: 9000)
+    }
+    board.stepBack()
+    return "across \(image) and \(other)"
   }
 
   /// Moves a mark that is seen on `image` away and back again.
@@ -631,6 +738,67 @@ struct BoardCoveringTests {
     }
     // Doing it again adds nothing.
     #expect(counts[0] == counts[2] && counts[1] == counts[3])
+  }
+
+  @Test(
+    "A Filled Rectangle changed until it lies across two images also hides the caption of the other",
+    arguments: BoardHidingTests.Change.allCases, [0, 1])
+  func changedOverCaption(change: BoardHidingTests.Change, moved: Int) async throws {
+    try await addFree()
+    write("SECRET", at: CGPoint(x: frame(1).minX + 60, y: frame(1).maxY + 15))
+    let goal = CGRect(
+      x: frame(0).minX + 100, y: frame(0).maxY - 40,
+      width: frame(1).maxX + 20 - frame(0).minX - 100, height: 100)
+    let way = frame(1).minX - frame(0).minX
+    #expect(tools.chooseTool(withKey: "f"))
+    tools.restyle { $0.color = .black }
+    draw(
+      "f",
+      change == .resize
+        ? CGRect(x: goal.minX, y: goal.minY, width: 60, height: 100)
+        : goal.offsetBy(dx: -way, dy: 0))
+    #expect(tools.chooseTool(withKey: "v"))
+    board.stepBack()
+    func reds() async throws -> Int {
+      try KnownImage.rows(of: await story.cropt.copyBoard()).joined().count(where: isRed)
+    }
+    #expect(try await reds() > 100)
+    let before = board.scene
+    let inside = CGPoint(x: frame(0).minX + 110, y: goal.minY + 20)
+    #expect(board.selectAnnotation(at: inside, zoom: 1))
+    switch change {
+    case .move: drag("v", inside, CGPoint(x: inside.x + way, y: inside.y))
+    case .resize:
+      let selected = try #require(board.selectedAnnotation)
+      let handle = try #require(selected.annotation.handles.first { $0.kind == .box(.right) })
+        .position.applying(selected.toBoard)
+      drag("v", handle, CGPoint(x: goal.maxX, y: handle.y))
+    case .nudge:
+      for part in [0.5, 0.5, -0.5, 0.5] {
+        board.nudgeSelection(by: CGVector(dx: way * part, dy: 0), at: 0)
+      }
+    }
+    #expect(try await reds() == 0)
+    // Back and forth adds nothing, and a click on the other image means the whole mark.
+    let after = board.scene
+    let whole = board.selectedAnnotation?.annotation.id
+    board.stepBack()
+    #expect(board.selectAnnotation(at: CGPoint(x: frame(1).midX, y: goal.minY + 20), zoom: 1))
+    #expect(board.selectedAnnotation?.annotation.id == whole)
+    for step in [-3.0, 3, -3, 3] {
+      board.nudgeSelection(by: CGVector(dx: 0, dy: step), at: 5000)
+    }
+    #expect(counts == after.pictures.map(\.image.content.annotations.count))
+    #expect(board.scene.overlays.count == after.overlays.count)
+    board.undo()
+    board.undo()
+    #expect(board.scene == before)
+    board.redo()
+    #expect(board.scene == after)
+
+    board.select(board.scene.pictures[moved].id)
+    board.nudgeSelection(by: CGVector(dx: moved == 0 ? -80 : 80, dy: 250), at: 9000)
+    #expect(try await reds() == 0, "moved image \(moved)")
   }
 
   @Test("A later Highlighter lies on an arrow between two images")

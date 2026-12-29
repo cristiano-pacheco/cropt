@@ -64,7 +64,8 @@ extension BoardContent {
   /// user moved or resized. It stays whole, with what a crop took away and what lies beyond the
   /// edge, so the way back hides everything again. Its image stays its own while it shows there.
   /// Each other image gets a part. So does one where the mark now covers only what a crop took
-  /// away, since that may come back.
+  /// away, since that may come back. A Filled Rectangle also leaves with each of these images what it
+  /// hides beside that one, such as a caption.
   ///
   /// Empty for a Redaction that shows on no image.
   func parts(
@@ -88,12 +89,31 @@ extension BoardContent {
       owner = ownerBesideImages(of: annotation)
     }
     let covered = Set(([origin] + known).flatMap(\.owner.images) + shown.map(\.id))
+    let beside = partsBesideImages(of: annotation, without: main?.id)
     return [(annotation, owner)]
       + images.filter { $0.id != main?.id && covered.contains($0.id) }.compactMap { image in
         let area = image.wholeFrame.intersection(box)
         guard area.width > 0, area.height > 0 else { return nil }
-        return (annotation.covering(area), .image(image.id))
+        // One part is enough when it hides both.
+        let isHidden = beside.contains {
+          $0.owner == .over(image.id)
+            && $0.annotation.area.applying(BoardSurface.toBoard)
+              .insetBy(dx: -Self.nothing, dy: -Self.nothing).contains(area)
+        }
+        return isHidden ? nil : (annotation.covering(area), .image(image.id))
       }
+      + beside
+  }
+
+  /// The parts of a Filled Rectangle that reach beyond their image, without those of `main`.
+  private func partsBesideImages(
+    of annotation: any Annotation, without main: BoardImage.ID?
+  ) -> [(annotation: any Annotation, owner: BoardAnnotation.Owner)] {
+    guard annotation is FilledRectangleAnnotation else { return [] }
+    return parts(ofHiding: annotation).filter { part in
+      guard case .over(let id) = part.owner else { return false }
+      return id != main
+    }
   }
 
   /// The parts on other images that `parts(ofMoving:from:with:)` made of `one`, and that still lie
@@ -101,19 +121,25 @@ extension BoardContent {
   func companions(of one: BoardAnnotation, in all: [BoardAnnotation]) -> [BoardAnnotation] {
     let whole = onSurface(one)
     let box = whole.area.applying(BoardSurface.toBoard)
+    let beside = partsBesideImages(of: whole, without: one.owner.images.first)
     return all.filter { other in
-      guard other.annotation.id != one.annotation.id, case .image(let id) = other.owner,
-        !one.owner.images.contains(id) || other.isCut,
+      guard other.annotation.id != one.annotation.id else { return false }
+      let part = onSurface(other)
+      func isPart(_ expected: any Annotation) -> Bool {
+        guard expected.isPlaced(as: part) else { return false }
+        var expected = expected
+        expected.id = part.id
+        expected.anchors = part.anchors
+        return expected.isEqual(to: part)
+      }
+      if case .over = other.owner {
+        return beside.contains { $0.owner == other.owner && isPart($0.annotation) }
+      }
+      guard case .image(let id) = other.owner, !one.owner.images.contains(id) || other.isCut,
         let image = images.first(where: { $0.id == id })
       else { return false }
       let area = image.wholeFrame.intersection(box)
-      guard area.width > 0, area.height > 0 else { return false }
-      var expected = whole.covering(area)
-      let part = onSurface(other)
-      guard expected.isPlaced(as: part) else { return false }
-      expected.id = part.id
-      expected.anchors = part.anchors
-      return expected.isEqual(to: part)
+      return area.width > 0 && area.height > 0 && isPart(whole.covering(area))
     }
   }
 
