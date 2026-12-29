@@ -9,24 +9,38 @@ public struct BoardImage: Identifiable, Sendable {
   }
 
   /// Tells this image from the others.
-  public let id = ID()
+  public private(set) var id = ID()
   /// The pixels, with the crop, the Annotations and the Redaction key that belong to them.
   let image: AnnotatedImage
   /// The same as plain pixels, for the window, which cannot draw `image` again for each frame. It
   /// was made away from the main thread. Whatever changes `image` has to replace both together.
   let flat: CGImage
-  /// Where it is and how large, in points of the Board. The y grows downwards.
+  /// Where it is and how large, in points of the Board. The y grows downwards. Only
+  /// `BoardPlacement` changes it.
   var frame: CGRect
+
+  /// How large it was on screen, in points. A layout may show it smaller.
+  var naturalSize: CGSize {
+    let crop = image.content.crop.size
+    return CGSize(
+      width: crop.width / image.pixelsPerPoint, height: crop.height / image.pixelsPerPoint)
+  }
 
   /// An image at the size it had on screen, in no particular place.
   init(_ imported: ImportedImage) {
     image = AnnotatedImage(imported.levels, pixelsPerPoint: imported.pixelsPerPoint)
     // Without a crop and Annotations, both are the same.
     flat = imported.levels.full
-    let size = imported.levels.size
-    frame = CGRect(
-      x: 0, y: 0, width: size.width / image.pixelsPerPoint,
-      height: size.height / image.pixelsPerPoint)
+    frame = .zero
+    frame.size = naturalSize
+  }
+
+  /// The same image once more. It keeps the Redaction key: the same pixels hidden with another key
+  /// would tell more about what is beneath.
+  func copy() -> Self {
+    var copy = self
+    copy.id = ID()
+    return copy
   }
 }
 
@@ -36,9 +50,26 @@ public struct BoardImage: Identifiable, Sendable {
 public struct BoardContent: Sendable {
   /// From bottom to top.
   public internal(set) var images: [BoardImage] = []
+  /// What the user chose last.
+  public internal(set) var layout = BoardLayout.grid
+  /// The last tidy layout, in which new images also arrive while the user places them freely.
+  var tidyLayout = BoardLayout.grid
+  /// Where each image is while the layout is tidy. Free does not use it.
+  var rows: BoardRows = []
 
-  /// Puts new images on the Board, in their order. `BoardPlacement` decides where.
-  mutating func add(_ new: [ImportedImage]) {
-    images += BoardPlacement.place(new.map(BoardImage.init), after: images)
+  /// The order in which a person reads the images, whatever covers what.
+  var readingOrder: [BoardImage.ID] {
+    (layout.isTidy ? rows : BoardPlacement.readingRows(of: images)).flatMap { $0 }
+  }
+
+  /// The topmost image at `point`, in points of the Board.
+  func image(at point: CGPoint) -> BoardImage? { images.last { $0.frame.contains(point) } }
+
+  /// Whether nothing was changed between the two.
+  func isSame(as other: BoardContent) -> Bool {
+    layout == other.layout && tidyLayout == other.tidyLayout && rows == other.rows
+      && images.elementsEqual(other.images) {
+        $0.id == $1.id && $0.frame == $1.frame && $0.image.content == $1.image.content
+      }
   }
 }

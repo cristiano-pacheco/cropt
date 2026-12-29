@@ -51,8 +51,16 @@ struct BoardAddingTests {
 
   // MARK: Places
 
-  @Test("Files chosen together lie from left to right, with the same space between them")
+  /// Lets the user place images freely. New ones then keep the size they had on screen, and lie in a
+  /// row.
+  private func chooseFree() {
+    cropt.controller.board.choose(.row)
+    cropt.controller.board.choose(.free)
+  }
+
+  @Test("In Free, files chosen together lie from left to right, with the same space between them")
   func row() async throws {
+    chooseFree()
     try await cropt.addToBoard([
       ImageFile(KnownImage.make(width: 100, height: 90, blue: 10)),
       ImageFile(KnownImage.make(width: 90, height: 120, blue: 20)),
@@ -71,8 +79,9 @@ struct BoardAddingTests {
     }
   }
 
-  @Test("Later files go after the ones already there, which stay in their place")
+  @Test("In Free, later files go after the ones already there, which stay in their place")
   func later() async throws {
+    chooseFree()
     try await cropt.addToBoard([ImageFile(plain(1)), ImageFile(plain(0.8))])
     let before = try await KnownImage.rows(of: cropt.copyBoard())
     try await cropt.addToBoard([ImageFile(KnownImage.make(width: 80, height: 80, blue: 7))])

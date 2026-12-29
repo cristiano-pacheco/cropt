@@ -20,6 +20,9 @@ struct Control {
   /// The tooltip.
   var help: String? { element.answer("accessibilityHelp") as? String }
 
+  /// Whether VoiceOver calls it selected.
+  var isSelected: Bool { element.answer("isAccessibilitySelected") as? Bool ?? false }
+
   fileprivate init?(_ element: NSObject) {
     // The picture of a button is not something to click by itself.
     guard !(element is NSImageCell) else { return nil }

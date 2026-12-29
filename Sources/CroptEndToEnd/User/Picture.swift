@@ -56,6 +56,21 @@ struct Picture {
     return context.makeImage().flatMap(Picture.init)
   }
 
+  /// A picture of one colour, given as `0xRRGGBB`.
+  static func plain(_ color: Int, width: Int, height: Int) -> Picture {
+    let pixel = [UInt8(color >> 16 & 0xFF), UInt8(color >> 8 & 0xFF), UInt8(color & 0xFF), 255]
+    let bytes = [[UInt8]](repeating: pixel, count: width * height).flatMap { $0 }
+    return Picture(width: width, height: height, bytes: bytes)
+  }
+
+  /// Where a pixel of this colour comes first, in rows from the top, or `nil` without one.
+  func firstPlace(of color: Int) -> CGPoint? {
+    let wanted = Pixel(
+      UInt8(color >> 16 & 0xFF), UInt8(color >> 8 & 0xFF), UInt8(color & 0xFF))
+    let index = (0..<(width * height)).first { self[$0 % width, $0 / width] == wanted }
+    return index.map { CGPoint(x: $0 % width, y: $0 / width) }
+  }
+
   init?(_ image: CGImage) {
     let context = Self.makeContext(width: image.width, height: image.height)
     context?.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
