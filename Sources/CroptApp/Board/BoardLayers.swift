@@ -286,7 +286,7 @@ extension CALayer {
   /// `start`. Returns where that was.
   @discardableResult
   fileprivate func move(to new: CGRect, from start: CGRect? = nil, _ motion: Motion?) -> CGRect {
-    guard frame != new else {
+    guard !frame.isAlmost(new) else {
       // Taken in the hand on its way: it stops there at once.
       if motion == nil { removeAnimation(forKey: Self.flight) }
       return start ?? new
@@ -311,5 +311,15 @@ extension CALayer {
     animation.duration = motion.duration
     animation.timingFunction = CAMediaTimingFunction(name: motion.timing)
     add(animation, forKey: Self.flight)
+  }
+}
+
+extension CGRect {
+  /// Whether both are the same place. A layer keeps its middle and its size, so the frame it gives
+  /// back can differ in the last digit. Compared exactly, images at rest would move again and again.
+  fileprivate func isAlmost(_ other: CGRect) -> Bool {
+    let most = 0.001
+    return abs(minX - other.minX) < most && abs(minY - other.minY) < most
+      && abs(width - other.width) < most && abs(height - other.height) < most
   }
 }
