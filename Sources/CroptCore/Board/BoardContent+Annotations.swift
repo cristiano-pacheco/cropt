@@ -10,7 +10,7 @@ extension BoardContent {
   /// All Annotations on the surface, for the tools.
   var annotationsOnSurface: [any Annotation] { annotations.map(onSurface) }
 
-  private func onSurface(_ one: BoardAnnotation) -> any Annotation {
+  func onSurface(_ one: BoardAnnotation) -> any Annotation {
     one.onSurface { id in toSurface(id) }
   }
 
@@ -68,9 +68,10 @@ extension BoardContent {
     var hidden: [CGRect] = []
     for (index, one) in annotations.enumerated() where !one.isCut {
       if case .image(let id) = one.owner {
-        if one.annotation.staysInImage {
-          // What changes how its image looks has to stay on it. Another colour can lie on what
-          // hides something above the images.
+        // What hides the image, or darkens all of it, has to stay on it. Another colour can lie on
+        // what hides something above the images.
+        if one.annotation is SpotlightAnnotation { continue }
+        if one.annotation.hidesBeneath {
           guard one.annotation is FilledRectangleAnnotation, !hidden.isEmpty else { continue }
         }
         let isHidden = isHiddenBesideImage(index)
@@ -154,7 +155,20 @@ extension BoardContent {
       annotations.map { ($0.annotation.id, $0) }, uniquingKeysWith: { first, _ in first })
     let parts = Dictionary(grouping: annotations.filter { $0.partOf != nil }) { $0.partOf }
     let start = before ?? annotations
+    let origins = Dictionary(
+      start.map { ($0.annotation.id, $0) }, uniquingKeysWith: { first, _ in first })
+    // Parts that a mark already has go with it, so moving it back and forth makes no more of them.
+    var companions: [AnnotationID: [BoardAnnotation]] = [:]
+    for annotation in surface where annotation.hidesBeneath {
+      if let one = origins[annotation.id], !onSurface(one).isPlaced(as: annotation) {
+        companions[annotation.id] = self.companions(of: one, in: start)
+      }
+    }
+    let replaced = Set(companions.values.joined().map(\.annotation.id))
     annotations = surface.flatMap { annotation -> [BoardAnnotation] in
+      if replaced.contains(annotation.id) { return [] }
+      // Back where it was, it belongs to what it belonged to.
+      if let one = origins[annotation.id], onSurface(one).isEqual(to: annotation) { return [one] }
       let present = parts[annotation.id] ?? []
       if present.isEmpty, !new.contains(annotation.id), let one = old[annotation.id] {
         let shown = onSurface(one)
@@ -164,17 +178,26 @@ extension BoardContent {
       guard annotation.hidesBeneath || annotation is SpotlightAnnotation else {
         return [owned(annotation, by: owner(at: annotation))]
       }
-      let new = annotation.hidesBeneath ? self.parts(ofHiding: annotation) : lit(by: annotation)
-      if new.isEmpty {
-        if annotation is FilledRectangleAnnotation {
-          return [owned(annotation, by: ownerBesideImages(of: annotation))]
+      let known = companions[annotation.id] ?? []
+      var new = lit(by: annotation)
+      if annotation.hidesBeneath {
+        if let one = origins[annotation.id] {
+          new = self.parts(ofMoving: annotation, from: one, with: known)
+        } else {
+          new = self.parts(ofHiding: annotation)
+          if new.isEmpty, annotation is FilledRectangleAnnotation {
+            new = [(annotation, ownerBesideImages(of: annotation))]
+          }
         }
+      }
+      if new.isEmpty {
         // All of it, when another image got a part meanwhile.
-        return start.filter { $0.annotation.id == annotation.id }
+        return start.filter { $0.annotation.id == annotation.id } + known
       }
       return new.enumerated().map { index, part in
         var one = owned(part.annotation, by: part.owner)
         guard index > 0 else { return one }
+        one.isCut = isCutAway(one)
         // The same one as before while the user still draws.
         one.annotation.id =
           index <= present.count
@@ -206,7 +229,7 @@ extension BoardContent {
 
   /// What a Filled Rectangle that touches no image follows: the image of what it hides, or else the
   /// nearest one, as a caption does.
-  private func ownerBesideImages(of annotation: any Annotation) -> BoardAnnotation.Owner {
+  func ownerBesideImages(of annotation: any Annotation) -> BoardAnnotation.Owner {
     let hidden = annotations.last {
       $0.annotation.id != annotation.id && !$0.isCut && !$0.owner.images.isEmpty
         && !$0.annotation.staysInImage && onSurface($0).area.intersects(annotation.area)
@@ -216,7 +239,7 @@ extension BoardContent {
     return owner.images.first.map { .over($0) } ?? .board
   }
 
-  private func owned(
+  func owned(
     _ annotation: any Annotation, by owner: BoardAnnotation.Owner
   ) -> BoardAnnotation {
     var annotation = annotation
@@ -279,6 +302,7 @@ extension BoardContent {
     of image: BoardImage.ID, from old: CGRect, to new: CGRect
   ) {
     let (before, after) = (EditorContent(crop: old), EditorContent(crop: new))
+    let start = annotations
     for index in annotations.indices {
       let one = annotations[index]
       let isHiding = one.owner == .over(image) && one.annotation.hidesBeneath
@@ -290,6 +314,7 @@ extension BoardContent {
       annotations[index].isCut =
         (one.isCut || before.shows(one.annotation)) && !after.shows(one.annotation)
     }
+    keepHiddenBeside(image, croppedFrom: old, since: start)
   }
 
   /// Takes away what belongs to these images. A line goes with either of its images.

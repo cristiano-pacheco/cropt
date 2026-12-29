@@ -42,6 +42,9 @@ public struct BoardImage: Identifiable, Sendable {
     Self.frame(of: area, whenSeeing: image.content.crop, at: frame)
   }
 
+  /// Where the whole original image would lie, with what the crop took away.
+  var wholeFrame: CGRect { frame(of: image.renderer.imageBounds) }
+
   /// The same for any image, of which `crop` is seen at `frame`.
   static func frame(of area: CGRect, whenSeeing crop: CGRect, at frame: CGRect) -> CGRect {
     let scale = frame.width / crop.width
