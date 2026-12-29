@@ -84,14 +84,6 @@ extension Scenario {
       _ = try await user.control("Spotlight on image 1", in: board)
       await user.type("v")
       await user.press(.escape)
-      user.leaveBoard(board)
-      // The colours of a Redaction are random.
-      let corners = [first.point(0.5, 0.15), second.point(0.5, 0.35)]
-      let redaction = CGRect(
-        x: corners[0].x, y: min(corners[0].y, corners[1].y), width: corners[1].x - corners[0].x,
-        height: abs(corners[1].y - corners[0].y)
-      ).insetBy(dx: -4, dy: -4)
-      try await user.checkPicture(of: board, as: "board/hidden", random: redaction)
 
       // One step for all parts.
       await user.pressCommand("z")
@@ -136,6 +128,28 @@ extension Scenario {
       let after = try await user.copyOfBoard()
       try check(
         before.width == after.width && before.height == after.height, "the page keeps its size")
+    },
+
+    Scenario("Pictures of what is hidden on the Board", showing: .light) { user in
+      let board = try await user.openBoardWithPlainImages(2)
+      let (first, second) = (board.imagesOnBoard[0].frame, board.imagesOnBoard[1].frame)
+      await user.type("b")
+      let hidden = [first.point(0.5, 0.1), second.point(0.5, 0.35)]
+      await user.drag(from: hidden[0], to: hidden[1], in: board)
+      await user.type("f")
+      await user.drag(from: first.point(0.5, 0.55), to: second.point(0.5, 0.75), in: board)
+      await user.type("s")
+      await user.drag(from: first.point(0.1, 0.2), to: first.point(0.7, 0.9), in: board)
+      await user.type("v")
+      await user.press(.escape)
+      user.leaveBoard(board)
+      // The colours of a Redaction are random.
+      let random = CGRect(
+        x: hidden[0].x, y: min(hidden[0].y, hidden[1].y), width: hidden[1].x - hidden[0].x,
+        height: abs(hidden[1].y - hidden[0].y)
+      ).insetBy(dx: -4, dy: -4)
+      try await user.checkPicture(of: board, as: "board/hidden", random: random)
+      user.losesBoard = true
     },
 
     Scenario("Pictures of Annotations on the Board", showing: .light) { user in
