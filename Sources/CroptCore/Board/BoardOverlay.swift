@@ -6,6 +6,8 @@ extension BoardScene {
     let content: BoardAnnotation
     /// Its number on the Board, for a Counter.
     let number: Int?
+    /// Where a later Redaction or Filled Rectangle on an image hides it.
+    let hidden: [BoardContent.Covering]
 
     /// Tells it from the others.
     public var id: AnnotationID { content.annotation.id }
@@ -19,21 +21,42 @@ extension BoardScene {
   public struct PlacedOverlay: Sendable {
     let annotation: any Annotation
     let number: Int?
+    /// Where nothing of it may show, in its own measures.
+    let holes: [CGRect]
+    /// The only place where it shows, if it lies on one image.
+    let clip: CGRect?
     /// The way from the measures of `annotation` to the Board.
     public let toBoard: CGAffineTransform
 
     /// What the user sees as its place, on the Board.
     public var frame: CGRect { annotation.area.applying(toBoard) }
     /// Whether it mixes with what is beneath it, as a Highlighter does.
-    public var isTint: Bool { annotation.staysInImage }
+    public var isTint: Bool { annotation.staysInImage && !annotation.hidesBeneath }
 
     /// Whether both have the same pictures, at whatever place of the Board.
     public func hasSamePictures(as other: Self) -> Bool {
-      annotation.isEqual(to: other.annotation) && number == other.number
+      annotation.isEqual(to: other.annotation) && number == other.number && clip == other.clip
+        && holes.count == other.holes.count
+        && zip(holes, other.holes).allSatisfy { $0.isAlmost($1) }
     }
 
     /// Draws it on what is there already. `context` has the units of `annotation`.
+    ///
+    /// A pixel at an edge must not mix what is hidden with what hides it. So an area that hides, or
+    /// is hidden, always has whole pixels of `context`.
     func draw(in context: CGContext) {
+      if let clip { context.clip(to: clip) }
+      for hole in holes {
+        let all = context.boundingBoxOfClipPath
+        context.addRect(all.insetBy(dx: -1, dy: -1))
+        context.addRect(context.onWholePixels(hole))
+        context.clip(using: .evenOdd)
+      }
+      var annotation = annotation
+      if annotation.hidesBeneath, var box = annotation as? any BoxShaped {
+        box.box = context.onWholePixels(box.box)
+        annotation = box
+      }
       BoardSurface.renderer.drawAlone(
         annotation, numbers: number.map { [annotation.id: $0] } ?? [:], in: context)
     }
@@ -78,7 +101,36 @@ extension BoardScene {
         BoardSurface.fromImage($0.image.content.crop, at: frames[id] ?? $0.frame)
       }
     }
-    return PlacedOverlay(annotation: annotation, number: overlay.number, toBoard: toBoard)
+    let back = toBoard.inverted()
+    let holes = overlay.hidden.compactMap { covering in
+      pictures.first { $0.id == covering.image }.map {
+        BoardImage.frame(
+          of: covering.area, whenSeeing: $0.image.content.crop,
+          at: frames[covering.image] ?? $0.frame
+        ).applying(back)
+      }
+    }
+    var clip: CGRect?
+    if overlay.content.isClipped, let id = overlay.images.first {
+      clip = pictures.first { $0.id == id }?.image.content.crop
+    }
+    return PlacedOverlay(
+      annotation: annotation, number: overlay.number, holes: holes, clip: clip, toBoard: toBoard)
+  }
+}
+
+extension CGContext {
+  /// The smallest area of whole pixels around `area`, which is in the units of this context.
+  fileprivate func onWholePixels(_ area: CGRect) -> CGRect {
+    convertToUserSpace(convertToDeviceSpace(area).onWholePixels)
+  }
+}
+
+extension CGRect {
+  /// Whether both are the same but for a rounding error.
+  fileprivate func isAlmost(_ other: CGRect) -> Bool {
+    abs(minX - other.minX) < 0.001 && abs(minY - other.minY) < 0.001
+      && abs(width - other.width) < 0.001 && abs(height - other.height) < 0.001
   }
 }
 
@@ -86,5 +138,6 @@ extension BoardScene.Overlay: Equatable {
   /// Whether both look the same, on images at the same places.
   public static func == (one: Self, other: Self) -> Bool {
     one.content.isSame(as: other.content) && one.number == other.number
+      && one.hidden == other.hidden
   }
 }

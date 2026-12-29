@@ -14,7 +14,7 @@ An Annotation is a value in the list of an `EditorContent`, ordered from bottom 
 
 2. Draw in `draw(on:)`. The window and the Export both use it.
    - `canvas.fill` and `canvas.stroke` add the outline and shadow that keep a mark visible on any image. `bounds` must then include them, through `MarkOutline.bounds(around:)`, or strips are left behind. `contains` ignores the shadow.
-   - `staysInImage` says that nothing of the kind may show beside its image on the Board. It is `true` for what hides, and has to be for whatever only changes how the image looks.
+   - `staysInImage` says that nothing of the kind may show beside its image on the Board. It is `true` for what hides (only a Filled Rectangle then also covers the space beside it), and has to be for whatever only changes how the image looks.
    - `anchors` are the points that say where it is. `BoxShaped`, `LineShaped` and `Freehand` have them. The Board moves an Annotation between the image and `BoardSurface` with them, and scales `style.thickness` itself, so a size stored elsewhere has to follow in `sizeChanged`.
    - `hidesBeneath` says that the kind is there to hide something, as a Redaction does. Give `true` for every such kind, or a drawing at another scale lets a trace through.
    - `canvas.pixelsBeneath(in:)` can reveal what a Redaction hides. Read [redaction.md](redaction.md) before you use it.
@@ -33,7 +33,7 @@ An Annotation is a value in the list of an `EditorContent`, ordered from bottom 
    }
    ```
 
-5. Add the tool to `marking` in `EditorToolGroups.swift`. The Editor, the Board and the Annotate tab take it from there. `BoardTools.all` leaves out what the Board cannot do yet. `canStart: false` keeps it out of the "Start with" setting.
+5. Add the tool to `marking` in `EditorToolGroups.swift`. The Editor, the Board and the Annotate tab take it from there. The Board has all of them. A kind that hides needs `BoxShaped`, or `BoardContent.parts` cannot divide it. `canStart: false` keeps it out of the "Start with" setting.
 6. Test the drawing through the Export, as `EditorShapeTests` does. When one drag draws it and it changes only its own place, add its key to its group in `EditorSelectionTests`. Otherwise test selection in a file of its own, as Spotlight does. Add it to the pictures in `Tests/Pictures/marks`.
 
 All Spotlights share one darkening, at the place of the lowest one. It darkens the image and the Annotations below it. A Spotlight leaves the darkening out and never draws the image again, so it cannot show what a Redaction hides.

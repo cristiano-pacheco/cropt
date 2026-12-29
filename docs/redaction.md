@@ -19,6 +19,19 @@ Keep these properties when you change this code:
 - **Opaque on whole pixels.** This also holds over transparent images. If macOS cannot make the picture, the area is plain grey.
 - **Hidden first, scaled later.** Scaling mixes neighbouring pixels, so the edge of a hidden area would show a trace of it. `AnnotatedImage.draw` therefore makes the crop flat, with everything up to the highest Annotation that hides, before it scales. The Editor's window and the small picture of a Thumbnail scale directly, because only the user sees them. Never export such a picture.
 
+## On the Board
+
+Images move, change their size and lie on each other there. These rules keep what is hidden with its pixels:
+
+- **One part for each image,** also for one that lies beneath another. Each is in pixels of its own image and follows it, so moving an image uncovers nothing.
+- **Whole pixels of the image.** On an enlarged or reduced image a box can end inside a pixel. It then hides all of it (`Annotation.onWholePixels`).
+- **It survives a crop.** What a crop takes away with the image comes back hidden with a wider one.
+- **The grid and key of the image.** Moving or resizing it changes nothing, and a duplicate keeps both. So there is no new measurement.
+- **Above the images too.** An arrow or a title above all images gets a hole where a later Redaction or Filled Rectangle hides it (`BoardContent.coverings`). A Filled Rectangle that reaches beyond its image is also drawn above all images, over whatever is there.
+- **A Spotlight only darkens.** It never draws the image again.
+
+`BoardHidingTests` looks for hidden pixels in the Export after each of these actions, on smaller and larger images.
+
 ## What it protects against
 
 Someone who has one exported file and this source code, and knows the font and the exact position of the text.
@@ -43,6 +56,8 @@ The table has three of the eight cases tried, with the two worst results for 100
 - **What stays visible:** a letter that sticks out, the length of the box, the same text elsewhere.
 - **A crop beside it.** A cell's average includes pixels just outside the box, also those that a crop removes.
 - **What left Cropt earlier.** A copy, file or Pin made before the edit still shows everything. So does an image that was put on the Board before it.
+- **Arrows and titles on the Board that move away.** A Redaction follows its image, not the Annotation above it. If the user moves an image or the Annotation, an arrow or a title may show again beside the hidden area. The pixels of the images stay hidden.
+- **The same image added again.** Only Duplicate keeps what is hidden, and the key. An image that is added a second time shows everything, and a Redaction on it is another measurement.
 - **Removing it again.** In Cropt, undoing or deleting the Redaction brings back what it hid.
 
 A filled rectangle avoids the first three and the crop. The others apply to it too.

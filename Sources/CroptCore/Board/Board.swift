@@ -677,7 +677,8 @@ public final class Board {
         annotationsBefore = nil
       } else {
         new = content
-        new.adopt(surface, new: finished)
+        new.adopt(surface, new: finished, before: annotationsBefore)
+        if !isUnfinished { new.finishParts() }
       }
       isAdopting = isUnfinished
       content = new
@@ -702,7 +703,17 @@ public final class Board {
   /// Remembers one step to undo for the tools, which know only the Annotations.
   func recordToolStep() {
     var before = content
-    if let annotationsBefore { before.annotations = annotationsBefore }
+    if let annotationsBefore {
+      before.annotations = annotationsBefore
+      // The Board may have made something else of what the tools show, such as several parts.
+      if !tools.content.annotations.isEqual(to: content.annotationsOnSurface) {
+        content.finishParts()
+        if content.isSame(as: before) {
+          self.annotationsBefore = nil
+          return
+        }
+      }
+    }
     recordStep(from: before)
   }
 

@@ -57,6 +57,51 @@ extension Scenario {
       user.losesBoard = true
     },
 
+    Scenario("Hide something across two images of the Board, and light a part of one") { user in
+      let board = try await user.openBoardWithPlainImages(2)
+      for tool in ["Redaction (B)", "Filled Rectangle (F)", "Spotlight (S)"] {
+        try check(try await user.control(tool, in: board).help, is: tool, "the tooltip")
+      }
+      let (first, second) = (board.imagesOnBoard[0].frame, board.imagesOnBoard[1].frame)
+
+      // Beside the images there is nothing to hide.
+      await user.type("b")
+      await user.drag(
+        from: CGPoint(x: first.minX, y: first.minY - 34),
+        to: CGPoint(x: first.midX, y: first.minY - 12), in: board)
+      try check(
+        !board.controls.contains { $0.name.hasPrefix("Redaction on") }, "a Redaction beside them")
+
+      await user.drag(from: first.point(0.5, 0.15), to: second.point(0.5, 0.35), in: board)
+      _ = try await user.control("Redaction on image 1", in: board)
+      _ = try await user.control("Redaction on image 2", in: board)
+      await user.type("f")
+      await user.drag(from: first.point(0.5, 0.5), to: second.point(0.5, 0.7), in: board)
+      _ = try await user.control("Filled Rectangle on image 1", in: board)
+      _ = try await user.control("Filled Rectangle on image 2", in: board)
+      await user.type("s")
+      await user.drag(from: first.point(0.1, 0.1), to: first.point(0.7, 0.6), in: board)
+      _ = try await user.control("Spotlight on image 1", in: board)
+      await user.type("v")
+      await user.press(.escape)
+      user.leaveBoard(board)
+      // The colours of a Redaction are random.
+      let corners = [first.point(0.5, 0.15), second.point(0.5, 0.35)]
+      let redaction = CGRect(
+        x: corners[0].x, y: min(corners[0].y, corners[1].y), width: corners[1].x - corners[0].x,
+        height: abs(corners[1].y - corners[0].y)
+      ).insetBy(dx: -4, dy: -4)
+      try await user.checkPicture(of: board, as: "board/hidden", random: redaction)
+
+      // One step for all parts.
+      await user.pressCommand("z")
+      await user.pressCommand("z")
+      try check(
+        !board.controls.contains { $0.name.hasPrefix("Filled Rectangle on") },
+        "the Filled Rectangle after undo")
+      user.losesBoard = true
+    },
+
     Scenario("Link two images on the Board, and write a title in the empty space") { user in
       let board = try await user.openBoardWithPlainImages(2)
       var images = board.imagesOnBoard.map(\.frame)

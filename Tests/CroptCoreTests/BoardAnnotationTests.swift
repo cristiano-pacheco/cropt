@@ -55,12 +55,12 @@ struct BoardAnnotationTests {
       height: all.height * scale)
   }
 
-  @Test("The Board has the tools of the Editor, without those that come later")
+  @Test("The Board has the tools of the Editor")
   func toolList() {
     #expect(
       BoardTools.all.map(\.title) == [
-        "Select", "Rectangle", "Ellipse", "Line", "Arrow", "Text", "Counter", "Pencil",
-        "Highlighter",
+        "Select", "Rectangle", "Filled Rectangle", "Ellipse", "Line", "Arrow", "Text",
+        "Redaction", "Spotlight", "Counter", "Pencil", "Highlighter",
       ])
     #expect(tools.tool == .select)
     #expect(!tools.chooseTool(withKey: "c"))

@@ -25,13 +25,15 @@ extension BoardCanvas {
       return element
     }
     let chosen = board.tools.selectedAnnotation?.id
+    // A Filled Rectangle that reaches beyond its image is on it and above it.
+    let above = Set(scene.overlays.map(\.id))
     var list = shown.enumerated().flatMap { index, picture in
       [
         element(
           .image(picture.id), "Image \(index + 1) of \(shown.count)", at: picture.frame,
           isSelected: board.selection.contains(picture.id))
       ]
-        + picture.image.content.annotations.map {
+        + picture.image.content.annotations.filter { !above.contains($0.id) }.map {
           element(
             .annotation($0.id), "\($0.spokenName) on image \(index + 1)",
             at: picture.frame(of: $0.selectionFrame ?? $0.bounds), isSelected: $0.id == chosen)
@@ -39,7 +41,7 @@ extension BoardCanvas {
     }
     let numbers = Dictionary(
       uniqueKeysWithValues: shown.enumerated().map { ($1.id, "\($0 + 1)") })
-    let above = scene.overlays.map { overlay in
+    list += scene.overlays.map { overlay in
       let images = overlay.images.compactMap { numbers[$0] }
       let place =
         switch images.count {
@@ -51,7 +53,6 @@ extension BoardCanvas {
         .annotation(overlay.id), "\(overlay.spokenName) \(place)",
         at: scene.place(overlay).frame, isSelected: overlay.id == chosen)
     }
-    list += above
     setAccessibilityChildren(list + [typing.view].compactMap(\.self))
     setAccessibilitySelectedChildren(list.filter { $0.isAccessibilitySelected() })
   }
