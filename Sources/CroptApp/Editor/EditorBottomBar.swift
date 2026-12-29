@@ -47,7 +47,8 @@ struct EditorBottomBar: View {
         handlers: DragOutHandlers(
           prepare: { handlers.prepareForDragging(editor) },
           fileForDragging: { handlers.fileForDragging(editor) },
-          dragEnded: { handlers.dragEnded(editor, $0) }))
+          dragEnded: { handlers.dragEnded(editor, $0) },
+          capture: editor.thumbnail))
     }
     .padding(.horizontal, Metrics.barMargin)
     .frame(maxWidth: .infinity)

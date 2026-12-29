@@ -1,6 +1,7 @@
 import AppKit
+import CroptCore
 
-/// An image that the user can drag into another app as a file.
+/// An image that the user can drag into another app as a file, or onto the Board.
 @MainActor
 final class DraggableImage: NSImageView, NSDraggingSource {
   private let fileForDragging: () -> URL?
@@ -8,6 +9,9 @@ final class DraggableImage: NSImageView, NSDraggingSource {
   private let dragEnded: (Bool) -> Void
   /// Called when the user clicks the image, if that does something.
   var clicked: (() -> Void)?
+  /// The Capture it shows, which the Board takes in place of the file. Without one, the Board takes
+  /// nothing.
+  var capture: Thumbnail.ID?
   /// What follows the pointer during a drag, and where it is in this view. Without it, the image.
   var dragged: (image: NSImage, frame: CGRect)?
   /// Whether it shows its image. The image always follows the pointer during a drag.
@@ -86,15 +90,23 @@ final class DraggableImage: NSImageView, NSDraggingSource {
   func draggingSession(
     _ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation
   ) {
-    dragEnded(operation != [])
+    // On the Board it is `boardDrop`, and the Capture did not leave Cropt.
+    dragEnded(operation.contains(.copy))
   }
 
   func draggingSession(
     _ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext
   ) -> NSDragOperation {
     // Only a copy: the file is Cropt's, and Cropt deletes it soon after the drop.
-    context == .outsideApplication ? .copy : []
+    if context == .outsideApplication { return .copy }
+    return capture == nil ? [] : .boardDrop
   }
+}
+
+extension NSDragOperation {
+  /// A drop of a Capture on the Board. Only the Board takes it, so no text field of Cropt gets the
+  /// file, and it is not mistaken for a drop into another app.
+  static let boardDrop = NSDragOperation.private
 }
 
 extension NSEvent {

@@ -25,17 +25,28 @@ Copying, saving and dropping close the Thumbnail and its Editor, unless that is 
 - **Receipt.** It takes the place of the Thumbnail for 6 seconds, longer under the pointer. The other Thumbnails move only after it left, so nothing moves under the pointer.
 - **Recently Closed.** Cropt keeps the last five Captures for an hour, in memory only, each with its edits and Redaction key. Quitting does not ask about them.
 - **Save All and Close All.** Save All skips what is saved already and stops at the first failure. Close All leaves one Receipt that brings back the last five, and asks first when there are more.
+- **Board.** Adding Captures to the Board never closes a Thumbnail and leaves no Receipt. [Captures on the Board](#captures-on-the-board) says more.
 - **Pin.** A Capture counts as open while a Pin shows it. Copy and Save from it give exactly what it shows, even when the Capture was edited later. When its Thumbnail, Editor and Pins are all closed, the Capture goes to Recently Closed.
 
 ## Board
 
-- **Coming in.** Cropt reads a chosen file once, at once and into memory, and never writes to it. It keeps the pixels, turned as the file says, and the resolution. Everything else in the file is dropped, so none of it can be in the Export.
+- **Coming in.** Images come from the Add button, a drop or ⌘V, and all go through `BoardIntake`. Cropt reads a file once, at once and into memory, and never writes to it. It keeps the pixels, turned as the file says, and the resolution. Everything else in the file is dropped, so none of it can be in the Export.
+- **From another app.** `NSPasteboard.incomingImages` takes files first, because Finder adds a picture of the icon to a copied file. Then it takes image data, and last a promised file, which the other app writes only during the drop. Cropt never follows a link to an image, because it has no network access.
+- **Clipboard.** Cropt reads it only when the user pastes.
 - **Size on screen.** 72 pixels per inch are one pixel per point. A file that says nothing counts as 1x, and so does one with a value that no display or scanner has.
-- **Unreadable files.** A file that was cut off counts as one, because half a picture could mislead. macOS shows it without an error, so `ImportedImage` checks it. For a few rare kinds, such as BMP, nothing says that a part is missing. The others are added first. Then one message names those that are missing.
+- **Unreadable files.** A file that was cut off counts as one, because half a picture could mislead. macOS shows it without an error, so `ImportedImage` checks it. For a few rare kinds, such as BMP, nothing says that a part is missing. The others are added first. Then one message names those that are missing, and counts those that came without a file.
 - **Pixels per point.** The Export has as many as the sharpest image. So a scan at 300 pixels per inch makes the whole Export large.
 - **Colours.** When all images have the same colour profile, the Export has it too. Otherwise it is Display P3, which holds every colour that a Mac's own displays can show.
 - **Too large.** `BoardRenderer` knows the limits. Beyond them Cropt shows a message and makes nothing, because a smaller or cut image would surprise the user.
 - The name of a file has the time of the Export. The Board stays open after every way out, whatever the setting for Thumbnails says. Closing its window never asks, and keeps what is on it until Cropt quits.
+
+## Captures on the Board
+
+The menu of a Thumbnail adds its Capture or all open ones, the menu bar menu adds all, and the user can drag a Thumbnail or the image of an Editor there. An open Capture is one with a Thumbnail that is not closed, also while its Editor has the keyboard. One that is only in a Pin does not count.
+
+- The Board gets a flat copy of the current image, drawn when the user asks. It has no original, no Annotations as objects and no Redaction key, so nothing on the Board can bring back what was hidden. Later edits do not change it.
+- **It is no way out.** The Board is only in memory, so its Captures do not count as kept, and sharing the Board does not change that.
+- **A drop on the Board does not use the dragged file,** because that has the Export options and may be scaled down or a JPG. The Board asks `AppController` for the Capture instead. `DraggableImage` offers this drop as `boardDrop`, an operation of its own, so it is never taken for a drop into another app.
 
 ## Quitting
 
@@ -72,6 +83,8 @@ Other people may be able to write in the folder the user chose, such as a shared
 
 ## Files for other apps
 
+They are in Cropt's private folder, and so are the files that other apps write for the Board.
+
 Cropt never changes a file after a drag or a copy, because the other app may read it much later. Each version of an image gets a folder with a random name, so no app can find an earlier version that still shows what the user hid.
 
 These files hold Captures, so Cropt deletes each one as early as it can:
@@ -84,6 +97,7 @@ These files hold Captures, so Cropt deletes each one as early as it can:
 | Copied | When the clipboard no longer offers it, and its Thumbnail is closed if it has one |
 | Copied from the Board | When the clipboard no longer offers it |
 | Copied and dropped | At the later of the two, up to 10 minutes after the clipboard stops offering it |
+| Written by another app during a drop on the Board | As soon as Cropt has read it |
 | Any, when Cropt quits | At once, except those dropped less than 10 minutes ago |
 | Whatever is left, also after a forced quit | At the next start |
 
