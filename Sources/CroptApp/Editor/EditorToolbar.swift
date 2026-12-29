@@ -73,7 +73,7 @@ struct MarkingTools: View {
 
 extension EditorTool {
   /// Its name and its key.
-  fileprivate var tooltip: String { "\(title) (\(key.uppercased()))" }
+  var tooltip: String { "\(title) (\(key.uppercased()))" }
 }
 
 /// Moves the window, as a title bar does.

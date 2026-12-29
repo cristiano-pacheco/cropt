@@ -110,6 +110,13 @@ Choosing Crop starts a `CropSession`. The whole image comes back with the presen
 - A dragged edge snaps to the image and to straight edges in it (`CropSnapping`). ⌘ turns that off.
 - Marks outside the crop stay in the list and return with a wider crop.
 
+**On the Board** the tool crops the only selected image, and the Board itself has no crop. `BoardCrop` is the same crop, and the Board takes its result over at the end, as one step to undo.
+
+- All of the image lies over the others meanwhile, with what the crop keeps in its place. New images wait until the end.
+- In Free the rest of the image and all others then keep their place and scale. A tidy layout lines the images up again after the new proportions.
+- Marks that lie only in what was cut wait there unseen. A caption beside the image was never part of it, so it stays.
+- Copy, Save, dragging out, a layout, a background, Clear and closing the window also apply the crop.
+
 ## Left out on purpose
 
 | Idea | Why |

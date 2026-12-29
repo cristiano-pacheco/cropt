@@ -27,8 +27,10 @@ final class BoardCanvas: NSView {
   /// Where the pointer was last during a drag that pans, in this view.
   var panLocation: CGPoint?
   private let layers = BoardLayers()
-  /// The handles of the selected Annotation.
+  /// The handles of the selected Annotation, or the frame of the crop.
   private let overlay = EditorOverlay()
+  /// The whole image while the user crops it.
+  private let cropView = BoardCropView()
   /// Takes the keys while the user writes on an image.
   private(set) lazy var typing = CanvasTyping(
     board.tools, on: self, below: overlay,
@@ -58,6 +60,10 @@ final class BoardCanvas: NSView {
     layer?.addSublayer(layers.root)
     // Beneath the views on the canvas.
     layers.root.zPosition = -1
+    cropView.frame = bounds
+    cropView.autoresizingMask = [.width, .height]
+    cropView.isHidden = true
+    addSubview(cropView)
     overlay.frame = bounds
     overlay.autoresizingMask = [.width, .height]
     overlay.drawContent = { [weak self] in self?.drawHandles() }
@@ -120,9 +126,10 @@ final class BoardCanvas: NSView {
         snap: board.snap, marquee: board.marquee),
       at: viewport.transform, screenScale: screenScale,
       isResting: !isMoving && !board.isDragging, motion: isResized ? nil : .boardMakesRoom,
-      // The handles and the text being written are views, which do not glide along.
-      glide: isMoving || hasAnnotation ? nil : .boardZoom)
-    overlay.isHidden = !hasAnnotation
+      // The handles, the crop and the text being written are views, which do not glide along.
+      glide: isMoving || hasAnnotation || board.crop != nil ? nil : .boardZoom)
+    cropView.show(board.crop, toView: viewport.transform)
+    overlay.isHidden = !hasAnnotation && board.crop == nil
     overlay.needsDisplay = true
     showTextView()
     isResized = false
@@ -133,7 +140,9 @@ final class BoardCanvas: NSView {
     if !board.isDragging { updateElements(of: scene) }
   }
 
-  private var showsHovered: Bool { !board.isDragging && board.tools.tool == .select }
+  private var showsHovered: Bool {
+    !board.isDragging && board.crop == nil && board.tools.tool == .select
+  }
 
   /// Fingers send steps without an end, so this waits until no other comes.
   private func showAgainAtRest() {
@@ -146,6 +155,7 @@ final class BoardCanvas: NSView {
   // MARK: Annotations
 
   private func drawHandles() {
+    if board.crop != nil { return drawCrop() }
     guard let (annotation, toBoard) = board.selectedAnnotation else { return }
     SelectionMarks(
       annotation: annotation, isTyping: board.tools.isTyping,
