@@ -86,10 +86,13 @@ struct ExportButton: View {
     PillButton(
       title: isDone ? doneTitle : title, help: help,
       symbol: isDone ? "checkmark" : symbol, symbolColor: isDone && !isPrimary ? .success : nil,
-      isPrimary: isPrimary, isWorking: isSlow, action: action
+      isPrimary: isPrimary,
+      // Both, because `isSlow` can come just after the work ended. The button would do nothing for ever.
+      isWorking: isRunning && isSlow, action: action
     )
     .task(id: isRunning) {
-      guard isRunning else { return isSlow = false }
+      isSlow = false
+      guard isRunning else { return }
       // A quick one would only flicker.
       if (try? await Task.sleep(for: .milliseconds(200))) != nil { isSlow = true }
     }
