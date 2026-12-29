@@ -128,7 +128,7 @@ extension Scenario {
 
 extension User {
   /// Moves the pointer away from the window.
-  fileprivate func leaveBoard(_ board: NSWindow) {
+  func leaveBoard(_ board: NSWindow) {
     movePointer(to: CGPoint(x: 860, y: 1100), in: board)
   }
 }

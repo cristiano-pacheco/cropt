@@ -23,6 +23,7 @@ final class TestMac {
   let sounds = TestSounds()
   let loginItem = TestLoginItem()
   let drops: TestDrops
+  let promises = TestPromises()
   let menus = TestMenus()
 
   /// Keeps every file inside `folder`, which has to exist.

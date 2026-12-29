@@ -106,6 +106,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     boardWindows.perform = { [weak self] action in
       Task { await self?.controller.perform(action) }
     }
+    boardWindows.drop = { [weak self] images in
+      // Not a plain `Task`, which starts later: another app writes its files only during the drop.
+      Task.immediate { await self?.controller.dropOnBoard(images) }
+    }
     pinWindows.controller = controller
     menuBarIcon.groups = { [controller] in controller.menuGroups }
     menuBarIcon.perform = { [weak self] in self?.perform($0) }
