@@ -106,6 +106,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     boardWindows.perform = { [weak self] action in
       Task { await self?.controller.perform(action) }
     }
+    boardWindows.dropCapture = { [weak self] id in
+      Task { await self?.controller.dropOnBoard(id) }
+    }
     boardWindows.drop = { [weak self] images in
       // Not a plain `Task`, which starts later: another app writes its files only during the drop.
       Task.immediate { await self?.controller.dropOnBoard(images) }

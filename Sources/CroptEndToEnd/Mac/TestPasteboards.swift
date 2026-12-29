@@ -128,6 +128,8 @@ final class TestClipboard {
 final class TestDrops {
   /// Whether the app under the pointer takes the file.
   var areAccepted = true
+  /// The window of Cropt that is under the pointer in place of another app, or `nil`.
+  weak var window: NSWindow?
   /// The files that other apps got, as they were at the drop.
   private(set) var pictures: [Picture] = []
   private(set) var files: [URL] = []
@@ -160,6 +162,14 @@ final class TestDrops {
     secondsToStart = Computing.mainThreadTime - (application?.startOfEvent ?? 0)
     let session = NSDraggingSession()
     sessions.append(session)
+    if let window {
+      let drag = TestDrag(
+        items.compactMap { $0.item as? any NSPasteboardWriting }, from: source as? NSView,
+        allowing: source.draggingSession(session, sourceOperationMaskFor: .withinApplication))
+      _ = drag.move(to: CGPoint(x: window.frame.midX, y: window.frame.midY), over: window)
+      source.draggingSession?(session, endedAt: QuietMac.pointer, operation: drag.drop())
+      return session
+    }
     let allowed = source.draggingSession(session, sourceOperationMaskFor: .outsideApplication)
     let isTaken = areAccepted && allowed.contains(.copy)
     if isTaken {

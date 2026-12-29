@@ -84,6 +84,47 @@ extension Scenario {
       refused.leave()
     },
 
+    Scenario("Drag a Thumbnail and the image of an Editor to the Board") { user in
+      // Dropped as files, they would be small JPGs. And in another app, they would close.
+      try user.mac.settings.set(.imageFormat, to: .jpg)
+      try user.mac.settings.set(.scalesTo1x, to: true)
+      user.capturesToLose = 1
+      let scale = Int(user.mac.screen.scale)
+      let picture = try await user.captureArea(CGRect(x: 100, y: 100, width: 200, height: 160))
+      let board = try await user.openBoard()
+      user.mac.drops.window = board
+      try await user.dragOut("Capture", of: user.thumbnail())
+      try await user.waitForImages(1, on: board)
+      let editor = try await user.edit()
+      try await editor.choose("Redaction")
+      try await editor.drag(from: .zero, to: CGPoint(x: 200 * scale, y: 160 * scale))
+      try await user.dragOut("Edited image", of: editor.window)
+      try await user.waitForImages(2, on: board)
+
+      try check(
+        board.imagesOnBoard.map(\.frame.size),
+        is: [CGSize(width: 200, height: 160), CGSize(width: 200, height: 160)],
+        "the sizes on screen")
+      try await user.wait(for: "the Thumbnail") { user.thumbnails.count == 1 }
+      try check(user.windows.allSatisfy { $0.title != "Receipt" }, "there is no Receipt")
+      try check(user.mac.drops.files.count, is: 0, "the number of files another app took")
+
+      try user.mac.settings.set(.imageFormat, to: .png)
+      try user.mac.settings.set(.scalesTo1x, to: false)
+      try check(board.isKeyWindow, "the Board has the keyboard after a drop")
+      await user.pressCommand("s")
+      let saved = try await user.savedPicture()
+      let inside = CGRect(x: 12, y: 12, width: 176, height: 136)
+        .applying(CGAffineTransform(scaleX: CGFloat(scale), y: CGFloat(scale)))
+      func part(from left: Int) -> Picture {
+        saved.cropped(to: inside.offsetBy(dx: CGFloat(left * scale), dy: CGFloat(48 * scale)))
+      }
+      try check(part(from: 48), is: picture.cropped(to: inside), "the Thumbnail on the Board")
+      try check(
+        part(from: 48 + 200 + 24).difference(from: picture.cropped(to: inside)) != nil,
+        "the Redaction is on the Board")
+    },
+
     Scenario("The Board does not take its own image, nor a drag that may not copy") { user in
       try user.writeImage(try picture(200, 160), as: "one.png", pixelsPerPoint: 1)
       let board = try await user.openBoard()
