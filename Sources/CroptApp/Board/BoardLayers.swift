@@ -289,8 +289,8 @@ extension CALayer {
   @discardableResult
   fileprivate func move(to new: CGRect, from start: CGRect? = nil, _ motion: Motion?) -> CGRect {
     guard !frame.isAlmost(new) else {
-      // Taken in the hand on its way: it stops there at once.
-      if motion == nil { removeAnimation(forKey: Self.flight) }
+      // Taken in the hand on its way, or movements were turned off: it stops there at once.
+      if motion?.moves != true { removeAnimation(forKey: Self.flight) }
       return start ?? new
     }
     let old = start ?? (presentation() ?? self).frame
