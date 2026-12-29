@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// What part of the Board the window shows, and how large.
 ///
@@ -151,6 +152,42 @@ extension Board {
       $0.pan(by: distance)
       $0.keepInSight(content.bounds)
     }
+  }
+
+  /// How near to the edge of the window a drag scrolls, in points.
+  private static let edge: CGFloat = 28
+  /// From this far beyond that line on, it scrolls no faster.
+  private static let fastest: CGFloat = 80
+  /// Points in each second, for each point beyond that line.
+  private static let edgeSpeed: CGFloat = 18
+
+  /// Scrolls while a drag at `point` of the window is near its edge or outside, faster the further
+  /// out. `time`, in seconds, is how long it was there. Returns whether anything moved.
+  public func scrollAtEdge(with point: CGPoint, for time: TimeInterval) -> Bool {
+    guard isDragging else { return false }
+    let old = viewport
+    let room = viewport.room
+    let shown = viewport.windowRect(of: page)
+    // Only in Free can an image go beyond the page. Otherwise there is nothing more to see there.
+    let isEndless = !held.isEmpty || (resized != nil && !content.layout.isTidy)
+
+    func distance(_ place: CGFloat, _ length: CGFloat, _ least: CGFloat, _ most: CGFloat) -> CGFloat
+    {
+      let before = Self.edge - place
+      let after = place - (length - Self.edge)
+      func reach(_ beyond: CGFloat, hidden: CGFloat) -> CGFloat {
+        let way = min(beyond, Self.fastest) * Self.edgeSpeed * time
+        return isEndless ? way : min(way, max(0, hidden))
+      }
+      if before > 0 { return reach(before, hidden: -least) }
+      if after > 0 { return -reach(after, hidden: most - length) }
+      return 0
+    }
+    let way = CGVector(
+      dx: distance(point.x, room.width, shown.minX, shown.maxX),
+      dy: distance(point.y, room.height, shown.minY, shown.maxY))
+    if way != .zero { pan(by: way) }
+    return viewport != old
   }
 
   /// Shows the image at `point` of the window as large as fits, up to 100%. When it is shown so

@@ -21,6 +21,23 @@ extension BoardCanvas {
     if continuePan(with: event) { return }
     dragLocation = location(of: event)
     followPointer(with: event.modifierFlags)
+    if dragLink == nil, board.isDragging {
+      dragLink = displayLink(target: self, selector: #selector(scrollAtEdge))
+      dragLink?.add(to: .main, forMode: .common)
+    }
+  }
+
+  @objc private func scrollAtEdge(_ link: CADisplayLink) {
+    guard board.isDragging, let dragLocation else { return endScrollAtEdge() }
+    if board.scrollAtEdge(with: dragLocation, for: link.targetTimestamp - link.timestamp) {
+      showViewport()
+      followPointer(with: NSEvent.modifierFlags)
+    }
+  }
+
+  private func endScrollAtEdge() {
+    dragLink?.invalidate()
+    dragLink = nil
   }
 
   /// ⌘ takes effect while the pointer rests.
@@ -29,7 +46,7 @@ extension BoardCanvas {
     super.flagsChanged(with: event)
   }
 
-  func followPointer(with flags: NSEvent.ModifierFlags) {
+  private func followPointer(with flags: NSEvent.ModifierFlags) {
     guard let dragLocation else { return }
     let viewport = board.viewport
     let isCaught = board.drag(
@@ -44,6 +61,7 @@ extension BoardCanvas {
 
   override func mouseUp(with event: NSEvent) {
     dragLocation = nil
+    endScrollAtEdge()
     // Also when the middle button panned meanwhile, or the drag would never end.
     _ = endPan()
     board.release()

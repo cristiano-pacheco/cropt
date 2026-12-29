@@ -118,7 +118,7 @@ struct BoardViewportTests {
     let image = try #require(board.scene.pictures.first)
     let start = CGPoint(x: image.frame.midX, y: image.frame.midY)
 
-    board.press(at: start)
+    board.press(at: start, zoom: before.zoom)
     board.drag(to: CGPoint(x: start.x - 900, y: start.y), zoom: before.zoom)
     board.windowHasRoom(for: Self.room.size, screenScale: 2)
     #expect(board.viewport == before)
@@ -127,6 +127,40 @@ struct BoardViewportTests {
     #expect(board.viewport.isFitted && Self.room.contains(page) && isInMiddle(page))
     board.undo()
     #expect(board.viewport == before)
+  }
+
+  @Test("A drag at the edge scrolls, and in rows only to the end of the page")
+  func scrollAtEdge() async throws {
+    try await open([(800, 500), (800, 500)])
+    let edge = CGPoint(x: 998, y: 350)
+    /// Takes the first image to the edge, and says how far the page went to the left in one second.
+    func scrolled(from point: CGPoint = edge) throws -> CGFloat {
+      let start = try #require(board.scene.pictures.first).frame
+      let zoom = board.viewport.zoom
+      board.press(at: CGPoint(x: start.midX, y: start.midY), zoom: zoom)
+      #expect(!board.scrollAtEdge(with: point, for: 1), "a press is not yet a drag")
+      board.drag(to: board.viewport.boardPoint(at: point), zoom: zoom)
+      let before = page.minX
+      _ = board.scrollAtEdge(with: point, for: 1)
+      defer { board.cancelDrag() }
+      return before - page.minX
+    }
+
+    // In rows, and everything is in the window.
+    #expect(try scrolled() == 0)
+    board.zoom(.exactly(1))
+    #expect(try scrolled() > 100)
+    // Now the right end of the page is in the window or near it.
+    for _ in 1...5 { _ = try scrolled() }
+    #expect(abs(page.maxX - Self.room.maxX) <= 1)
+
+    board.choose(.free)
+    board.zoom(.fit)
+    #expect(try scrolled(from: CGPoint(x: 500, y: 350)) == 0)
+    let slow = try scrolled()
+    board.zoom(.fit)
+    #expect(slow > 100)
+    #expect(try scrolled(from: CGPoint(x: 1040, y: 350)) > slow)
   }
 
   @Test("Once the user has zoomed, a change moves nothing, but an empty Board is fitted")

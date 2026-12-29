@@ -14,6 +14,8 @@ final class BoardCanvas: NSView {
   }
   /// Where the pointer was last during a drag, in points of this view.
   var dragLocation: CGPoint?
+  /// Runs during a drag, because the Board scrolls at the edge while the pointer rests there.
+  var dragLink: CADisplayLink?
   /// The corner of the chosen image that a press would take hold of now.
   var hoveredCorner: BoxHandle?
   /// Whether a drag pans.
