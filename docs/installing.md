@@ -29,6 +29,14 @@ gh attestation verify Cropt-<version>.dmg -R cristiano-pacheco/cropt \
 
 The command fails if GitHub has no matching attestation. An attestation says where the file was built, not that the app has no flaws.
 
+## Why Cropt is not notarized
+
+Notarization is an automatic malware check by Apple. Cropt has not been through it, and is signed with the maintainer's own certificate instead. Apple [describes the risk](https://support.apple.com/en-us/102445) of opening software it has not checked.
+
+The install command leads to no warning from macOS, because macOS does not mark files downloaded that way as coming from the internet.
+
+You do not have to rely on trust: read the code, [check your download](#check-a-download) or [build Cropt yourself](../README.md#build-from-source).
+
 ## Open Cropt for the first time
 
 macOS blocks an app from a DMG that is not notarized. The **Open Anyway** button in **System Settings > Privacy & Security** is there for about an hour after you tried to open Cropt. If it is gone, open Cropt again. macOS may ask for your login password.
