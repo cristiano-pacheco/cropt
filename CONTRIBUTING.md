@@ -1,5 +1,7 @@
 # Contributing to Cropt
 
+[Open an issue](https://github.com/cristiano-pacheco/cropt/issues) for a bug or an idea. Cropt takes no pull requests from other people, and GitHub lets only collaborators open one. The rest of this page is for the maintainer and for anyone who works on a fork.
+
 You need an Apple Silicon Mac with macOS 26 or newer and the Command Line Tools (`xcode-select --install`). Xcode is optional.
 
 | Command | What it does |
@@ -61,4 +63,4 @@ Each new screen and each repaired bug also needs an [end-to-end scenario](docs/e
 
 ## Licence
 
-Contributions are released under the Apache License 2.0. Keep the credit in `NOTICE`.
+The code is released under the Apache License 2.0. A fork keeps the credit in `NOTICE`.
