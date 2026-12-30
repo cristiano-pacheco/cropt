@@ -58,11 +58,12 @@ Look at the `-actual` picture in `.build/e2e`, at both scales, before you approv
 
 `scripts/e2e.sh "The controls work" --keep` leaves a picture of every control in every state. `user.keepPicture(of:as:)` does the same for a window in any scenario.
 
-## The film in the README
+## The films in the README
 
-A scenario films the real app on the example screen, so nothing private can be in it. It runs only when you name it. Make the film again when the design changes, and look at it before you commit it:
+Two scenarios film the real app on an example screen, so nothing private can be in them. One shows a Capture, the other the Board. `ExampleApp.swift` draws the made-up app they are about, and the chat at the end. They run only when you name them. Make them again when the design changes, and look at them before you commit them:
 
 ```sh
-scripts/e2e.sh "Film for the README" --scale 2 --keep
-cp .build/e2e/film-for-the-readme-2x/demo.gif docs/images/demo.gif
+scripts/e2e.sh "for the README" --scale 2 --keep
+cp .build/e2e/film-a-capture-for-the-readme-2x/capture.gif docs/images/
+cp .build/e2e/film-the-board-for-the-readme-2x/board.gif docs/images/
 ```

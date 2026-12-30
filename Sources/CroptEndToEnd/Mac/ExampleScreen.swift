@@ -10,15 +10,27 @@ import AppKit
 enum ExampleScreen: Sendable {
   /// The usual app, the same at night, and one so tall that a Thumbnail shows only its top.
   case light, dark, tall
+  /// The weather app of the films in the README. `ExampleApp.swift` draws it.
+  case launch, prototype, shipped
 
   /// Larger than the usual test screen, so the example image fits in an Editor at 100%.
   nonisolated static let size = CGSize(width: 1728, height: 1117)
+
+  /// The films have a smaller display, so Cropt is larger in them.
+  nonisolated var displaySize: CGSize {
+    switch self {
+    case .light, .dark, .tall: Self.size
+    case .launch, .prototype, .shipped: CGSize(width: 1280, height: 800)
+    }
+  }
 
   /// The window of the example app, in points from the top left corner of the display.
   var page: CGRect {
     switch self {
     case .light, .dark: CGRect(x: 240, y: 160, width: 950, height: 550)
     case .tall: CGRect(x: 240, y: 20, width: 950, height: 1080)
+    case .launch: CGRect(x: 190, y: 120, width: 900, height: 536)
+    case .prototype, .shipped: CGRect(x: 500, y: 180, width: 280, height: 400)
     }
   }
 
@@ -26,7 +38,7 @@ enum ExampleScreen: Sendable {
   static let button = CGRect(x: 240 + 794, y: 160 + 20, width: 136, height: 64)
 
   func picture(scale: CGFloat) -> Picture? {
-    let (width, height) = (Int(Self.size.width * scale), Int(Self.size.height * scale))
+    let (width, height) = (Int(displaySize.width * scale), Int(displaySize.height * scale))
     guard let space = CGColorSpace(name: CGColorSpace.sRGB),
       let context = CGContext.canvas(
         width: width, height: height, in: space, layout: CGImageAlphaInfo.premultipliedLast.rawValue
@@ -37,9 +49,14 @@ enum ExampleScreen: Sendable {
     NSGraphicsContext.saveGraphicsState()
     defer { NSGraphicsContext.restoreGraphicsState() }
     NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
-    drawWallpaper()
-    context.translateBy(x: page.minX, y: page.minY)
-    drawPage(height: page.height)
+    switch self {
+    case .light, .dark, .tall:
+      drawWallpaper()
+      context.translateBy(x: page.minX, y: page.minY)
+      drawPage(height: page.height)
+    case .launch, .prototype, .shipped:
+      drawApp()
+    }
     return context.makeImage().flatMap(Picture.init)
   }
 
@@ -108,7 +125,7 @@ enum ExampleScreen: Sendable {
     }
   }
 
-  private func fill(
+  func fill(
     _ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat, _ color: NSColor,
     radius: CGFloat = 0
   ) {
@@ -120,7 +137,7 @@ enum ExampleScreen: Sendable {
   }
 
   /// `y` is the middle of the line, and `align` the part of the text left of `x`.
-  private func write(
+  func write(
     _ string: String, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat,
     _ weight: NSFont.Weight = .regular, color: NSColor? = nil, align: CGFloat = 0
   ) {
@@ -133,7 +150,7 @@ enum ExampleScreen: Sendable {
     line.draw(at: CGPoint(x: x - box.width * align, y: y - box.height / 2))
   }
 
-  private static func color(_ hex: Int) -> NSColor {
+  static func color(_ hex: Int) -> NSColor {
     func part(_ shift: Int) -> CGFloat { CGFloat(hex >> shift & 0xFF) / 255 }
     return NSColor(srgbRed: part(16), green: part(8), blue: part(0), alpha: 1)
   }

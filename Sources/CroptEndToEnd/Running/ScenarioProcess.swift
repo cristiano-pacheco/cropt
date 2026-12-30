@@ -30,7 +30,7 @@ enum ScenarioProcess {
     switch scenario.focus {
     case .quiet:
       QuietMac.turnOn()
-      QuietMac.useScreen(scale: scale, size: scenario.example.map { _ in ExampleScreen.size })
+      QuietMac.useScreen(scale: scale, size: scenario.example?.displaySize)
     case .real:
       QuietMac.useRealScreen()
       scale = NSScreen.screens.first?.backingScaleFactor ?? 1

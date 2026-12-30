@@ -1,53 +1,48 @@
+<div align="center">
+
+<img src="docs/images/icon.png" alt="" width="128" height="128">
+
 # Cropt
+
+**Screenshots that explain themselves.**
+
+Capture your screen, point at what matters and share it in seconds.<br>
+A free, open source and native Mac app that never goes online.
 
 [![Latest release](https://img.shields.io/github/v/release/cristiano-pacheco/cropt)](https://github.com/cristiano-pacheco/cropt/releases/latest)
 [![Licence](https://img.shields.io/github/license/cristiano-pacheco/cropt)](LICENSE)
 
-Take a screenshot on your Mac, annotate it, and share it.
+[Install](#install) · [Features](#features) · [Privacy](#privacy-and-security) · [Build from source](#build-from-source) · [Ideas and bugs](#ideas-and-bugs)
 
-Cropt is a free and open source app for the menu bar. It captures an area, a window or a page that scrolls, and you add arrows, text, numbers and highlights to show what you mean. It is written in Swift and has no network access, so your captures stay on your Mac until you share them.
+</div>
 
-![Cropt captures an area, adds a box, an arrow and a label, and copies the image](docs/images/demo.gif)
+## Turn a screenshot into a message
 
-[Install](#install) · [Features](#features) · [Privacy](#privacy-and-security) · [Build from source](#build-from-source) · [Contribute](#contribute)
+Press ⌥⇧4 and select an area. Hide what is private, light up what matters, say it in two words and paste it.
 
-## Install
+![Cropt captures the numbers of an app, pixelates the revenue, darkens everything except the new users and the peak of the chart, and adds an arrow with the words "Launch day!"](docs/images/capture.gif)
 
-You need a Mac with Apple Silicon and macOS 26 or newer. Intel Macs are not supported.
+## Tell the whole story in one image
 
-> [!IMPORTANT]
-> Cropt is signed with the maintainer's own certificate and is **not notarized**, so Apple has not checked it for malware. Apple [warns about the risk](https://support.apple.com/en-us/102445) of such software. If you do not want to take it, read the code and [build Cropt yourself](#build-from-source).
+Some things do not fit in one screenshot: a before and after, the steps of a guide, or an app from its first sketch to its launch. Put the images on the **Board**, link them with arrows, and share them as one.
 
-### With one command
+![The Board joins a sketch, a prototype and the finished app into one image, with a title, arrows and numbers](docs/images/board.gif)
 
-Paste this into Terminal:
+## Why Cropt
+
+- **It stays on your Mac.** No account, no cloud and no tracking. macOS blocks its network access.
+- **It is quick.** It waits in the menu bar. One shortcut captures, and one click copies the result.
+- **It looks good without effort.** Marks have an outline and a shadow, so they stay visible on any image.
+- **You can change your mind.** Open a capture again and every mark can still be moved, restyled or removed.
+- **It is made for the Mac.** Swift and Apple frameworks only, with no third-party packages.
+
+Install it with one command, on a Mac with Apple Silicon and macOS 26 or newer:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/cristiano-pacheco/cropt/main/scripts/install.sh | bash
 ```
 
-[The script](scripts/install.sh) downloads the latest release, checks its SHA-256 and its signing certificate, copies Cropt to the Applications folder and opens it. It never asks for your password. macOS shows no warning, because it does not mark files downloaded this way as coming from the internet.
-
-### With the DMG
-
-1. Download `Cropt-<version>.dmg` from the [latest release](https://github.com/cristiano-pacheco/cropt/releases/latest). You can [check the file](docs/installing.md#check-a-download) before you open it.
-2. Open the DMG and drag Cropt to the Applications folder.
-3. Open Cropt. macOS blocks it the first time. Close the message without moving Cropt to the Trash.
-4. Open **System Settings > Privacy & Security**, scroll down to **Security** and click **Open Anyway**.
-
-### Allow Screen Recording
-
-macOS needs this permission for any app that captures the screen.
-
-1. Start a capture with ⌥⇧4. Cropt offers to open System Settings.
-2. Turn on Cropt in **Screen & System Audio Recording**. Cropt does not record sound. macOS uses one name for both.
-3. Quit Cropt and open it again.
-
-### Update or remove
-
-Cropt does not update itself. To update, quit it and run the install command again, or download the new DMG.
-
-To remove it, [follow these steps](docs/installing.md#remove-cropt), which also delete its temporary images.
+Cropt is not notarized by Apple. [Read what that means](#install) before you run it.
 
 ## Features
 
@@ -82,7 +77,7 @@ Press the key to choose a tool in the editor.
 | Crop | C | Crop freely, to a fixed ratio or to an exact size. |
 | Select | V | Move, resize or restyle a mark. |
 
-Marks have an outline and a shadow, so a red arrow stays visible on red. After you close the editor you can open the capture again and still change every mark.
+Marks have an outline and a shadow, so a red arrow stays visible on red. You can open a capture again and still change every mark.
 
 ### Put several images in one
 
@@ -127,6 +122,44 @@ Copies made before you edited the image do not change. If Cropt copies or saves 
 
 To report a vulnerability, read [SECURITY.md](SECURITY.md).
 
+## Install
+
+You need a Mac with Apple Silicon and macOS 26 or newer. Intel Macs are not supported.
+
+> [!IMPORTANT]
+> Cropt is signed with the maintainer's own certificate and is **not notarized**, so Apple has not checked it for malware. Apple [warns about the risk](https://support.apple.com/en-us/102445) of such software. If you do not want to take it, read the code and [build Cropt yourself](#build-from-source).
+
+### With one command
+
+Paste this into Terminal:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/cristiano-pacheco/cropt/main/scripts/install.sh | bash
+```
+
+[The script](scripts/install.sh) downloads the latest release, checks its SHA-256 and its signing certificate, copies Cropt to the Applications folder and opens it. It never asks for your password. macOS shows no warning, because it does not mark files downloaded this way as coming from the internet.
+
+### With the DMG
+
+1. Download `Cropt-<version>.dmg` from the [latest release](https://github.com/cristiano-pacheco/cropt/releases/latest). You can [check the file](docs/installing.md#check-a-download) before you open it.
+2. Open the DMG and drag Cropt to the Applications folder.
+3. Open Cropt. macOS blocks it the first time. Close the message without moving Cropt to the Trash.
+4. Open **System Settings > Privacy & Security**, scroll down to **Security** and click **Open Anyway**.
+
+### Allow Screen Recording
+
+macOS needs this permission for any app that captures the screen.
+
+1. Start a capture with ⌥⇧4. Cropt offers to open System Settings.
+2. Turn on Cropt in **Screen & System Audio Recording**. Cropt does not record sound. macOS uses one name for both.
+3. Quit Cropt and open it again.
+
+### Update or remove
+
+Cropt does not update itself. To update, quit it and run the install command again, or download the new DMG.
+
+To remove it, [follow these steps](docs/installing.md#remove-cropt), which also delete its temporary images.
+
 ## Build from source
 
 You need the Command Line Tools with Swift 6.2 or newer. Xcode is optional.
@@ -141,9 +174,11 @@ open dist/Cropt.app
 
 Without a [signing certificate](docs/signing.md), macOS asks for Screen Recording again after you change the code and rebuild. macOS treats your build and a release as two apps, each with its own settings and permission.
 
-## Contribute
+## Ideas and bugs
 
-Found a bug or have an idea? [Open an issue](https://github.com/cristiano-pacheco/cropt/issues). To change the code, read [CONTRIBUTING.md](CONTRIBUTING.md), which has the commands and the rules.
+Found a bug or have an idea? [Open an issue](https://github.com/cristiano-pacheco/cropt/issues). Issues are welcome, and they shape what comes next.
+
+Cropt does not take pull requests, because one person maintains it. You are free to fork it, and [CONTRIBUTING.md](CONTRIBUTING.md) explains how the code works.
 
 ## Support Cropt
 
