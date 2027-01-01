@@ -37,6 +37,8 @@ final class SharedValue: @unchecked Sendable { var value = 0 }
 }
 SWIFT
 
+limited="$(grep -rl timeLimit Tests/CroptCoreTests | xargs -n 1 basename | sed 's/\.swift$//' | paste -sd '|' -)"
+
 expect_report() {
   local sanitizer="$1" message="$2" log="$fixture/$1.log"
   echo "==> $sanitizer: the deliberate bug must be reported"
@@ -49,7 +51,10 @@ expect_report() {
     exit 1
   fi
   echo "==> $sanitizer: Cropt's tests must pass"
-  scripts/test.sh --scratch-path ".build/$sanitizer" --sanitize="$sanitizer"
+  # A time limit also counts the wait behind the other tests, which a sanitizer makes long. So the
+  # suites with a limit run apart from the rest.
+  scripts/test.sh --scratch-path ".build/$sanitizer" --sanitize="$sanitizer" --skip "$limited"
+  scripts/test.sh --scratch-path ".build/$sanitizer" --sanitize="$sanitizer" --filter "$limited"
 }
 
 expect_report thread "WARNING: ThreadSanitizer: data race"
