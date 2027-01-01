@@ -35,8 +35,10 @@ extension Scenario {
 
       await user.pressCommand("w")
       try check(!board.isVisible, "the Board is closed")
+      let place = board.frame
       let again = try await user.openBoard()
-      try check(again === board, "there is only one Board")
+      try check(again.frame, is: place, "the place of the window after opening it again")
+      try check(again.imagesOnBoard.count, is: 2, "the number of images after opening it again")
       await user.pressCommand("s")
       try check(await user.savedPicture(number: 2), is: copy, "the file after opening it again")
     },

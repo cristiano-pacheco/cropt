@@ -237,6 +237,11 @@ public final class Board {
 
   // MARK: Undo
 
+  /// Whether nothing is on it or on its way, and nothing can come back with undo or redo.
+  var isUntouched: Bool {
+    content.images.isEmpty && arrivingImages == 0 && !canUndo && !canRedo
+  }
+
   /// Whether there is a change to undo.
   public var canUndo: Bool {
     crop?.canUndoUnfinished ?? tools.canUndoUnfinished ?? !history.earlier.isEmpty

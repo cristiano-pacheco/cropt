@@ -36,9 +36,8 @@ struct OverlayLabel {
       at: CGPoint(x: pill.midX - textSize.width / 2, y: pill.midY - textSize.height / 2))
   }
 
-  /// Draws it below the bottom right corner of `area`, or inside it when `room` ends there.
-  @MainActor
-  func draw(beside area: CGRect, within room: CGRect, in view: NSView) {
+  /// Where it goes below the bottom right corner of `area`, or inside it when `room` ends there.
+  func origin(beside area: CGRect, within room: CGRect) -> CGPoint {
     let gap = Metrics.Space.medium
     let room = room.insetBy(dx: Metrics.Space.tiny, dy: Metrics.Space.tiny)
     var origin = CGPoint(x: area.maxX - size.width, y: area.maxY + gap)
@@ -48,6 +47,69 @@ struct OverlayLabel {
     }
     origin.x = max(room.minX, min(origin.x, room.maxX - size.width))
     origin.y = max(room.minY, origin.y)
-    draw(at: origin, in: view)
+    return origin
+  }
+
+  /// Draws it below the bottom right corner of `area`, or inside it when `room` ends there.
+  @MainActor
+  func draw(beside area: CGRect, within room: CGRect, in view: NSView) {
+    draw(at: origin(beside: area, within: room), in: view)
+  }
+}
+
+/// An `OverlayLabel` in a small view of its own, for a surface that is too large to be drawn.
+@MainActor
+final class OverlayLabelView: NSView {
+  /// Room for the shadow.
+  private static let margin: CGFloat = 8
+  private var text = ""
+
+  /// Nothing to see until `show`.
+  init() {
+    super.init(frame: .zero)
+    setAccessibilityElement(true)
+    setAccessibilityRole(.staticText)
+  }
+
+  /// Shows `text` at once.
+  convenience init(_ text: String) {
+    self.init()
+    show(text)
+    setFrameSize(size(of: OverlayLabel(text)))
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) {
+    fatalError("OverlayLabelView is only created in code")
+  }
+
+  override var isFlipped: Bool { true }
+  // A drag can start on it.
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  /// Shows `text` beside `area` of the view it is in. See `OverlayLabel.origin`.
+  func show(_ text: String, beside area: CGRect, within room: CGRect) {
+    show(text)
+    let label = OverlayLabel(text)
+    let pill = CGRect(origin: label.origin(beside: area, within: room), size: label.size)
+    // On whole pixels, or the letters would be blurred.
+    let aligned = unsafe superview?.backingAlignedRect(pill, options: .alignAllEdgesNearest) ?? pill
+    frame = CGRect(origin: aligned.origin, size: label.size)
+      .insetBy(dx: -Self.margin, dy: -Self.margin)
+  }
+
+  private func show(_ text: String) {
+    guard text != self.text else { return }
+    self.text = text
+    setAccessibilityLabel(text)
+    needsDisplay = true
+  }
+
+  private func size(of label: OverlayLabel) -> CGSize {
+    CGSize(width: label.size.width + 2 * Self.margin, height: label.size.height + 2 * Self.margin)
+  }
+
+  override func draw(_ dirtyRect: NSRect) {
+    OverlayLabel(text).draw(at: CGPoint(x: Self.margin, y: Self.margin), in: self)
   }
 }

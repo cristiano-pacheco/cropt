@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private let boardWindows: BoardWindows
   private let globalShortcuts: GlobalShortcuts
   private let controller: AppController
+  private let freshStart: FreshStart
 
   init(application: NSApplication, system: SystemAccess) {
     self.application = application
@@ -26,7 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     self.boardWindows = boardWindows
     let globalShortcuts = GlobalShortcuts(hotKeys: system.hotKeys)
     self.globalShortcuts = globalShortcuts
-    self.controller = AppController(
+    let controller = AppController(
       application: RunningApplication(application),
       screen: system.screen,
       areaSelector: AreaSelectionOverlay(),
@@ -52,6 +53,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       menuBar: menuBarIcon,
       sounds: system.sounds,
       loginItem: system.loginItem)
+    self.controller = controller
+    freshStart = FreshStart(
+      clock: system.clock,
+      mayStartAgain: {
+        guard !application.hasOpenWindow else { return false }
+        // A window can open while this waits.
+        return await controller.isAtRest() && !application.hasOpenWindow
+      },
+      startAgain: system.startAgain)
+    super.init()
+    // Every use of Cropt shows or closes a window.
+    for name in [NSWindow.didChangeOcclusionStateNotification, NSWindow.willCloseNotification] {
+      NotificationCenter.default.addObserver(
+        self, selector: #selector(windowsChanged), name: name, object: nil)
+    }
+  }
+
+  @objc private func windowsChanged(_ notification: Notification) {
+    // The icon in the menu bar is a window too, and macOS hides and shows it all day.
+    if let window = notification.object as? NSWindow, window.isOfCropt { freshStart.wasUsed() }
   }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
@@ -129,7 +150,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     menuBarIcon.groups = { [controller] in controller.menuGroups }
     menuBarIcon.perform = { [weak self] in self?.perform($0) }
     globalShortcuts.perform = { [weak self] in self?.perform($0) }
-    let atLogin = LoginItem.didOpenCropt
+    // After a start by itself, nobody is waiting for a window either.
+    let atLogin = LoginItem.didOpenCropt || NSApplication.takeStartedAgain()
     Task { await controller.start(atLogin: atLogin) }
   }
 

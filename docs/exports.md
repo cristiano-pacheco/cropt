@@ -58,6 +58,17 @@ Quitting waits for running work, then asks once about every Capture that would b
 - The same makes the Board safe. Sharing it does not make the Captures on it safe. An empty Board never counts.
 - `Board.imageID` compares what the Board shows now with every version that was exported. So a new kind of change counts by itself, and undoing it makes the Board safe again. For this, everything the Export shows has to be in `BoardScene`, and nothing that only the window shows.
 
+## Starting again
+
+Cropt starts again by itself to give its memory back. The user must never lose or notice anything, so `AppController.isAtRest` allows it only without all of these. Whatever new thing Cropt keeps in memory for the user has to count there too.
+
+- A Capture, also in a Pin or in Recently Closed. So after a Capture it takes at least an hour.
+- An image on the Board, or a change there to undo or redo.
+- A file that another app may still read, also one on the clipboard.
+- A window, a menu or a question, also one in the Dock.
+
+The new Cropt opens before the old one ends, without the focus and without a window. When macOS refuses, the old one stays and tries again later.
+
 ## Export options
 
 `Export.data(with:)` applies them to copies, saves and drags. The Thumbnail, the Editor and Pins keep the original, so Cropt never applies an option twice. The order is:

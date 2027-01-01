@@ -175,6 +175,9 @@ final class OutgoingFiles {
     if hasFailed { _ = await messages.present(.temporaryFileNotDeleted) }
   }
 
+  /// Whether no other app may still read a file.
+  var isEmpty: Bool { files.isEmpty }
+
   /// Deletes every file, also those that the last quit left behind, and tells the user when it
   /// cannot.
   func deleteAll() async {

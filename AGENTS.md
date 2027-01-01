@@ -18,7 +18,7 @@ A native macOS app that takes screenshots and annotates them, so they are easier
 | change copy, save, drag, Pins, closing, quitting or temporary files | `docs/exports.md` |
 | add or change a setting | `docs/settings.md` |
 | write a scenario or approve a picture | `docs/end-to-end.md` |
-| change screen capture, permissions, global shortcuts or frame joining | `docs/technical-checks.md` |
+| change screen capture, permissions, global shortcuts, frame joining or memory use | `docs/technical-checks.md` |
 | publish a new version, or repair a failed release | `docs/agents/release.md` |
 | sign, build a DMG or edit a workflow | `docs/releasing.md`, `docs/signing.md` |
 | use the issue tracker (Sofa workspace `personal`, `sofa` CLI) | `docs/agents/issue-tracker.md` |

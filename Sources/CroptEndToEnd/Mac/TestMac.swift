@@ -57,8 +57,12 @@ final class TestMac {
       hotKeys: hotKeys,
       menuBar: menuBar,
       sounds: sounds,
-      loginItem: loginItem)
+      loginItem: loginItem,
+      startAgain: { [weak self] in self?.freshStarts += 1 })
   }
+
+  /// How often Cropt started again by itself. In a scenario it goes on instead.
+  private(set) var freshStarts = 0
 
   /// The temporary files that exist now.
   var temporaryFiles: [URL] {

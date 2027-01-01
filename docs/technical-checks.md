@@ -43,6 +43,18 @@ macOS sends up to 60 frames a second, so a frame has 16.7 ms. Joining one took a
 - Cards that differ only in a number, after a jump of more than half the area, give a wrong image without a warning. Normal scrolling sends many frames for that distance.
 - A smooth picture without edges, such as the sky, often gives a warning.
 
+## Memory at rest
+
+Checked on 2026-12-31 with macOS 26.7.3. Cropt spends most of the day in the menu bar without a window. An app with only a menu bar icon takes about 10 MB there, and Cropt right after its start took 12 MB, now 8 to 9 MB. After a day of use it took 171 MB, for three reasons:
+
+- **A drawing as large as the display.** For a view that covers a Retina display and has a `draw(_:)`, Core Animation makes a picture with 8 bytes for each pixel, 59 MB on a 16-inch MacBook Pro. It keeps the last one after the window is gone. So whatever covers a display uses layers, such as `SelectionShade`, and only small views draw.
+- **Closed windows.** `BoardWindows` lets go of its window when it closes. What is on the Board stays.
+- **Free memory that the app keeps.** macOS leaves large blocks with the app after they are free. `MallocSpaceEfficient` in `Info.plist` gives them back. It is no documented setting, so look at this again with a new macOS. Without it Cropt works the same and needs more memory. `malloc_zone_pressure_relief` does nothing on macOS 26.
+
+What stays after the first use belongs to macOS, such as SwiftUI, Metal and the caches for colours and symbols. Only the end of the process frees it. So `FreshStart` starts Cropt again when nobody used it for five minutes and [nothing would be lost](exports.md#starting-again). In a signed copy with the sandbox, opening and closing the Board and the settings took it to 23 MB, and the new start back to 8 MB.
+
+To see where memory goes, run `footprint Cropt` and `vmmap --summary Cropt`.
+
 ## Not observed yet
 
 - A global shortcut firing, and Frozen Screen on real displays.

@@ -12,6 +12,8 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
   private let board: Board
   private let dragOut: DragOutHandlers
   private let perform: (BoardAction) -> Void
+  /// Called when the window closes. The Board stays.
+  private let closed: () -> Void
   private let dropTarget: BoardDropTarget
   private let canvas: BoardCanvas
   private let dropFrame = BoardDropFrame()
@@ -20,15 +22,18 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
   private var buttons: WindowButtons?
   private var updates: Task<Void, Never>?
 
-  /// Opens in the middle of `screen`. `drops` is what the user can drop on it.
+  /// Opens in the middle of `screen`, or at `place`, where the user left it. `drops` is what the
+  /// user can drop on it.
   init(
-    board: Board, screen: NSScreen?, drops: [BoardDrop], dragOut: DragOutHandlers,
-    perform: @escaping (BoardAction) -> Void
+    board: Board, screen: NSScreen?, at place: CGRect? = nil, drops: [BoardDrop],
+    dragOut: DragOutHandlers, perform: @escaping (BoardAction) -> Void,
+    closed: @escaping () -> Void
   ) {
     self.board = board
     self.dragOut = dragOut
     dropTarget = BoardDropTarget(drops)
     self.perform = perform
+    self.closed = closed
     canvas = BoardCanvas(board: board)
     let contentFrame = Self.contentFrame(on: screen)
     super.init(
@@ -51,6 +56,7 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
     autorecalculatesKeyViewLoop = true
     delegate = self
     layOutContent()
+    if let place { setFrame(place, display: false) }
     buttons = WindowButtons(of: self)
     makeFirstResponder(canvas)
     followBoard()
@@ -79,7 +85,7 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
   private func layOutContent() {
     let topBar = host(
       BoardTopBar(
-        board: board, view: viewState, perform: performAfterTyping,
+        board: board, view: viewState, perform: { [weak self] in self?.performAfterTyping($0) },
         focusCanvas: { [weak self] in
           guard let self else { return }
           makeFirstResponder(canvas)
@@ -88,7 +94,8 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
       BoardBottomBar(
         board: board, view: viewState, undo: { [weak canvas] in canvas?.undo() },
         redo: { [weak canvas] in canvas?.redo() }, zoom: { [weak canvas] in canvas?.zoom($0) },
-        dragOut: dragOutAfterTyping, perform: performAfterTyping))
+        dragOut: dragOutAfterTyping,
+        perform: { [weak self] in self?.performAfterTyping($0) }))
     let emptyState = host(BoardEmptyState(board: board, view: viewState, perform: perform))
     emptyState.sizingOptions = [.intrinsicContentSize]
     self.emptyState = emptyState
@@ -167,10 +174,13 @@ final class BoardWindow: NSWindow, NSWindowDelegate {
       width: size.width, height: size.height)
   }
 
-  /// The Board stays, and closing its window is a way to finish a crop.
+  /// The Board stays, and closing its window is a way to finish a crop or a text.
   func windowWillClose(_ notification: Notification) {
     leaveSizeField()
     board.applyCrop()
+    board.tools.finishTyping()
+    updates?.cancel()
+    closed()
   }
 
   // MARK: Full screen

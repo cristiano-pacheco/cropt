@@ -24,6 +24,8 @@ struct SystemAccess {
   let menuBar: any MenuBarPlacing
   let sounds: any SoundPlaying
   let loginItem: any LoginItemControlling
+  /// Opens another Cropt and ends this one. Returns when macOS refuses.
+  let startAgain: () async -> Void
 }
 
 extension SystemAccess {
@@ -44,6 +46,7 @@ extension SystemAccess {
       hotKeys: HotKeys(),
       menuBar: SystemMenuBar(),
       sounds: Sounds(),
-      loginItem: LoginItem())
+      loginItem: LoginItem(),
+      startAgain: { await application.startAgain() })
   }
 }

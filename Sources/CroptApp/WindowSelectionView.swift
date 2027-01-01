@@ -7,9 +7,12 @@ import CroptCore
 final class WindowSelectionView: NSView {
   /// The frame of the window under the pointer, or `nil` when there is none.
   var highlighted: CGRect? {
-    didSet { if highlighted != oldValue { needsDisplay = true } }
+    didSet { if highlighted != oldValue { showHighlight() } }
   }
 
+  private let shade = SelectionShade()
+  /// Lies inside the window, so it also shows when the window fills the display.
+  private let highlight = CALayer()
   private let origin: CGPoint
   private let moved: (CGPoint) -> Void
   private let clicked: (CGPoint) -> Void
@@ -24,6 +27,12 @@ final class WindowSelectionView: NSView {
     self.clicked = clicked
     self.cancelled = cancelled
     super.init(frame: CGRect(origin: .zero, size: display.display.size))
+    wantsLayer = true
+    highlight.backgroundColor = DesignColor.windowTint.nsColor.cgColor
+    highlight.borderColor = DesignColor.accent.nsColor.cgColor
+    highlight.borderWidth = 3
+    for layer in [shade.root, highlight] { self.layer?.addSublayer(layer) }
+    showHighlight()
     addTrackingArea(
       NSTrackingArea(
         rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseMoved, .cursorUpdate],
@@ -35,6 +44,8 @@ final class WindowSelectionView: NSView {
     fatalError("WindowSelectionView is only created in code")
   }
 
+  // Keeps AppKit from making a picture as large as the display. See `SelectionShade`.
+  override var wantsUpdateLayer: Bool { true }
   // CroptCore measures from the top left corner, so this view does too.
   override var isFlipped: Bool { true }
   override var acceptsFirstResponder: Bool { true }
@@ -82,25 +93,14 @@ final class WindowSelectionView: NSView {
     return CGPoint(x: point.x + origin.x, y: point.y + origin.y)
   }
 
-  // MARK: Drawing
+  // MARK: Showing the window
 
-  override func draw(_ dirtyRect: NSRect) {
+  private func showHighlight() {
     let window = highlighted?.offsetBy(dx: -origin.x, dy: -origin.y)
-    let shade = NSBezierPath(rect: bounds)
-    if let window {
-      shade.append(NSBezierPath(rect: window))
-      shade.windingRule = .evenOdd
+    CATransaction.withoutAnimation {
+      shade.show(around: window, in: bounds)
+      highlight.isHidden = window == nil
+      if let window { highlight.frame = window }
     }
-    DesignColor.screenShade.nsColor.setFill()
-    shade.fill()
-
-    guard let window else { return }
-    DesignColor.windowTint.nsColor.setFill()
-    NSBezierPath(rect: window).fill()
-    // Inside the window, so it also shows when the window fills the display.
-    let border = NSBezierPath(rect: window.insetBy(dx: 1.5, dy: 1.5))
-    border.lineWidth = 3
-    DesignColor.accent.nsColor.setStroke()
-    border.stroke()
   }
 }

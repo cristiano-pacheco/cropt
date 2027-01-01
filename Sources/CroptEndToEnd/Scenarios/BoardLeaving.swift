@@ -11,10 +11,10 @@ extension Scenario {
         throw Failure("there is no image")
       }
       try user.writeImage(picture, as: "first.png", pixelsPerPoint: scale)
-      let board = try await user.openBoard()
+      var board = try await user.openBoard()
       await user.pressCommand("w")
       try check(!board.isVisible, "an empty Board closes")
-      _ = try await user.openBoard()
+      board = try await user.openBoard()
       try await user.addToBoard(["first.png"], in: board, count: 1)
       let handle = "Board as one image"
       let control = try await user.control(handle, in: board)
@@ -33,7 +33,7 @@ extension Scenario {
       try await user.answer(question, .no)
       try check(!user.hasQuit, "Cropt is still running")
 
-      _ = try await user.openBoard()
+      board = try await user.openBoard()
       try check(board.imagesOnBoard.count, is: 1, "the number of images after opening it again")
       user.mac.drops.areAccepted = true
       try await user.dragOut(handle, of: board)

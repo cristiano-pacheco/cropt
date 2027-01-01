@@ -608,6 +608,15 @@ public final class AppController {
     !isQuitting && (!running.isEmpty || unkeptCaptures > 0 || boardSharing.wouldBeLost)
   }
 
+  /// Whether a new start of Cropt would take nothing from the user: no Capture, also in a Pin or in
+  /// Recently Closed, nothing on the Board or to undo there, no file that another app may still
+  /// read, and nothing going on. Whether a window is open, only the app knows.
+  public func isAtRest() async -> Bool {
+    await quickAccess.deleteUnusedFiles()
+    return !isCapturing && !hasNewImage && running.isEmpty && quickAccess.isEmpty
+      && pinBoard.ids.isEmpty && board.isUntouched && files.isEmpty
+  }
+
   /// Waits for the running copies, saves and After-Capture Actions, so nothing is cut short. Then
   /// it asks once about all images that are nowhere else, also those edited after they left Cropt,
   /// and about the Board.

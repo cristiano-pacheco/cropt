@@ -594,6 +594,9 @@ final class QuickAccess {
   // MARK: The Board
 
   /// Whether there is a Capture for `addAllToBoard`.
+  /// Whether there is no Capture at all, also none in Recently Closed.
+  var isEmpty: Bool { thumbnails.isEmpty }
+
   var hasOpenCaptures: Bool { thumbnails.contains { !isClosed($0.id) } }
 
   /// Puts every open Capture on the Board, oldest first, also one the user is editing. The

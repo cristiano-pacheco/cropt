@@ -13,7 +13,16 @@ final class AreaSelectionView: NSView {
   private var drag: AreaDrag? {
     didSet { hint?.isHidden = drag != nil }
   }
-  private let hint: SelectionHintView?
+  private let hint: OverlayLabelView?
+  private let shade = SelectionShade()
+  /// Two lines outside the area, so nothing covers what will be captured.
+  private let edges = [DesignColor.selectionShadow, .surface].map { color in
+    let edge = CALayer()
+    edge.borderColor = color.nsColor.cgColor
+    edge.borderWidth = 1
+    return edge
+  }
+  private let dimensions = OverlayLabelView()
 
   private let crosshair: [CrosshairLineView]
   private let magnifier: Magnifier
@@ -30,10 +39,15 @@ final class AreaSelectionView: NSView {
     crosshair =
       aids.showsCrosshair
       ? [true, false].map { CrosshairLineView(isVertical: $0, size: display.size) } : []
-    hint = aids.hint.map(SelectionHintView.init)
+    hint = aids.hint.map(OverlayLabelView.init)
     magnifier = Magnifier(on: display)
     magnifierView = aids.showsMagnifier ? MagnifierView() : nil
     super.init(frame: CGRect(origin: .zero, size: display.size))
+    wantsLayer = true
+    // Before the views, so it lies beneath them.
+    for layer in [shade.root] + edges { self.layer?.addSublayer(layer) }
+    addSubview(dimensions)
+    showSelection()
     if let hint {
       hint.setFrameOrigin(
         CGPoint(
@@ -81,6 +95,8 @@ final class AreaSelectionView: NSView {
     fatalError("AreaSelectionView is only created in code")
   }
 
+  // Keeps AppKit from making a picture as large as the display. See `SelectionShade`.
+  override var wantsUpdateLayer: Bool { true }
   // CroptCore measures from the top left corner, so this view does too.
   override var isFlipped: Bool { true }
   override var acceptsFirstResponder: Bool { true }
@@ -107,14 +123,14 @@ final class AreaSelectionView: NSView {
     drag = AreaDrag(on: display, from: location(of: event))
     drag?.keepsSquare = event.modifierFlags.contains(.shift)
     movePointer(to: location(of: event))
-    needsDisplay = true
+    showSelection()
   }
 
   override func mouseDragged(with event: NSEvent) {
     drag?.keepsSquare = event.modifierFlags.contains(.shift)
     drag?.move(to: location(of: event))
     movePointer(to: location(of: event))
-    needsDisplay = true
+    showSelection()
   }
 
   override func mouseUp(with event: NSEvent) {
@@ -123,7 +139,7 @@ final class AreaSelectionView: NSView {
     drag = nil
     let end = location(of: event)
     movePointer(to: bounds.contains(end) ? end : nil)
-    needsDisplay = true
+    showSelection()
     // A click without a drag chooses nothing, so the user can try again.
     if let selection { finish(selection) }
   }
@@ -151,7 +167,7 @@ final class AreaSelectionView: NSView {
   override func flagsChanged(with event: NSEvent) {
     guard drag != nil else { return }
     drag?.keepsSquare = event.modifierFlags.contains(.shift)
-    needsDisplay = true
+    showSelection()
   }
 
   override func doCommand(by selector: Selector) {
@@ -189,50 +205,20 @@ final class AreaSelectionView: NSView {
     magnifierView.pixels = magnifier.image(around: corner, in: displayImage)
   }
 
-  // MARK: Drawing
+  // MARK: Showing the area
 
-  override func draw(_ dirtyRect: NSRect) {
-    let shade = NSBezierPath(rect: bounds)
-    if let area = drag?.selection?.rect {
-      shade.append(NSBezierPath(rect: area))
-      shade.windingRule = .evenOdd
+  private func showSelection() {
+    let selection = drag?.selection
+    CATransaction.withoutAnimation {
+      shade.show(around: selection?.rect, in: bounds)
+      for (distance, edge) in zip([CGFloat(2), 1], edges) {
+        edge.isHidden = selection == nil
+        if let area = selection?.rect { edge.frame = area.insetBy(dx: -distance, dy: -distance) }
+      }
     }
-    DesignColor.screenShade.nsColor.setFill()
-    shade.fill()
-
-    guard let selection = drag?.selection else { return }
-    // Outside the area, so nothing covers what will be captured.
-    for (distance, color) in [(1.5, DesignColor.selectionShadow), (0.5, .surface)] {
-      color.nsColor.setStroke()
-      NSBezierPath(rect: selection.rect.insetBy(dx: -distance, dy: -distance)).stroke()
+    dimensions.isHidden = selection == nil
+    if let selection {
+      dimensions.show(selection.dimensions, beside: selection.rect, within: bounds)
     }
-    OverlayLabel(selection.dimensions).draw(beside: selection.rect, within: bounds, in: self)
-  }
-}
-
-/// Says how to select, until the user drags.
-private final class SelectionHintView: NSView {
-  private let label: OverlayLabel
-
-  init(_ text: String) {
-    label = OverlayLabel(text)
-    // Room for the shadow.
-    super.init(frame: CGRect(origin: .zero, size: label.size).insetBy(dx: -8, dy: -8))
-    setAccessibilityElement(true)
-    setAccessibilityRole(.staticText)
-    setAccessibilityLabel(text)
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) {
-    fatalError("SelectionHintView is only created in code")
-  }
-
-  override var isFlipped: Bool { true }
-  // A drag can start on it.
-  override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-  override func draw(_ dirtyRect: NSRect) {
-    label.draw(at: CGPoint(x: 8, y: 8), in: self)
   }
 }

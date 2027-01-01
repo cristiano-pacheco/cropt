@@ -109,8 +109,8 @@ extension Scenario {
       try check(user.placeOfFirstImage(on: board), is: near, "the place after other work")
 
       await user.pressCommand("w")
-      _ = try await user.openBoard()
-      try check(user.placeOfFirstImage(on: board), is: fitted, "the place after opening it again")
+      let again = try await user.openBoard()
+      try check(user.placeOfFirstImage(on: again), is: fitted, "the place after opening it again")
     },
 
     Scenario("Pictures of the Board at other sizes", showing: .light) { user in

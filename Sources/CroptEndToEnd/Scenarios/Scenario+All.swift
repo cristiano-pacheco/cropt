@@ -8,6 +8,6 @@ extension Scenario {
     + boardStory + boardStates + boardBackgrounds + boardAnnotating + boardCropping
     + controls
     + pictures + targets + motion
-    + safety + demo
+    + safety + memory + demo
     + realFocus
 }
